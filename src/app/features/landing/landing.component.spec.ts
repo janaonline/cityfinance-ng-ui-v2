@@ -1,9 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
 import { LandingComponent } from './landing.component';
-import { AuthService } from '../../core/services/auth.service';
 
 describe('LandingComponent', () => {
   let component: LandingComponent;
@@ -11,15 +9,17 @@ describe('LandingComponent', () => {
 
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
-      imports: [LandingComponent, HttpClientTestingModule],
-      // AuthService is a plain @Injectable (app.config.ts provides it), not providedIn: 'root' —
-      // an isolated component test needs it listed explicitly or DI can't construct it.
-      providers: [provideRouter([]), AuthService],
+      imports: [LandingComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LandingComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  function titles(): string[] {
+    return component['sections']().flatMap((s) => s.cards.map((c) => c.title));
   }
 
   afterEach(() => {
@@ -31,41 +31,92 @@ describe('LandingComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('shows only the "coming soon" cards when no role is known', async () => {
+  it('shows only the cards open to every role when no role is known', async () => {
     await createComponent();
 
-    expect(component['cards']().map((c) => c.title)).toEqual([
+    expect(titles()).toEqual([
       'Announcements',
       'XV-FC Data Review',
       'Discussion Board',
+      'Newsletters',
       'Public Disclosure',
+      'Community of Practitioners',
+      'Best Practices',
+      'Learning Module',
+      'Events and News',
     ]);
+  });
+
+  it('groups cards under the prototype headings, in order', async () => {
+    localStorage.setItem('userData', JSON.stringify({ role: 'STATE', name: 'S', stateName: 'Kerala' }));
+    await createComponent();
+
+    expect(component['sections']().map((s) => s.title)).toEqual([
+      undefined,
+      'Municipal Data Hub',
+      'Finance Commission Modules',
+      'Platform',
+      'Community of Practice',
+      'Older Modules',
+    ]);
+  });
+
+  it('drops a bucket whose cards are all hidden for the role', async () => {
+    await createComponent();
+
+    const sectionTitles = component['sections']().map((s) => s.title);
+    expect(sectionTitles).not.toContain('Municipal Data Hub');
+    expect(sectionTitles).not.toContain('Older Modules');
   });
 
   it('shows XVI-FC and XV-FC Grants, but not Municipal Data Hub, for a ULB outside the pilot states', async () => {
     localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'Test ULB', stateName: 'Bihar' }));
     await createComponent();
 
-    const titles = component['cards']().map((c) => c.title);
-    expect(titles).toContain('XVI-FC Grants');
-    expect(titles).toContain('XV-FC Grants');
-    expect(titles).not.toContain('Municipal Data Hub');
+    expect(titles()).toContain('XVI-FC Grants');
+    expect(titles()).toContain('XV-FC Grants');
+    expect(titles()).not.toContain('Municipal Data Hub');
   });
 
   it('shows Municipal Data Hub for MoHUA regardless of state', async () => {
     localStorage.setItem('userData', JSON.stringify({ role: 'MoHUA', name: 'Test MoHUA' }));
     await createComponent();
 
-    expect(component['cards']().map((c) => c.title)).toContain('Municipal Data Hub');
+    expect(titles()).toContain('Municipal Data Hub');
   });
 
   it('shows Municipal Data Hub for a ULB in a pilot state', async () => {
-    localStorage.setItem(
-      'userData',
-      JSON.stringify({ role: 'ULB', name: 'Test ULB', stateName: 'Kerala' }),
-    );
+    localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'Test ULB', stateName: 'Kerala' }));
     await createComponent();
 
-    expect(component['cards']().map((c) => c.title)).toContain('Municipal Data Hub');
+    expect(titles()).toContain('Municipal Data Hub');
+  });
+
+  it('lists State Dashboard under Older Modules for a State user, without a link', async () => {
+    localStorage.setItem('userData', JSON.stringify({ role: 'STATE', name: 'Test State' }));
+    await createComponent();
+
+    const older = component['sections']().find((s) => s.title === 'Older Modules');
+    const stateDashboard = older?.cards.find((c) => c.title === 'State Dashboard');
+    expect(stateDashboard?.status).toBe('pendingReview');
+    expect(stateDashboard && component['isOpenable'](stateDashboard)).toBeFalse();
+
+    const anchors = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.card'));
+    expect(anchors.some((a) => a.textContent?.includes('State Dashboard'))).toBeFalse();
+  });
+
+  it('links Discussion Board to the forum', async () => {
+    localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'Test ULB' }));
+    await createComponent();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.card[href="/forum"]');
+    expect(link?.textContent).toContain('Discussion Board');
+  });
+
+  it('has no sign-out button of its own (the navbar account menu owns logout)', async () => {
+    localStorage.setItem('userData', JSON.stringify({ role: 'MoHUA', name: 'Test MoHUA' }));
+    await createComponent();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Sign out');
   });
 });
