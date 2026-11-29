@@ -71,11 +71,19 @@ describe('StateClaimLettersComponent', () => {
     expect(host.querySelector('h1')?.textContent).toContain('Andhra Pradesh — Claim Letters');
     const card = host.querySelector('.cl-letter-card') as HTMLElement;
     expect(card.querySelector('.cl-letter-card__no')?.textContent).toContain('AP-CL-003');
-    const facts = card.querySelector('.cl-letter-card__facts')?.textContent?.replace(/\s+/g, ' ') ?? '';
-    expect(facts).toContain('ULBs Included 10');
-    expect(facts).toContain('Amount Claimed ₹188 cr');
+    const facts = Array.from(card.querySelectorAll('.cl-letter-card__facts > div')).map(
+      (fact) => `${fact.querySelector('dt')?.textContent?.trim()} ${fact.querySelector('dd')?.textContent?.trim()}`,
+    );
+    expect(facts).toEqual(['ULBs Included 10', 'Amount Claimed ₹188 cr']);
     expect(card.querySelector('.cl-letter-card__ribbon')?.textContent).toContain('Under Review by MoHUA');
     expect(card.querySelector('a')?.textContent).toContain('View');
+  });
+
+  it("links to the State's Claim Eligibility from the header", () => {
+    const link = create().querySelector('[data-cy="state-claim-letters-eligibility-link"]') as HTMLAnchorElement;
+
+    expect(link.textContent).toContain('Claim eligibility');
+    expect(link.getAttribute('href')).toBe('/claims-submission/s1/ulb-eligibility');
   });
 
   it('lists approved letters too, with their status on the ribbon and a View link', () => {
@@ -114,11 +122,11 @@ describe('StateClaimLettersComponent', () => {
     const [ulbs, amount] = Array.from(progress.querySelectorAll<HTMLElement>('.cl-ring-card'));
     const ulbLegend = ulbs.querySelector('.cl-legend')?.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(ulbLegend).toContain('40 Approved');
-    expect(ulbLegend).toContain('22 Under review');
+    expect(ulbLegend).toContain('22 Under review by MoHUA');
     expect(ulbLegend).toContain('51 Pending');
     expect(ulbs.querySelector('.cl-ring-card__note')?.textContent).toContain('10 ULBs were returned earlier');
     expect(ulbs.querySelector('.cl-ring')?.getAttribute('aria-label')).toBe(
-      '72 of 123 ULBs claimed: 40 approved, 22 under review, 51 pending',
+      '72 of 123 ULBs claimed: 40 approved, 22 under review by MoHUA, 51 pending',
     );
     const amountLegend = amount.querySelector('.cl-legend')?.textContent?.replace(/\s+/g, ' ') ?? '';
     expect(amountLegend).toContain('₹432 cr Claimed');
@@ -146,7 +154,7 @@ describe('StateClaimLettersComponent', () => {
     expect(host.querySelector('.cl-letters__count')?.textContent).toContain('3 letters');
     const cards = Array.from(host.querySelectorAll<HTMLElement>('.cl-letter-card'));
     // No per-status colour classes on the cards: every card looks the same...
-    expect(cards.every((c) => ![...c.classList].some((k) => k.startsWith('cl-letter-card--')))).toBeTrue();
+    expect(cards.every((c) => !Array.from(c.classList).some((k) => k.startsWith('cl-letter-card--')))).toBeTrue();
     // ...only the status chip is coloured: orange under review, green verified, red returned.
     expect(cards.map((c) => c.querySelector('.cl-letter-card__ribbon')?.classList.contains('cs-badge'))).toEqual([
       true,

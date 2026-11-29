@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
-import { ApiEnvelope, unwrapResponse } from '../api-response.util';
+import { ApiEnvelope, unwrapNullableResponse, unwrapResponse } from '../api-response.util';
 import {
   CLAIMS_INSTALLMENT,
   ClaimLetterDetail,
@@ -10,6 +10,8 @@ import {
   ClaimLetterUlbs,
   ClaimLettersStates,
   StateClaimLetters,
+  UlbEligibility,
+  UlbEligibilityQuery,
 } from './claims-submission.models';
 import type {
   ReturnLetterDialogResult,
@@ -34,12 +36,24 @@ export class ClaimsSubmissionService {
     return this.get<ClaimLetterDetail>(`letter/${claimLetterId}`);
   }
 
-  getClaimLetterUlbs(claimLetterId: string, query: { search?: string; page?: number; limit?: number }): Observable<ClaimLetterUlbs> {
+  getClaimLetterUlbs(
+    claimLetterId: string,
+    query: { search?: string; page?: number; limit?: number },
+  ): Observable<ClaimLetterUlbs> {
     let params = new HttpParams();
     if (query.search) params = params.set('search', query.search);
     if (query.page) params = params.set('page', query.page);
     if (query.limit) params = params.set('limit', query.limit);
     return this.get<ClaimLetterUlbs>(`letter/${claimLetterId}/ulbs`, params);
+  }
+
+  /** Every ULB of a State, live: eligible or not, why, and the letter holding it. */
+  getUlbEligibility(stateId: string, yearId: string, query: UlbEligibilityQuery): Observable<UlbEligibility> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && value !== '' && value !== false) params = params.set(key, value);
+    }
+    return this.get<UlbEligibility>(`ulb-eligibility/${stateId}/${yearId}/${CLAIMS_INSTALLMENT}`, params);
   }
 
   approveClaimLetter(claimLetterId: string, expectedRevision: number, remark?: string): Observable<ClaimLetterDetail> {
@@ -61,6 +75,7 @@ export class ClaimsSubmissionService {
       .post<ApiEnvelope<ClaimLetterDetail> | ClaimLetterDetail>(`${this.baseUrl}letter/${claimLetterId}/return`, {
         expectedRevision,
         stateFormIds: selection.stateFormIds,
+        affectedLetterIds: selection.affectedLetterIds,
         ...(selection.stateRemark ? { stateRemark: selection.stateRemark } : {}),
       })
       .pipe(map((response) => unwrapResponse(response)));
@@ -72,12 +87,15 @@ export class ClaimsSubmissionService {
     ulbId: string,
     decision: { status: 'PENDING' } | ({ status: 'RETURNED' } & ReturnUlbDialogResult),
   ): Observable<ClaimLetterSoDecision | null> {
-    return this.http
-      .put<ApiEnvelope<ClaimLetterSoDecision | null> | ClaimLetterSoDecision | null>(
-        `${this.baseUrl}letter/${claimLetterId}/ulb/${ulbId}/decision`,
-        decision,
-      )
-      .pipe(map((response) => unwrapResponse(response)));
+    return (
+      this.http
+        .put<ApiEnvelope<ClaimLetterSoDecision | null> | ClaimLetterSoDecision | null>(
+          `${this.baseUrl}letter/${claimLetterId}/ulb/${ulbId}/decision`,
+          decision,
+        )
+        // Clearing a mark (PENDING) answers `data: null`, which is a success, not an empty envelope.
+        .pipe(map((response) => unwrapNullableResponse(response)))
+    );
   }
 
   private get<T>(path: string, params?: HttpParams): Observable<T> {

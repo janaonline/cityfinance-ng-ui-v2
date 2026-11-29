@@ -79,18 +79,23 @@ const letter = (id: string, status: number, amount: number, ulbCount: number) =>
 const stateClaims: StateClaimLetters = {
   state: { id: 'state-1', name: 'Tripura' },
   installment: 1,
-  summary: { claimedUlbs: 5, pendingUlbs: 16, approvedUlbs: 2, underReviewUlbs: 3, returnedUlbs: 2, amountClaimed: 0, balance: 0 },
-  claimLetters: [
-    letter('3', 15, 93_000_000, 3),
-    letter('2', 16, 62_000_000, 2),
-    letter('1', 5, 62_000_000, 2),
-  ],
+  summary: {
+    claimedUlbs: 5,
+    pendingUlbs: 16,
+    approvedUlbs: 2,
+    underReviewUlbs: 3,
+    returnedUlbs: 2,
+    amountClaimed: 0,
+    balance: 0,
+  },
+  claimLetters: [letter('3', 15, 93_000_000, 3), letter('2', 16, 62_000_000, 2), letter('1', 5, 62_000_000, 2)],
 };
 
 describe('StateDetailComponent', () => {
   let detailService: { getDetail: jasmine.Spy };
   let claimsService: { getStateClaimLetters: jasmine.Spy };
   let isMohuaUser: boolean;
+  let isPmuUser: boolean;
   let ulbsService: { getUlbs: jasmine.Spy };
 
   const create = () => {
@@ -103,7 +108,7 @@ describe('StateDetailComponent', () => {
         { provide: MohuaStateDetailService, useValue: detailService },
         { provide: MohuaStateUlbsService, useValue: ulbsService },
         { provide: ClaimsSubmissionService, useValue: claimsService },
-        { provide: AuthPermissionService, useValue: { isMohuaUser: () => isMohuaUser } },
+        { provide: AuthPermissionService, useValue: { isMohuaUser: () => isMohuaUser, isPmuUser: () => isPmuUser } },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap, parent: null }, paramMap: of(paramMap), parent: null },
@@ -118,8 +123,11 @@ describe('StateDetailComponent', () => {
   beforeEach(() => {
     detailService = { getDetail: jasmine.createSpy('getDetail').and.returnValue(of(detail)) };
     ulbsService = { getUlbs: jasmine.createSpy('getUlbs').and.returnValue(of(ulbs)) };
-    claimsService = { getStateClaimLetters: jasmine.createSpy('getStateClaimLetters').and.returnValue(of(stateClaims)) };
+    claimsService = {
+      getStateClaimLetters: jasmine.createSpy('getStateClaimLetters').and.returnValue(of(stateClaims)),
+    };
     isMohuaUser = true;
+    isPmuUser = false;
   });
 
   it('loads the state and its first page of ULBs for the ids in the route', () => {
@@ -145,7 +153,9 @@ describe('StateDetailComponent', () => {
     const headers = Array.from(el.querySelectorAll('.sd-table th')).map((th) => th.textContent?.trim());
     expect(headers.indexOf('Unspent balance')).toBe(headers.indexOf('Allocation') + 1);
 
-    const cells = Array.from(el.querySelectorAll('.sd-table tbody tr:first-child td')).map((td) => td.textContent?.trim());
+    const cells = Array.from(el.querySelectorAll('.sd-table tbody tr:first-child td')).map((td) =>
+      td.textContent?.trim(),
+    );
     expect(cells).toContain('₹12.5 cr'); // allocation
     expect(cells).toContain('₹3.4 cr'); // unspent balance
   });
@@ -165,16 +175,44 @@ describe('StateDetailComponent', () => {
     ]);
   });
 
-  it('lists the claim letters with View links for MoHUA, and without them for DoE and PMU', () => {
+  it('lists the claim letters with View links for MoHUA and PMU (PMU read-only), and without them for DoE', () => {
     let host = create().nativeElement as HTMLElement;
     expect(host.querySelectorAll('.sd-claim').length).toBe(3);
     expect(host.querySelector('.sd-claim a')?.getAttribute('aria-label')).toBe('View claim letter CL/TR/2026-27/1-3');
 
     TestBed.resetTestingModule();
     isMohuaUser = false;
+    isPmuUser = true;
+    host = create().nativeElement as HTMLElement;
+    expect(host.querySelector('.sd-claim a')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    isPmuUser = false; // DoE
     host = create().nativeElement as HTMLElement;
     expect(host.querySelectorAll('.sd-claim').length).toBe(3);
     expect(host.querySelector('.sd-claim a')).toBeNull();
+  });
+
+  it('links to Claim Eligibility beside "See all claims" for MoHUA and PMU, even before the first letter, and not for DoE', () => {
+    const actions = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.sd-claims__actions a')).map((a) => a.textContent?.trim());
+    let host = create().nativeElement as HTMLElement;
+    expect(actions(host)).toEqual(['Claim eligibility', 'See all claims']);
+    expect(host.querySelector('[data-cy="state-detail-eligibility-link"]')?.getAttribute('href')).toBe(
+      '/claims-submission/state-1/ulb-eligibility',
+    );
+
+    TestBed.resetTestingModule();
+    claimsService.getStateClaimLetters.and.returnValue(of({ ...stateClaims, claimLetters: [] }));
+    isMohuaUser = false;
+    isPmuUser = true;
+    host = create().nativeElement as HTMLElement;
+    expect(actions(host)).toEqual(['Claim eligibility']);
+
+    TestBed.resetTestingModule();
+    isPmuUser = false; // DoE
+    host = create().nativeElement as HTMLElement;
+    expect(host.querySelector('[data-cy="state-detail-eligibility-link"]')).toBeNull();
   });
 
   it('shows the real allocation, "--" for eligible, and "Coming soon" for every claim figure when claims fail to load', () => {
@@ -198,7 +236,7 @@ describe('StateDetailComponent', () => {
     expect(conditions[0].viewLink).toEqual(['review-state-submissions', 'state-1', 'sfc-status']);
     expect(conditions[1].viewLink).toBeNull();
     expect(conditions[2].viewLink).toEqual(['review-state-submissions', 'state-1', 'devolution-formula', '1']);
-    expect(fixture.nativeElement.querySelectorAll('.sd-cond__pdf').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.sd-cond .sd-cond__pdf').length).toBe(2);
   });
 
   it('shows the status of a form that is not submitted instead of a tick', () => {

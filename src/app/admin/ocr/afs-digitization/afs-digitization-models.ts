@@ -33,12 +33,16 @@ export interface DigitizationJobStatusResponse {
   accuracy_score: number | null;
   overall_assessment?: string | null;
   arithmetic_assessment: string | null;
+  doc_match?: 'match' | 'mismatch' | null;
   enable_document_classification: boolean;
   detected_document_type: AfsDocumentType | null;
   multiple_documents_detected: boolean | null;
   page_count: number | null;
   ocr_cost_usd: number | null;
   ocr_price_inr: number | null;
+  gemini_cost_inr?: number | null;
+  cost_breakdown_inr?: DigitizationCostBreakdown | null;
+  total_cost_inr?: number | null;
   excel_s3_key: string | null;
   created_at: string | null;
   updated_at: string | null;
@@ -238,16 +242,63 @@ export interface DigitizationJobResultResponse {
   message: string;
 }
 
+export interface DigitizationCostBreakdown {
+  ocr: number | null;
+  cross_check: number | null;
+  arithmetic: number | null;
+  classification: number | null;
+  total: number | null;
+}
+
+export interface DigitizationAssessmentCounts {
+  passed: number;
+  partial: number;
+  failed: number;
+  not_applicable: number;
+  /** Arithmetic skipped on a doc mismatch. Absent from older API responses. */
+  skipped?: number;
+}
+
+export interface DigitizationListSummary {
+  total: number;
+  digitized: number;
+  failed: number;
+  avg_confidence: number | null;
+  confidence_gte_80: number;
+  confidence_lt_80: number;
+  doc_match: number;
+  doc_mismatch: number;
+  arithmetic: DigitizationAssessmentCounts;
+  overall: DigitizationAssessmentCounts;
+}
+
 export interface DigitizationJobsListResponse {
   jobs: DigitizationJobStatusResponse[];
+  summary?: DigitizationListSummary;
+  total_cost_breakdown_inr?: DigitizationCostBreakdown;
+  total_ocr_cost_inr?: number;
+  total_gemini_cost_inr?: number;
+  total_cost_inr?: number;
   total: number;
   skip: number;
   limit: number;
   total_pages: number;
 }
 
+/** What a job was submitted with, shown in the job card's "Input" section. */
+export interface DigitizationJobInput {
+  ocrEngine: DigitizationOcrEngine | null;
+  geminiModel: string | null;
+  expected: DigitizationExpectedFields | null;
+  fileSizeBytes: number | null;
+  enableValidation: boolean | null;
+  enableArithmeticValidation: boolean | null;
+  enableDocumentClassification: boolean | null;
+}
+
 /** Client-side tracker for a job shown on the upload/tracking page. */
 export interface DigitizationJobTracker {
+  input?: DigitizationJobInput;
   jobId: string;
   /** Set for jobs queued in a batch (e.g. from NestJS); filled in once the status is loaded */
   batchId?: string | null;

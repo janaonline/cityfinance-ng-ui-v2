@@ -12,10 +12,23 @@
     </div>
   } @else {
     @if (data(); as d) {
-      <h1 class="cs-title">{{ d.state.name }} — Claim Letters</h1>
-      <p class="cs-subtitle">
-        All claim letters submitted by the State for the {{ installment === 1 ? 'first' : 'second' }} instalment.
-      </p>
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+        <div>
+          <h1 class="cs-title">{{ d.state.name }} — Claim Letters</h1>
+          <p class="cs-subtitle">
+            All claim letters submitted by the State for the {{ installment === 1 ? 'first' : 'second' }} instalment.
+          </p>
+        </div>
+        <a
+          mat-stroked-button
+          class="cs-view-btn"
+          [routerLink]="['claims-submission', stateId, 'ulb-eligibility']"
+          [relativeTo]="mohuaRoute"
+          data-cy="state-claim-letters-eligibility-link"
+        >
+          <i class="bi bi-clipboard-check" aria-hidden="true"></i> Claim eligibility
+        </a>
+      </div>
 
       <!-- The State's claim progress as two rings, in the MoHUA dashboard's ring style. -->
       @if (d.claimLetters.length > 0) {
@@ -36,7 +49,7 @@
                       p.ulbs.approved +
                       ' approved, ' +
                       p.ulbs.underReview +
-                      ' under review, ' +
+                      ' under review by MoHUA, ' +
                       p.ulbs.pending +
                       ' pending'
                     "
@@ -85,7 +98,7 @@
                       </li>
                       <li class="list-inline-item">
                         <span class="cl-dot cl-dot--review" aria-hidden="true"></span>
-                        <strong>{{ p.ulbs.underReview }}</strong> Under review
+                        <strong>{{ p.ulbs.underReview }}</strong> Under review by MoHUA
                       </li>
                       <li class="list-inline-item">
                         <span class="cl-dot" aria-hidden="true"></span> <strong>{{ p.ulbs.pending }}</strong> Pending
@@ -149,9 +162,6 @@
                         <strong>{{ formatCrore(p.amount.balance) }}</strong> Balance
                       </li>
                     </ul>
-                    <span class="cl-ring-card__note small text-body-secondary"
-                      >Under review or acknowledged, of this instalment</span
-                    >
                   </div>
                 </div>
               </mat-card>
@@ -196,6 +206,11 @@
                     <i class="bi {{ statusIcon(letter.status) }}" aria-hidden="true"></i>
                     {{ statusLabel(letter.status, letter.statusLabel) }}
                   </span>
+                  @if (letter.returnedWith; as w) {
+                    <p class="small text-body-secondary mb-0" data-cy="claim-letter-card-returned-with">
+                      Returned with {{ w.number }} ({{ w.formNames.join(', ') }})
+                    </p>
+                  }
                   <p class="small text-body-secondary mb-0">
                     <i class="bi bi-calendar-event" aria-hidden="true"></i> Received {{ formatDate(letter.receivedOn) }}
                   </p>

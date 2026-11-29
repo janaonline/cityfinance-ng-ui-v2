@@ -31,13 +31,17 @@
   --mat-form-field-outlined-outline-color: color-mix(in srgb, var(--t) 45%, transparent);
   --mat-form-field-outlined-hover-outline-color: var(--t);
   --mat-form-field-outlined-focus-outline-color: var(--t);
+  // The same compact text when the field holds a select (e.g. the OM pages' State picker), not Material's larger default.
+  --mat-select-trigger-text-size: 0.75rem;
+  --mat-select-enabled-trigger-text-color: var(--bs-body-color);
 
   flex: 1 1 220px;
   max-width: 340px;
   font-size: 0.75rem;
 
+  // The prefix icon sits inside the rounded outline, not on it.
   .bi {
-    padding-right: 8px;
+    padding: 0 8px 0 12px;
     color: var(--t);
   }
 }
@@ -50,6 +54,10 @@
   --mat-button-toggle-selected-state-background-color: var(--t);
   --mat-button-toggle-selected-state-text-color: #fff;
   --mat-button-toggle-divider-color: color-mix(in srgb, var(--t) 20%, transparent);
+
+  // Material clips the group; on a narrow screen it scrolls sideways instead, so no option is lost.
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 // ── Material: small outlined pill button (as the dashboard's .sd-cond__pdf) ──────────────────────────────────

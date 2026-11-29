@@ -13,8 +13,8 @@ export interface ClaimLettersStateRow {
   installmentAllocation: number | null;
   amountClaimed: number | null;
   ulbsIncluded: number | null;
-  /** The state's expected ULBs for the year: the "of N" in the ULBs included column. */
-  totalUlbs: number;
+  /** The state's expected ULBs for the year: the "of N" in the ULBs included column. Missing from an older API. */
+  totalUlbs?: number;
   claimLetterCount: number;
   /** The highest claim letter number the state has submitted (1, 2, 3...), null when none. */
   latestClaimNumber: number | null;
@@ -57,6 +57,33 @@ export interface ClaimLetterListItem {
   amount: number;
   status: number;
   statusLabel: string;
+  /** Set when the letter was returned because another letter's State form was returned. */
+  returnedWith?: ClaimLetterReturnedWith | null;
+}
+
+/** The letter whose return reopened a State form this letter relied on, and those forms. */
+export interface ClaimLetterReturnedWith {
+  letterId: string;
+  number: string;
+  formNames: string[];
+}
+
+/** Why SFC or GTC can't be returned with this letter (the API decides). */
+export type ClaimLetterStateFormLockReason = 'ACCEPTED' | 'EXEMPTED' | 'NOT_IN_REVIEW';
+
+/** SFC or GTC as the return dialog offers them: returnable only while no approval has accepted them. */
+export interface ClaimLetterReturnableStateForm {
+  formId: number;
+  name: string;
+  returnable: boolean;
+  /** Null while returnable. */
+  lockReason: ClaimLetterStateFormLockReason | null;
+  /** e.g. "Claim Letter 1": the letter whose approval accepted it; null unless ACCEPTED and found. */
+  acceptedWithLetter: string | null;
+  /** The letter relied on the State's own exemption request for this form, still under review: ticking it rejects it. */
+  rejectsExemption?: boolean;
+  /** Live status of that State exemption request (5, 6 or 7); null or absent when the letter relied on none. */
+  exemptionStatus?: number | null;
 }
 
 /** The band under a state's claim letters. Money is whole Rupees. */
@@ -88,6 +115,8 @@ export interface ClaimLetterDetail {
   /** Sent back with an approval so a letter changed in the meantime is not approved blind. */
   revision: number;
   number: string;
+  /** Which claim letter of the State this is; the Claim Eligibility link filters to it. */
+  batchNumber: number;
   state: { id: string; name: string };
   yearId: string;
   installment: number;
@@ -111,6 +140,13 @@ export interface ClaimLetterDetail {
   returnedUlbCount: number;
   /** ULB exemptions the letter relied on that are still under MoHUA review; approving the letter approves them. */
   pendingExemptionCount: number;
+  /** Under SO review only: SFC and GTC as the return dialog offers them. */
+  stateForms?: ClaimLetterReturnableStateForm[];
+  /** Under SO review only: the State's other letters under review, returned too when this return reopens a State form. */
+  otherLettersUnderReview?: { id: string; number: string }[];
+  /** Under SO review only: ULBs marked returned with a State-form row picked (each reopens that whole form). */
+  returnedRowUlbCount?: number;
+  returnedWith?: ClaimLetterReturnedWith | null;
 }
 
 /** A form the return reopened; `ulbCount` is how many ULBs' forms/rows it covers (0 for a State form with no rows). */
@@ -193,20 +229,20 @@ export const CLAIM_LETTER_APPROVED_STATUSES: readonly number[] = [7];
 /** Returned by the SO (16) or by MoHUA (6). */
 export const CLAIM_LETTER_RETURNED_STATUSES: readonly number[] = [6, 16];
 
-/** A letter the SO approved (now under MoHUA review, 5): shown as "Verified" on the Claims & Submissions screens. */
+/** A letter the SO approved (now under MoHUA review, 5): shown as "Approved" on the Claims & Submissions and OM screens. */
 export const CLAIM_LETTER_VERIFIED_STATUS = 5;
 
 /** Under SO review (15): shown as "Under Review by MoHUA" on the Claims & Submissions screens. */
 const CLAIM_LETTER_UNDER_SO_REVIEW_STATUS = 15;
 
-/** The label to show for a claim letter's status: "Verified" for 5, "Under Review by MoHUA" for 15, else the API's. */
+/** The label to show for a claim letter's status: "Approved" for 5, "Under Review by MoHUA" for 15, else the API's. */
 export function claimStatusLabel(status: number, label: string): string {
-  if (status === CLAIM_LETTER_VERIFIED_STATUS) return 'Verified';
+  if (status === CLAIM_LETTER_VERIFIED_STATUS) return 'Approved';
   if (status === CLAIM_LETTER_UNDER_SO_REVIEW_STATUS) return 'Under Review by MoHUA';
   return label;
 }
 
-/** Badge colour for a claim letter's status: returned red, approved or verified green, otherwise amber (under review). */
+/** Badge colour for a claim letter's status: returned red, approved (5 or 7) green, otherwise amber (under review). */
 export function claimStatusBadgeClass(status: number): string {
   if (CLAIM_LETTER_APPROVED_STATUSES.includes(status) || status === CLAIM_LETTER_VERIFIED_STATUS)
     return 'cs-badge--good';
@@ -216,4 +252,95 @@ export function claimStatusBadgeClass(status: number): string {
 
 export function formatReceivedOn(iso: string | null): string {
   return iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+}
+
+// ─── ULB Eligibility page (see the API's MohuaUlbEligibility) ────────────────
+
+export type UlbEligibilityFilter = 'ELIGIBLE' | 'INELIGIBLE';
+
+/** The failed-condition key for a ULB with no devolution allocation. */
+export const ULB_ELIGIBILITY_NO_ALLOCATION = 'NO_ALLOCATION';
+/** The batch filter value for ULBs held by no letter. */
+export const ULB_ELIGIBILITY_NOT_IN_LETTER = 'NONE';
+export const ULB_ELIGIBILITY_PAGE_SIZE = 10;
+
+/** Statuses of a letter that holds ULBs, with MoHUA's labels. */
+export const ULB_ELIGIBILITY_LETTER_STATUSES: readonly { status: number; label: string }[] = [
+  { status: 2, label: 'Draft' },
+  { status: 15, label: 'Under Review by MoHUA' },
+  { status: CLAIM_LETTER_VERIFIED_STATUS, label: 'Verified' },
+  { status: 7, label: 'Acknowledged by MoHUA' },
+];
+
+export interface UlbEligibilityColumn {
+  key: string;
+  label: string;
+  header: string;
+  kind: 'serial' | 'name' | 'value' | 'yesNo' | 'amount';
+}
+
+export interface UlbEligibilityBatch {
+  claimLetterId: string;
+  batchNumber: number;
+  status: number;
+  statusLabel: string;
+  /** False for a draft: MoHUA can't open it. */
+  linkable: boolean;
+}
+
+export interface UlbEligibilityRow {
+  slNo: number;
+  ulbId: string;
+  name: string;
+  censusCode: string | null;
+  sbCode: string | null;
+  /** Whole Rupees; null when the ULB has no allocation. */
+  tied: number | null;
+  untied: number | null;
+  /** One per column. For an amount column, only its note (e.g. "Exempted"). */
+  cells: string[];
+  /** Whole Rupees for an amount column (0 = Nil), null for the others. Missing from a check cached before it existed. */
+  amounts?: (number | null)[];
+  eligible: boolean;
+  failedConditions: string[];
+  batch: UlbEligibilityBatch | null;
+}
+
+export interface UlbEligibility {
+  /** ISO time of the cached condition check. */
+  asOn: string;
+  stateName: string;
+  designYearLabel: string;
+  installment: number;
+  stateGate: { passed: boolean; failedConditions: { label: string; statusLabel: string }[] };
+  noneStarted: boolean;
+  columns: UlbEligibilityColumn[];
+  conditions: { key: string; label: string }[];
+  /** State-wide, before filters. */
+  counts: {
+    total: number;
+    eligible: number;
+    ineligible: number;
+    inLetter: number;
+    notInLetter: number;
+    /** Eligible ULBs no letter holds yet. */
+    eligibleNotInLetter: number;
+    batches: { batchNumber: number; count: number }[];
+    letterStatuses: { status: number; count: number }[];
+  };
+  /** Over every row matching the filters. */
+  totals: { tied: number; untied: number };
+  items: UlbEligibilityRow[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+}
+
+export interface UlbEligibilityQuery {
+  search?: string;
+  eligibility?: UlbEligibilityFilter;
+  batch?: string;
+  letterStatus?: number;
+  condition?: string;
+  page?: number;
+  limit?: number;
+  refresh?: boolean;
 }

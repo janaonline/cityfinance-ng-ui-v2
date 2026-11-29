@@ -67,6 +67,43 @@ export const MOHUA_DASHBOARD_ROUTES: Routes = [
   },
 ];
 
+/**
+ * Claims & Submissions (all States, one State, one claim letter, a State's ULB eligibility) and the OM history: shared by MoHUA, who acts on
+ * them, and PMU, who only monitors. The pages hide their actions for anyone but MoHUA, and the API refuses them.
+ * Generate OM stays MoHUA's own route.
+ */
+export const MOHUA_CLAIMS_READ_ROUTES: Routes = [
+  {
+    path: 'claims-submission',
+    loadComponent: () =>
+      import('./claims-submission/claims-submission.component').then((m) => m.ClaimsSubmissionComponent),
+  },
+  {
+    path: 'claims-submission/:stateId',
+    loadComponent: () =>
+      import('./claims-submission/state-claim-letters/state-claim-letters.component').then(
+        (m) => m.StateClaimLettersComponent,
+      ),
+  },
+  {
+    path: 'claims-submission/:stateId/ulb-eligibility',
+    loadComponent: () =>
+      import('./claims-submission/ulb-eligibility/ulb-eligibility.component').then((m) => m.UlbEligibilityComponent),
+  },
+  {
+    path: 'claims-submission/:stateId/letter/:claimLetterId',
+    loadComponent: () =>
+      import('./claims-submission/claim-letter-detail/claim-letter-detail.component').then(
+        (m) => m.ClaimLetterDetailComponent,
+      ),
+  },
+  {
+    path: 'om-history',
+    loadComponent: () =>
+      import('./om-generation/om-history/om-history.component').then((m) => m.OmHistoryComponent),
+  },
+];
+
 export const MOHUA_ROUTES: Routes = [
   {
     path: '',
@@ -106,25 +143,6 @@ export const MOHUA_ROUTES: Routes = [
           import('./fc-unspent-review/fc-unspent-review.component').then((m) => m.FcUnspentMohuaReviewComponent),
       },
       {
-        path: 'claims-submission',
-        loadComponent: () =>
-          import('./claims-submission/claims-submission.component').then((m) => m.ClaimsSubmissionComponent),
-      },
-      {
-        path: 'claims-submission/:stateId',
-        loadComponent: () =>
-          import('./claims-submission/state-claim-letters/state-claim-letters.component').then(
-            (m) => m.StateClaimLettersComponent,
-          ),
-      },
-      {
-        path: 'claims-submission/:stateId/letter/:claimLetterId',
-        loadComponent: () =>
-          import('./claims-submission/claim-letter-detail/claim-letter-detail.component').then(
-            (m) => m.ClaimLetterDetailComponent,
-          ),
-      },
-      {
         path: 'om-generation',
         loadComponent: () =>
           import('./om-generation/om-generation.component').then((m) => m.OmGenerationComponent),
@@ -136,11 +154,7 @@ export const MOHUA_ROUTES: Routes = [
         loadComponent: () =>
           import('./om-generation/om-letter/om-letter.component').then((m) => m.OmLetterComponent),
       },
-      {
-        path: 'om-history',
-        loadComponent: () =>
-          import('./om-generation/om-history/om-history.component').then((m) => m.OmHistoryComponent),
-      },
+      ...MOHUA_CLAIMS_READ_ROUTES,
       {
         path: '**',
         redirectTo: 'overview',
