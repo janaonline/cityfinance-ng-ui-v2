@@ -1,36 +1,51 @@
 $accent-colors: (
-  'green': #1f6b3f,
+  'teal': #1f5c58,
+  'green': #2f6b3a,
   'blue': #2554c7,
-  'orange': #c2571c,
-  'gray': #4b5563,
-  'indigo': #372f8f,
+  'orange': #d9824a,
+  'purple': #6b3f7a,
+  'gray': #8a9089,
 );
 
 .landing {
-  padding: 24px;
-  background: #eef1ee;
+  padding: 48px 16px 64px;
+  background: #f0f1ef;
 }
 
-.landing__header {
+// Centred column, matching the prototype — the grid never stretches edge to edge.
+.landing__column {
+  max-width: 1120px;
+  margin: 0 auto;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.landing__greeting {
+  text-align: center;
 }
 
 .landing__title {
-  margin: 0 0 2px;
-  font-size: 22px;
+  margin: 0 0 12px;
+  font-size: 32px;
   font-weight: 700;
   color: #1f2422;
+  text-wrap: balance;
+}
+
+.landing__subtitle {
+  margin: 0 auto 12px;
+  max-width: 560px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #6b7169;
 }
 
 .landing__role {
   display: inline-block;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #4b5563;
   background: #e2e6e2;
@@ -38,171 +53,196 @@ $accent-colors: (
   padding: 3px 10px;
 }
 
-.landing__grid {
+.bucket__title {
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b7169;
+}
+
+.bucket__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+
+  @media (max-width: 960px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.role-card__subtitle--comingSoon {
-  color: #8a9089 !important;
-}
-
-.role-card__subtitle--readonly {
-  color: #c2571c !important;
-}
-
-.role-card__subtitle--live {
-  color: #1f6b3f !important;
-}
-
-.role-card {
+.card {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  border-top: 4px solid transparent !important;
-  border-radius: 12px !important;
-  padding: 20px;
+  gap: 14px;
+  min-width: 0;
+  padding: 28px 24px 22px;
+  background: #fff;
+  border: 1px solid #e3e6e2;
+  border-top: 3px solid transparent;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(31, 36, 34, 0.04);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
 
   @each $name, $color in $accent-colors {
     &--#{$name} {
-      border-top-color: $color !important;
+      border-top-color: $color;
 
-      .role-card__icon {
+      .card__icon {
         background: rgba($color, 0.12);
         color: $color;
-      }
-
-      .role-card__cta {
-        background-color: $color !important;
-        color: #fff !important;
       }
     }
   }
 }
 
-.example-header-image {
-  background-image: url('https://material.angular.dev/assets/img/examples/shiba1.jpg');
-  background-size: cover;
+a.card {
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    box-shadow: 0 6px 18px rgba(31, 36, 34, 0.1);
+    transform: translateY(-1px);
+
+    .card__arrow {
+      transform: translateX(2px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid #2554c7;
+    outline-offset: 2px;
+  }
 }
 
-.role-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
+.card--wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 20px;
+
+  .card__text {
+    flex: 1;
+  }
+
+  .card__footer {
+    margin-top: 0;
+    gap: 16px;
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.card--comingSoon {
+  background: #f6f7f5;
+
+  .card__icon {
+    background: #eceeeb;
+    color: #a3a8a2;
+  }
+
+  .card__title,
+  .card__description {
+    color: #9aa09a;
+  }
+}
+
+.card__icon {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
 }
 
-.role-card__title {
-  margin: 0 0 2px !important;
-  font-size: 16px !important;
-  font-weight: 700 !important;
-  color: #1f2422;
-}
-
-.role-card__subtitle {
-  margin: 0 0 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #8a9089;
-  text-transform: uppercase;
-}
-
-.role-card__description {
-  margin: 0 !important;
-  padding: 0 !important;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #6b7169;
+.card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
   flex: 1;
 }
 
-.role-card__actions {
-  padding: 16px 0 0 !important;
-  min-height: 0 !important;
-}
-
-.role-card__cta,
-.community-card__signin {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.community-card {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  border-top: 4px solid transparent !important;
-  border-radius: 12px !important;
-  padding: 20px 24px;
-
-  @each $name, $color in $accent-colors {
-    &--#{$name} {
-      border-top-color: $color !important;
-
-      .community-card__icon {
-        background: rgba($color, 0.12);
-        color: $color;
-      }
-
-      .community-card__signin {
-        background-color: $color !important;
-        color: #fff !important;
-      }
-    }
-  }
-}
-
-.community-card__info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 220px;
-}
-
-.community-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.community-card__title {
-  margin: 0;
-  font-size: 16px;
+.card__title {
+  font-size: 18px;
   font-weight: 700;
   color: #1f2422;
 }
 
-.community-card__subtitle {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #8a9089;
-  text-transform: uppercase;
-}
-
-.community-card__description {
-  flex: 1 1 320px;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
+.card__description {
+  font-size: 14px;
+  line-height: 1.6;
   color: #6b7169;
 }
 
-.community-card__actions {
+.card__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #6b7169;
+
+  .mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.card__footer {
+  margin-top: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  justify-content: space-between;
+}
+
+.card__status {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 4px;
+  padding: 4px 8px;
+
+  &--live {
+    color: #1f6b3f;
+    background: #e5f1e8;
+  }
+
+  &--readonly {
+    color: #c2571c;
+    background: #fbece1;
+  }
+
+  &--comingSoon {
+    color: #a3a8a2;
+    background: #eceeeb;
+  }
+
+  &--pendingReview {
+    color: #c2571c;
+    background: #fbece1;
+  }
+}
+
+.card__arrow {
+  color: #4b5563;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.15s ease;
 }
