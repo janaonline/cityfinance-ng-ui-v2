@@ -6,7 +6,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { StateService } from '../../../../core/services/state/state.service';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
-import { AdminFormUlbList } from './admin-form-actions.models';
+import { AdminFormOption, AdminFormUlbList } from './admin-form-actions.models';
 import { AdminFormActionsService } from './admin-form-actions.service';
 import { AdminUlbSubmissionsComponent } from './admin-ulb-submissions.component';
 
@@ -196,6 +196,24 @@ describe('AdminUlbSubmissionsComponent', () => {
 
     expect(component.loadError()).toBeNull();
     expect(listUlbs).toHaveBeenCalledOnceWith(32, 'year-1', jasmine.objectContaining({ page: 1 }));
+  });
+
+  it("ignores an earlier year's forms lookup that answers after the current year's", () => {
+    const earlier = new Subject<AdminFormOption[]>();
+    const current = new Subject<AdminFormOption[]>();
+    listForms.and.returnValues(earlier, current);
+    listUlbs.calls.reset();
+    const loadForms = (yearId: string) =>
+      (component as unknown as { loadForms(yearId: string): void }).loadForms(yearId);
+
+    loadForms('year-a');
+    loadForms('year-b');
+    current.next([]);
+    earlier.next([{ formId: 32, formName: 'Service Level Benchmarks' }]);
+
+    expect(component.forms()).toEqual([]);
+    expect(component.noForms()).toBeTrue();
+    expect(listUlbs).not.toHaveBeenCalled();
   });
 
   it('ignores a late response from an older request', () => {

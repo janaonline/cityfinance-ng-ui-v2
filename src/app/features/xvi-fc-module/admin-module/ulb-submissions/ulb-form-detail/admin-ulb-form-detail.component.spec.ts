@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { SlbReviewComponent } from '../../../state-module/ulb-submissions/slb-review/slb-review.component';
 import { SlbService } from '../../../ulb-module/ulb-forms/slb/slb.service';
@@ -62,6 +62,9 @@ describe('historyTitle', () => {
     expect(historyTitle(entry({}))).toBe('Submitted by ULB');
     expect(historyTitle(entry({ fromStatus: 4 }))).toBe('Resubmitted by ULB');
     expect(historyTitle(entry({ fromStatus: 16 }))).toBe('Resubmitted by ULB');
+    expect(historyTitle(entry({ fromStatus: 6 }))).toBe('Resubmitted by ULB');
+    expect(historyTitle(entry({ fromStatus: 14 }))).toBe('Resubmitted by ULB');
+    expect(historyTitle(entry({ fromStatus: null }))).toBe('Submitted by ULB');
     expect(historyTitle(entry({ actorStage: 'ADMIN' }))).toBe('Submitted by Portal Admin');
     expect(historyTitle(entry({ actorStage: 'ADMIN', fromStatus: 4 }))).toBe('Resubmitted by Portal Admin');
   });
@@ -128,6 +131,23 @@ describe('AdminUlbFormDetailComponent', () => {
 
     expect(triggerSnackbar).toHaveBeenCalledWith('Return to ULB: done.', 'snackbar-success');
     expect(getDetail).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a load that a newer one replaced, so its late answer never lands', () => {
+    const older = new Subject<AdminFormDetail>();
+    const newer = new Subject<AdminFormDetail>();
+    getDetail.and.returnValues(older, newer);
+
+    component.reload();
+    component.reload();
+    newer.next(detail({ currentStatus: 4, currentStatusLabel: 'Returned' }));
+    newer.complete();
+    older.next(detail({ currentStatus: 8 }));
+    older.complete();
+
+    expect(older.observed).toBeFalse();
+    expect(component.detail()?.currentStatus).toBe(4);
+    expect(component.isLoading()).toBeFalse();
   });
 
   it('does nothing when the dialog is cancelled', () => {

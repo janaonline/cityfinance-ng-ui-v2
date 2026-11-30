@@ -103,6 +103,8 @@ export class AdminUlbSubmissionsComponent implements OnInit {
 
   /** Ignores a late response from an older request. */
   private requestId = 0;
+  /** Same for the forms lookup: a slower lookup for an earlier year must not replace the current year's forms. */
+  private formsRequestId = 0;
   /** The search text the current rows were loaded with, so a Reset (which sets it without an event) stays in sync. */
   private appliedSearch = '';
 
@@ -217,8 +219,10 @@ export class AdminUlbSubmissionsComponent implements OnInit {
   private loadForms(yearId: string): void {
     // Cleared first, so a retry that finds no configured form shows the notice, not the old error.
     this.loadError.set(null);
+    const requestId = ++this.formsRequestId;
     this.service.listForms(yearId).subscribe({
       next: (forms) => {
+        if (requestId !== this.formsRequestId) return;
         this.forms.set(forms);
         this.formsLoaded.set(true);
         const current = this.filterForm.controls.formId.value;
@@ -227,6 +231,7 @@ export class AdminUlbSubmissionsComponent implements OnInit {
         this.reload();
       },
       error: () => {
+        if (requestId !== this.formsRequestId) return;
         // No stale forms from another year: Retry then repeats this lookup (see `retry`).
         this.forms.set([]);
         this.formsLoaded.set(true);
