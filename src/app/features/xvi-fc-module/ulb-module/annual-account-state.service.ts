@@ -36,8 +36,6 @@ export interface FormStatusData {
   serviceLevelBenchmarks?: {
     form_status: string;
     form_status_id: number;
-    /** Configured label (formjsons adminWorkflow.statusLabels), e.g. "Returned" for 4. */
-    form_status_label?: string;
   };
   detailedUtilisationReport?: {
     form_status: string;

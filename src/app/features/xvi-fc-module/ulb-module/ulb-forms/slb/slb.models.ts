@@ -38,14 +38,7 @@ export interface SlbFormData {
   currentFormStatusLabel: string;
   questions: ConditionalFieldConfig[];
   permissions: SlbPermissions;
-  /** Set only while the form is returned (status 4): the remark the ULB must act on. */
-  returnInfo?: SlbReturnInfo | null;
   meta: SlbFormMeta;
-}
-
-export interface SlbReturnInfo {
-  remark: string | null;
-  returnedAt: string | null;
 }
 
 export interface SlbApiResponse {

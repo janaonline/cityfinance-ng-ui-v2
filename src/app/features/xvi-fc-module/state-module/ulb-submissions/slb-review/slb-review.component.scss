@@ -2,8 +2,7 @@
 // .checks-badge green, muted grays) rather than a different palette from elsewhere in the app.
 // Indicator-table/declaration-card styling lives in the shared app-slb-form-body component now.
 
-.slb-approved-banner,
-.slb-returned-banner {
+.slb-approved-banner {
   background-color: #e6f6ec;
   color: #1e7e42;
   border: 1px solid #bfe6cd;
@@ -14,10 +13,4 @@
     font-size: 1.1rem;
     margin-top: 0.1rem;
   }
-}
-
-.slb-returned-banner {
-  background-color: #fdecea;
-  color: #b3261e;
-  border-color: #f5c2c0;
 }

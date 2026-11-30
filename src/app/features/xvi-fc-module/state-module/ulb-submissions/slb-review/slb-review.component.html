@@ -1,17 +1,8 @@
 @if (data(); as formData) {
-@if (showBanner()) {
-  @if (isReturned()) {
-  <div class="slb-returned-banner d-flex align-items-start gap-2 mb-3" role="status">
-    <i class="bi bi-arrow-counterclockwise flex-shrink-0" aria-hidden="true"></i>
-    <span>Returned to the ULB for correction. It is deemed approved again once the ULB resubmits.</span>
-  </div>
-  } @else {
-  <div class="slb-approved-banner d-flex align-items-start gap-2 mb-3" role="status">
-    <i class="bi bi-check-circle-fill flex-shrink-0" aria-hidden="true"></i>
-    <span>Service Level Benchmarks are deemed approved on submission. No State review or action is required; the portal admin can return the form to the ULB on request.</span>
-  </div>
-  }
-}
+<div class="slb-approved-banner d-flex align-items-start gap-2 mb-3" role="status">
+  <i class="bi bi-check-circle-fill flex-shrink-0" aria-hidden="true"></i>
+  <span>Service Level Benchmarks are deemed approved on submission. No State review or action is required for this form.</span>
+</div>
 
 <div>
   <h2 class="h6 fw-bold text-uppercase mb-1">Service Level Benchmarks</h2>

@@ -46,12 +46,12 @@ describe('UlbSubmissionsComponent', () => {
     expect(component.filterSelects[0].options.some((opt) => opt.value === 'FORM_5_TBD')).toBeFalse();
   });
 
-  it('disables the review/MoHUA stat-card buckets for Service Level Benchmarks, keeping Returned (Portal Admin returns)', () => {
+  it('disables the review/returned/MoHUA stat-card buckets for Service Level Benchmarks', () => {
     component.filterForm.controls.form.setValue('SERVICE_LEVEL_BENCHMARKS');
     fixture.detectChanges();
 
     expect(component.isBucketDisabled('UNDER_STATE_REVIEW')).toBeTrue();
-    expect(component.isBucketDisabled('RETURNED_BY_STATE')).toBeFalse();
+    expect(component.isBucketDisabled('RETURNED_BY_STATE')).toBeTrue();
     expect(component.isBucketDisabled('UNDER_REVIEW_BY_MOHUA')).toBeTrue();
     expect(component.isBucketDisabled('NOT_STARTED')).toBeFalse();
     expect(component.isBucketDisabled('IN_PROGRESS')).toBeFalse();
