@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -38,9 +39,11 @@ import {
   SlbDraftPayload,
   SlbFinalSubmitPayload,
   SlbPermissions,
+  SlbReturnInfo,
   SubmitType,
 } from './slb.models';
 import { XvifcModuleService } from '../../../xvi-fc-module.service';
+import { AnnualAccountStateService } from '../../annual-account-state.service';
 import { PageErrorStateComponent } from '../../../shared/page-error-state/page-error-state.component';
 import { SlbFormBodyComponent } from '../../../shared/slb-form-body/slb-form-body.component';
 import { SlbPreviewContentComponent } from '../../../shared/slb-preview/slb-preview-content.component';
@@ -58,10 +61,7 @@ import { FORM_STATUS, FormStatusType } from '../../../common/constants/form-stat
     MatButtonModule,
     PageErrorStateComponent,
     ExemptionNoticeComponent,
-    SlbPreviewContentComponent,
-    PreLoaderComponent,
-    MatButtonModule,
-    PageErrorStateComponent,
+    DatePipe,
   ],
   templateUrl: './slb.component.html',
   styleUrl: './slb.component.scss',
@@ -77,6 +77,8 @@ export class SlbComponent implements OnInit {
   private readonly dialogConfig = themedDialogConfig();
   private slbService = inject(SlbService);
   private moduleService = inject(XvifcModuleService);
+  /** The shared form status the navbar bell and side-menu badges read. */
+  private formStatusState = inject(AnnualAccountStateService);
   private dialog = inject(MatDialog);
   private injector = inject(Injector);
   /** Applies the feature's current theme as a panelClass for dialogs opened directly via MatDialog. */
@@ -110,6 +112,8 @@ export class SlbComponent implements OnInit {
   });
   readonly currentFormStatusLabel = signal('');
   readonly currentFormStatus = signal<FormStatusType | null>(null);
+  readonly returnInfo = signal<SlbReturnInfo | null>(null);
+  readonly isReturned = computed(() => this.currentFormStatus() === FORM_STATUS.RETURNED_BY_STATE);
 
   readonly canEdit = computed(() => this.permissions().canEdit);
   readonly canFinalSubmit = computed(() => this.permissions().canFinalSubmit);
@@ -161,6 +165,7 @@ export class SlbComponent implements OnInit {
           this.permissions.set(data.permissions);
           this.currentFormStatusLabel.set(data.currentFormStatusLabel);
           this.currentFormStatus.set(data.currentFormStatus as FormStatusType);
+          this.returnInfo.set(data.returnInfo ?? null);
           this.fields.set(data.questions);
           this.ulbName.set(data.ulbName);
           this.yearLabel.set(data.designYear);
@@ -337,6 +342,8 @@ export class SlbComponent implements OnInit {
           this.isFinalSubmitting.set(false);
           this.utilityService.triggerSnackbar('SLB form submitted to State DMA successfully.');
           this.reloadForm();
+          // Clears a "Returned" bell item now, not on the next page that reloads the status.
+          void this.formStatusState.loadFormStatus(payload.ulbId, payload.yearId);
         },
         error: (err: unknown) => {
           this.isFinalSubmitting.set(false);

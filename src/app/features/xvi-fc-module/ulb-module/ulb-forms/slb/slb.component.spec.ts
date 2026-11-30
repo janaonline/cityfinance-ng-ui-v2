@@ -15,6 +15,7 @@ import { SlbComponent } from './slb.component';
 import { SlbService } from './slb.service';
 import { SlbFormData } from './slb.models';
 import { XvifcModuleService } from '../../../xvi-fc-module.service';
+import { AnnualAccountStateService } from '../../annual-account-state.service';
 import { SlbFormBodyComponent } from '../../../shared/slb-form-body/slb-form-body.component';
 import { SlbPreviewDialogComponent } from '../../../shared/slb-preview/slb-preview-dialog.component';
 
@@ -349,6 +350,29 @@ describe('SlbComponent', () => {
       'Please correct the errors in the form before submitting.',
       'snackbar-danger',
     );
+  }));
+
+  it('refreshes the shared form status after a submit, so a "Returned" bell item clears at once', fakeAsync(() => {
+    getSlbFormSpy.and.returnValue(
+      of(createSlbFormResponse({ permissions: { canView: true, canEdit: true, canFinalSubmit: true } })),
+    );
+    const submitSpy = spyOn(TestBed.inject(SlbService), 'finalSubmitSlb').and.returnValue(of({}) as never);
+    const loadFormStatus = spyOn(TestBed.inject(AnnualAccountStateService), 'loadFormStatus').and.resolveTo();
+
+    createComponent();
+    fixture.detectChanges();
+    tick(1);
+
+    getControl('ind1.actual')?.setValue(150);
+    getControl('ind1.target')?.setValue(180);
+    getControl('ind10.actual')?.setValue(50);
+    getControl('ind10.target')?.setValue(60);
+    getControl('checkboxConfirmation')?.setValue(true);
+    component.onSubmit('finalSubmit');
+    tick(1);
+
+    expect(submitSpy).toHaveBeenCalled();
+    expect(loadFormStatus).toHaveBeenCalledWith('ulb-test-id', 'year-test-id');
   }));
 
   it('opens the SLB preview dialog with the current form, fields, and labels', fakeAsync(() => {
