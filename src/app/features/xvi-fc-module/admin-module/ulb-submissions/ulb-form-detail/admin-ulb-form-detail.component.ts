@@ -3,10 +3,11 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, map, of } from 'rxjs';
+import { Subscription, forkJoin, map, of } from 'rxjs';
 import { MaterialModule } from '../../../../../material.module';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { PreLoaderComponent } from '../../../../../shared/components/pre-loader/pre-loader.component';
+import { FORM_STATUS } from '../../../common/constants/form-status.constants';
 import { SlbReviewComponent } from '../../../state-module/ulb-submissions/slb-review/slb-review.component';
 import { SlbFormData } from '../../../ulb-module/ulb-forms/slb/slb.models';
 import { SlbService } from '../../../ulb-module/ulb-forms/slb/slb.service';
@@ -20,12 +21,20 @@ import { AdminFormActionsService } from '../admin-form-actions.service';
 import { adminStatusPillClass } from '../admin-status.util';
 
 const SLB_FORM_ID = 32;
+/** Every return a ULB can submit again from. */
+const RESUBMIT_FROM: ReadonlySet<number> = new Set([
+  FORM_STATUS.RETURNED_BY_STATE,
+  FORM_STATUS.RETURNED_BY_MOHUA,
+  FORM_STATUS.RETURNED_BY_PMU,
+  FORM_STATUS.RETURNED_BY_SO,
+]);
 
 /** Timeline title per log row; a submit that leaves a returned form reads "Resubmitted". */
 export function historyTitle(entry: AdminFormHistoryEntry): string {
   if (entry.action === 'SUBMITTED') {
     const by = entry.actorStage === 'ADMIN' ? 'Portal Admin' : 'ULB';
-    return entry.fromStatus === 4 || entry.fromStatus === 16 ? `Resubmitted by ${by}` : `Submitted by ${by}`;
+    const resubmit = entry.fromStatus !== null && RESUBMIT_FROM.has(entry.fromStatus);
+    return resubmit ? `Resubmitted by ${by}` : `Submitted by ${by}`;
   }
   if (entry.actorStage === 'ADMIN')
     return entry.action === 'RETURNED' ? 'Returned by Portal Admin' : 'Portal Admin action';
@@ -60,6 +69,8 @@ export class AdminUlbFormDetailComponent {
   readonly loadError = signal<string | null>(null);
 
   readonly pillClass = adminStatusPillClass;
+  /** The load in flight; a newer one (route or year change) cancels it so its late answer can't land. */
+  private loadSub?: Subscription;
   readonly isSlb = computed(() => this.params().formId === SLB_FORM_ID);
   readonly ulbName = computed(() => this.slbData()?.ulbName || 'ULB');
   readonly history = computed(() =>
@@ -111,9 +122,10 @@ export class AdminUlbFormDetailComponent {
   }
 
   private load(formId: number, ulbId: string, yearId: string): void {
+    this.loadSub?.unsubscribe();
     this.isLoading.set(true);
     this.loadError.set(null);
-    forkJoin({
+    this.loadSub = forkJoin({
       detail: this.service.getDetail(formId, yearId, ulbId),
       slb: formId === SLB_FORM_ID ? this.slbService.getSlbForm(ulbId, yearId) : of(null),
     }).subscribe({

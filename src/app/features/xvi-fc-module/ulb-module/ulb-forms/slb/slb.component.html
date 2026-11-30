@@ -82,13 +82,15 @@
               reporting. No submission is required for this form."
           />
         } @else {
-          @if (isReturned() && returnInfo(); as info) {
+          @if (isReturned()) {
+            <!-- The return's date and remark are optional; the instruction always shows. -->
             <div class="returned-notice-banner py-2 px-3 small" role="status">
               <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-              Returned for correction{{ info.returnedAt ? ' on ' + (info.returnedAt | date: 'd MMM y') : '' }}.
-              Edit the form and submit it again.
-              @if (info.remark) {
-                <div class="mt-1"><span class="fw-semibold">Remarks:</span> {{ info.remark }}</div>
+              Returned for correction{{
+                returnInfo()?.returnedAt ? ' on ' + (returnInfo()?.returnedAt | date: 'd MMM y') : ''
+              }}. Edit the form and submit it again.
+              @if (returnInfo()?.remark; as remark) {
+                <div class="mt-1"><span class="fw-semibold">Remarks:</span> {{ remark }}</div>
               }
             </div>
           }
