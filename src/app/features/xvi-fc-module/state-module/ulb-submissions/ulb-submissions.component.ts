@@ -157,6 +157,7 @@ export class UlbSubmissionsComponent {
   readonly total = signal(0);
   readonly stateName = signal(this.resolveStateName());
   readonly counts = signal<Record<ReviewStatus, number>>(EMPTY_COUNTS);
+  readonly statusLabelOverrides = signal<Partial<Record<ReviewStatus, string>>>({});
 
   readonly isLoading = signal(false);
   readonly isBulkActionPending = signal(false);
@@ -189,9 +190,12 @@ export class UlbSubmissionsComponent {
   readonly statCards = computed(() => {
     const counts = this.counts();
     const grandTotal = this.grandTotal();
+    const overrides = this.statusLabelOverrides();
     return STATUS_BUCKETS.map((bucket) => {
       const count = bucket.statuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0);
-      return { ...bucket, count, percent: grandTotal > 0 ? Math.round((count / grandTotal) * 100) : 0 };
+      // A single-status card takes the form's configured label (SLB: "Returned").
+      const label = (bucket.statuses.length === 1 && overrides[bucket.statuses[0]]) || bucket.label;
+      return { ...bucket, label, count, percent: grandTotal > 0 ? Math.round((count / grandTotal) * 100) : 0 };
     });
   });
 
@@ -423,6 +427,7 @@ export class UlbSubmissionsComponent {
           this.rows.set([...res.rows]);
           this.total.set(res.total);
           this.counts.set(res.counts);
+          this.statusLabelOverrides.set(res.statusLabels ?? {});
           this.selection.clear();
           this.isLoading.set(false);
         },
