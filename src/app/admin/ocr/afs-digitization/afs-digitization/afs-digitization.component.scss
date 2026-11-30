@@ -302,6 +302,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
+  min-width: 0;
 
   &__label {
     font-size: 0.72rem;
@@ -313,6 +314,9 @@
   &__value {
     font-weight: 700;
     color: #1e3a5f;
+    // Long unbroken values (e.g. INCOME_EXPENDITURE_SCHEDULE) wrap instead of
+    // spilling into the neighbouring grid column.
+    overflow-wrap: anywhere;
   }
 
   &__sub {
