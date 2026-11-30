@@ -4,6 +4,7 @@ import { DynamicFormService } from '../../../../../shared/dynamic-form/dynamic-f
 import { DynamicFormVisibilityService } from '../../../dynamic-form-visibility.service';
 import { SlbFormBodyComponent } from '../../../shared/slb-form-body/slb-form-body.component';
 import type { SlbFormData } from '../../../ulb-module/ulb-forms/slb/slb.models';
+import { FORM_STATUS } from '../../../common/constants/form-status.constants';
 
 /** `'2026-27' -> '2025-26'` — the design year's own preceding FY, used for the "Actual" column
  *  header. Not derivable from anything the ULB's own edit form already computes (that form labels
@@ -26,6 +27,10 @@ export class SlbReviewComponent {
   private readonly visibilityService = inject(DynamicFormVisibilityService);
 
   readonly data = input<SlbFormData | null>(null);
+  /** The admin page shows its own status header and actions instead of the State/MoHUA banner. */
+  readonly showBanner = input(true);
+
+  readonly isReturned = computed(() => this.data()?.currentFormStatus === FORM_STATUS.RETURNED_BY_STATE);
 
   readonly yearLabel = computed(() => this.data()?.designYear ?? '');
   readonly priorYearLabel = computed(() => {
