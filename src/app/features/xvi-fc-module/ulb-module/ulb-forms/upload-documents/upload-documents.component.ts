@@ -51,6 +51,8 @@ export interface UploadDocumentDef {
   subtitle: string;
   /** false → optional document; does not block submission and shows no required asterisk. */
   required: boolean;
+  /** The ULB's State is exempt from this document (TS-1398): no upload, not required, shown as exempted. */
+  exempted?: boolean;
   allowedFileTypes: string[];
   maxFileSize: number; // MB
   minPages?: number;
@@ -662,7 +664,7 @@ export class UploadDocumentsComponent implements OnInit, OnDestroy {
 
     await new Promise<void>((resolve) => {
       this.uploadDocumentsService
-        .getUploadConfig(this.uploadType, designYearId)
+        .getUploadConfig(this.uploadType, designYearId, this.resolveUlbId())
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (cfg) => {

@@ -71,4 +71,36 @@ describe('NoteDialogComponent', () => {
 
     expect(dialogRef.close).toHaveBeenCalledWith('hello');
   });
+
+  describe('PIN mode (pinLength)', () => {
+    it('shows a masked single-line box instead of the textarea', () => {
+      setup({ pinLength: 6 });
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('textarea')).toBeNull();
+      expect(host.querySelector('input')?.getAttribute('type')).toBe('password');
+    });
+
+    it('is valid only with exactly that many digits, dropping anything else typed', () => {
+      setup({ pinLength: 6 });
+
+      component.noteControl.setValue('48a29');
+      component.keepDigitsOnly();
+      expect(component.noteControl.value).toBe('4829');
+      expect(component.noteControl.valid).toBe(false);
+
+      component.noteControl.setValue('48291577');
+      component.keepDigitsOnly();
+      expect(component.noteControl.value).toBe('482915');
+      expect(component.noteControl.valid).toBe(true);
+    });
+
+    it('shows the error from the previous attempt', () => {
+      setup({ pinLength: 6, errorText: 'Incorrect security PIN. 4 tries left.' });
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(
+        'Incorrect security PIN. 4 tries left.',
+      );
+    });
+  });
 });

@@ -116,6 +116,69 @@ describe('AnnualAccountReviewComponent — optional document gating', () => {
     expect(component.canApproveSection()).toBe(true);
   });
 
+  it('marks a document the State is exempt from, and an old RETURNED decision on it never blocks approval', () => {
+    const exemptConfig: UploadPageConfig = {
+      ...config,
+      documents: [
+        config.documents[0],
+        {
+          id: 'cash-flow',
+          title: 'Cash Flow',
+          subtitle: '',
+          required: false,
+          exempted: true,
+          allowedFileTypes: ['pdf'],
+          maxFileSize: 50,
+        },
+      ],
+    };
+    component.activeSection.set('auditedData');
+    component.configBySection.set({ auditedData: exemptConfig });
+    component.statusData.set({
+      annualAccountId: 'account-1',
+      ulbName: 'Test ULB',
+      ulbCode: 'T1',
+      auditedData: {
+        form_status: 'UNDER_REVIEW_BY_STATE',
+        form_status_id: 3,
+        yearId: 'year-1',
+        year: '2024-25',
+        permissions: {
+          canView: true,
+          canUpload: false,
+          canReview: true,
+          canApprove: true,
+          canUndoApproval: false,
+          canMohuaReview: false,
+          canMohuaApprove: false,
+        },
+        stateDecision: null,
+        mohuaDecision: null,
+        documents: [
+          {
+            docId: 'auditors-report',
+            uploadStatus: 'UPLOADED',
+            processingStatus: 'PASSED',
+            currentUpload: null,
+            stateDecision: null,
+          },
+          {
+            docId: 'cash-flow',
+            uploadStatus: 'UPLOADED',
+            processingStatus: 'FAILED',
+            currentUpload: null,
+            stateDecision: { status: 'RETURNED', note: 'Old', decidedAt: '2026-01-01T00:00:00.000Z' },
+          },
+        ],
+      },
+      unauditedData: null,
+    });
+
+    expect(component.rows().find((r) => r.docId === 'cash-flow')?.exempted).toBe(true);
+    expect(component.returnedRowCount()).toBe(0);
+    expect(component.canApproveSection()).toBe(true);
+  });
+
   it('undoDocument DELETEs the per-document decision endpoint and refreshes statusData from the response', async () => {
     const httpMock = TestBed.inject(HttpTestingController);
     component.activeSection.set('auditedData');
@@ -281,6 +344,7 @@ describe('AnnualAccountReviewComponent — optional document gating', () => {
         title: 'Auditor Report',
         subtitle: '',
         required: true,
+        exempted: false,
         processingStatus: 'PASSED',
         fileName: 'report.pdf',
         sizeKb: 100,

@@ -175,6 +175,22 @@ describe('UploadDocumentsComponent — required/optional document gating', () =>
     expect(component.allPassed()).toBe(false);
   });
 
+  it('never counts or blocks on a document the State is exempt from, even with an old failed upload', () => {
+    const exemptDoc: UploadDocumentDef = {
+      ...requiredDoc,
+      id: 'cash-flow',
+      title: 'Cash Flow',
+      required: false,
+      exempted: true,
+    };
+    component.config.set({ ...config, documents: [requiredDoc, exemptDoc] });
+    component.documents.set([fakeDoc(requiredDoc, 'passed'), fakeDoc(exemptDoc, 'failed')]);
+
+    expect(component.totalCount()).toBe(1);
+    expect(component.allPassed()).toBe(true);
+  });
+
+
   describe('checkFileValidity() for a document not configured for pdf', () => {
     const docxDoc: UploadDocumentDef = {
       id: 'other-doc',

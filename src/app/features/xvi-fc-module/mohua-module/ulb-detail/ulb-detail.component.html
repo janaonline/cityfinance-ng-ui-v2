@@ -115,12 +115,17 @@
             }
             @default {
               @for (doc of documents(); track doc.key; let i = $index) {
-                <div class="ud-doc ud-tone--{{ processingTone(doc.status) }}" [style.--i]="i">
+                <div
+                  class="ud-doc ud-tone--{{ doc.exempted ? 'good' : processingTone(doc.status) }}"
+                  [style.--i]="i"
+                >
                   <span class="ud-doc__icon"><i class="bi {{ selectedTab().icon }}" aria-hidden="true"></i></span>
                   <div>
                     <div class="ud-doc__name">{{ doc.title }}</div>
                     <div class="ud-doc__sub">
-                      @if (doc.uploadedAt) {
+                      @if (doc.exempted) {
+                        The State has an exemption for this document
+                      } @else if (doc.uploadedAt) {
                         Uploaded {{ doc.uploadedAt | date: 'd MMM y' }}
                       } @else {
                         Not uploaded
@@ -137,8 +142,8 @@
                       </ul>
                     }
                   </div>
-                  <mat-chip class="ud-chip ud-tone--{{ processingTone(doc.status) }}">{{
-                    processingLabel(doc.status)
+                  <mat-chip class="ud-chip ud-tone--{{ doc.exempted ? 'good' : processingTone(doc.status) }}">{{
+                    doc.exempted ? 'Exempted by request' : processingLabel(doc.status)
                   }}</mat-chip>
                   @if (doc.fileUrl) {
                     <button

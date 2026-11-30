@@ -404,7 +404,7 @@
                   <div>
                     <p class="doc-title fw-semibold mb-0">
                       {{ row.title }}
-                      @if (row.required === false) {
+                      @if (row.required === false && !row.exempted) {
                         <span class="optional-badge ms-1">Optional</span>
                       }
                     </p>
@@ -416,7 +416,11 @@
                   </div>
 
                   <div class="d-flex align-items-center gap-3 doc-row-controls">
-                    @if (row.required === false && !row.uploadId) {
+                    @if (row.exempted) {
+                      <span class="exempted-badge" data-cy="exempted-document">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i> Exempted by request
+                      </span>
+                    } @else if (row.required === false && !row.uploadId) {
                       <span class="text-secondary small fst-italic">ULB has not uploaded this document</span>
                     } @else {
                       @if (row.required !== false) {
