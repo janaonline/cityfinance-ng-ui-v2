@@ -21,6 +21,26 @@ export interface DigitizationJobSubmitResponse {
   message: string;
 }
 
+/** Bulk arithmetic rerun: only completed jobs with a FAIL arithmetic assessment that were never re-run. */
+export interface DigitizationBulkArithmeticRequest {
+  job_ids?: string[];
+  batch_id?: string;
+  ulb_name?: string;
+  financial_year?: string;
+  doc_type?: string;
+  limit?: number;
+  gemini_model?: string;
+  dry_run?: boolean;
+}
+
+export interface DigitizationBulkArithmeticResponse {
+  queued: boolean;
+  job_ids: string[];
+  total_matching: number;
+  not_eligible: string[];
+  message: string;
+}
+
 export interface DigitizationJobStatusResponse {
   job_id: string;
   status: DigitizationStatus;
