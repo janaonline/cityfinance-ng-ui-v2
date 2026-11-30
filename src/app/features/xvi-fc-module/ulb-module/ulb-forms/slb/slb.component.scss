@@ -23,6 +23,20 @@
   border-radius: 999px;
   padding: 0.25rem 0.65rem;
   white-space: nowrap;
+
+  &--returned {
+    color: #c62828;
+    background: #fdecea;
+    border-color: #fbd6d1;
+  }
+}
+
+// Same tokens as the bank-account form's returned notice.
+.returned-notice-banner {
+  color: #c62828;
+  background: #fdecea;
+  border: 1px solid #fbd6d1;
+  border-radius: 0.5rem;
 }
 
 // Indicator-table/declaration-card styling lives in the shared app-slb-form-body component now.
