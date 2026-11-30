@@ -268,6 +268,33 @@ describe('SlbComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-exemption-notice')).toBeNull();
   }));
 
+  describe('returned notice', () => {
+    const banner = () => (fixture.nativeElement as HTMLElement).querySelector('.returned-notice-banner');
+    const loadReturned = (returnInfo: SlbFormData['returnInfo']) => {
+      getSlbFormSpy.and.returnValue(
+        of(createSlbFormResponse({ currentFormStatus: 4, currentFormStatusLabel: 'Returned', returnInfo })),
+      );
+      createComponent();
+      fixture.detectChanges();
+      tick(1);
+      fixture.detectChanges();
+    };
+
+    it('still tells the ULB to correct and resubmit when the return has no date or remark', fakeAsync(() => {
+      loadReturned(null);
+
+      expect(banner()?.textContent).toContain('Edit the form and submit it again.');
+      expect(banner()?.textContent).not.toContain('Remarks:');
+    }));
+
+    it("shows the return's date and remark when it has them", fakeAsync(() => {
+      loadReturned({ remark: 'Fix the water supply figures.', returnedAt: '2026-11-20T10:00:00.000Z' });
+
+      expect(banner()?.textContent).toContain('Returned for correction on 20 Nov 2026.');
+      expect(banner()?.textContent).toContain('Remarks: Fix the water supply figures.');
+    }));
+  });
+
   it('shows the error state and stops loading when the initial fetch fails', fakeAsync(() => {
     getSlbFormSpy.and.returnValue(throwError(() => new Error('network error')));
 
