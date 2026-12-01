@@ -331,7 +331,7 @@
                     </div>
                     <div class="summary-item">
                       <span class="summary-item__label">Document Type</span>
-                      <span class="summary-item__value">{{ input.expected?.doc_type || '—' }}</span>
+                      <span class="summary-item__value" [title]="input.expected?.doc_type || ''">{{ docTypeShort(input.expected?.doc_type) }}</span>
                     </div>
                     <div class="summary-item">
                       <span class="summary-item__label">OCR Engine</span>

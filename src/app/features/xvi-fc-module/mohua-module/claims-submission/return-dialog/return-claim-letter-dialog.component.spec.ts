@@ -57,7 +57,7 @@ describe('ReturnClaimLetterDialogComponent', () => {
         'Service Level Benchmarks',
         'Detailed Utilisation Report',
         'Elected Bodies',
-        'Devolution',
+        'ULB-wise Allocation',
         'FC Unspent Disclosure',
       ]);
     });

@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import {
+  DigitizationBulkArithmeticRequest,
+  DigitizationBulkArithmeticResponse,
   DigitizationJobResultResponse,
   DigitizationJobStatusResponse,
   DigitizationJobSubmitResponse,
@@ -162,6 +164,13 @@ export class AfsDigitizationService {
     return this.http.post<DigitizationJobSubmitResponse>(
       environment.api.url3 + `afs-digitization/jobs/${jobId}/revalidate-arithmetic`,
       formData,
+    );
+  }
+
+  bulkRevalidateDigitizationArithmetic(body: DigitizationBulkArithmeticRequest) {
+    return this.http.post<DigitizationBulkArithmeticResponse>(
+      environment.api.url3 + 'afs-digitization/jobs/bulk-revalidate-arithmetic',
+      body,
     );
   }
 
