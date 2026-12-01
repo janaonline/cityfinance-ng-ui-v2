@@ -13,6 +13,7 @@ import Swal from 'sweetalert2';
 import { environment } from '../../../../../environments/environment';
 import { MaterialModule } from '../../../../material.module';
 import { UtilityService } from '../../../../core/services/utility.service';
+import { docTypeShort } from '../../doc-type-short';
 import { AfsDigitizationService } from '../afs-digitization.service';
 import { RedigitizeDialogComponent } from '../redigitize-dialog/redigitize-dialog.component';
 import { DigitizationBulkArithmeticRequest, DigitizationCostBreakdown, DigitizationOcrEngine, DigitizationRedigitizeOptions, DigitizationJobStatusResponse, DigitizationListSummary } from '../afs-digitization-models';
@@ -605,12 +606,9 @@ export class AfsDigitizationListComponent implements OnInit {
       hasExcel: !!job.excel_s3_key,
       expectedUlbName: job.expected?.ulb_name || '—',
       expectedFinancialYear: job.expected?.financial_year || '—',
-      expectedDocType: job.expected?.doc_type || '—',
+      expectedDocType: docTypeShort(job.expected?.doc_type),
       notes: job.notes || '',
-      detectedDocumentType: job.detected_document_type
-        ? (this.digitizationService.detectedDocumentTypeLabels[job.detected_document_type] ??
-          job.detected_document_type)
-        : '—',
+      detectedDocumentType: docTypeShort(job.detected_document_type),
       multipleDocumentsDetected: job.multiple_documents_detected === true,
       createdAt: this.formatDate(job.created_at),
       completedAt: this.formatDate(job.completed_at),
