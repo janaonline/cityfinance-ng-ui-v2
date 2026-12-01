@@ -2,12 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import {
+  DigitizationBulkArithmeticRequest,
+  DigitizationBulkArithmeticResponse,
   DigitizationJobResultResponse,
   DigitizationJobStatusResponse,
   DigitizationJobSubmitResponse,
   DigitizationJobsListResponse,
   AfsDocumentType,
   DigitizationOcrEngine,
+  DigitizationRedigitizeOptions,
 } from './afs-digitization-models';
 
 export interface SelectOption<T = string> {
@@ -164,10 +167,17 @@ export class AfsDigitizationService {
     );
   }
 
-  redigitizeDigitizationJob(jobId: string) {
+  bulkRevalidateDigitizationArithmetic(body: DigitizationBulkArithmeticRequest) {
+    return this.http.post<DigitizationBulkArithmeticResponse>(
+      environment.api.url3 + 'afs-digitization/jobs/bulk-revalidate-arithmetic',
+      body,
+    );
+  }
+
+  redigitizeDigitizationJob(jobId: string, options: Partial<DigitizationRedigitizeOptions> = {}) {
     return this.http.post<DigitizationJobSubmitResponse>(
       environment.api.url3 + `afs-digitization/jobs/${jobId}/redigitize`,
-      {},
+      options,
     );
   }
 
@@ -226,6 +236,7 @@ export class AfsDigitizationService {
     doc_type?: string;
     ocr_engine?: DigitizationOcrEngine;
     batch_id?: string;
+    source?: string;
     job_id?: string;
     overall_assessment?: string;
     arithmetic_assessment?: string;
@@ -239,6 +250,7 @@ export class AfsDigitizationService {
     sort_order?: 'asc' | 'desc';
   }) {
     const queryParams: Record<string, string | number> = {};
+    if (params?.source) queryParams['source'] = params.source;
     if (params?.batch_id) queryParams['batch_id'] = params.batch_id;
     if (params?.job_id) queryParams['job_id'] = params.job_id;
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;
@@ -271,6 +283,7 @@ export class AfsDigitizationService {
     doc_type?: string;
     ocr_engine?: DigitizationOcrEngine;
     batch_id?: string;
+    source?: string;
     job_id?: string;
     overall_assessment?: string;
     arithmetic_assessment?: string;
@@ -286,6 +299,7 @@ export class AfsDigitizationService {
     limit?: number;
   }) {
     const queryParams: Record<string, string | number> = {};
+    if (params?.source) queryParams['source'] = params.source;
     if (params?.batch_id) queryParams['batch_id'] = params.batch_id;
     if (params?.job_id) queryParams['job_id'] = params.job_id;
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;

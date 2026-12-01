@@ -3,6 +3,7 @@ import { Component, DestroyRef, ElementRef, OnInit, ViewChild, computed, inject,
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute } from '@angular/router';
 import {
   catchError,
@@ -23,11 +24,13 @@ import { environment } from '../../../../../environments/environment';
 import { UlbService } from '../../../../core/services/ulb.service';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { AfsDigitizationService, GeminiPricing } from '../afs-digitization.service';
+import { RedigitizeDialogComponent } from '../redigitize-dialog/redigitize-dialog.component';
 import {
   AfsDocumentType,
   ArithmeticCheck,
   DigitizationJobTracker,
   DigitizationOcrEngine,
+  DigitizationRedigitizeOptions,
   DigitizationResult,
   DigitizationStatus,
   GeminiFieldCheck,
@@ -65,6 +68,7 @@ export class AfsDigitizationComponent implements OnInit {
   private readonly digitizationService = inject(AfsDigitizationService);
   private readonly ulbService = inject(UlbService);
   private readonly utilityService = inject(UtilityService);
+  private readonly dialog = inject(MatDialog);
 
   readonly maxFileSizeMb = 50;
   readonly maxNotesLength = 2000;
@@ -264,6 +268,18 @@ export class AfsDigitizationComponent implements OnInit {
           this.addJob({
             jobId: response.job_id,
             filename,
+            input: {
+              ocrEngine,
+              geminiModel,
+              expected:
+                ulbNameValue || financialYear || docType
+                  ? { ulb_name: ulbNameValue, financial_year: financialYear || null, doc_type: docType || null }
+                  : null,
+              fileSizeBytes: typeof source === 'string' ? null : source.size,
+              enableValidation,
+              enableArithmeticValidation,
+              enableDocumentClassification,
+            },
             status: 'queued',
             message: response.message,
             progressStep: null,
@@ -336,6 +352,19 @@ export class AfsDigitizationComponent implements OnInit {
       default:
         return '—';
     }
+  }
+
+  private static readonly DOC_TYPE_SHORT: Record<string, string> = {
+    BALANCE_SHEET: 'BS',
+    BALANCE_SHEET_SCHEDULE: 'BSS',
+    INCOME_EXPENDITURE: 'IE',
+    INCOME_EXPENDITURE_SCHEDULE: 'IES',
+    CASH_FLOW: 'CF',
+  };
+
+  /** Short code (BS, BSS, IE, IES, CF); other types are shown as-is. */
+  docTypeShort(type: string | null | undefined): string {
+    return type ? (AfsDigitizationComponent.DOC_TYPE_SHORT[type] ?? type) : '—';
   }
 
   documentTypeLabel(type: AfsDocumentType | null | undefined): string {
@@ -478,6 +507,14 @@ export class AfsDigitizationComponent implements OnInit {
     return { main: `${Math.floor(rounded / 60)}m ${rounded % 60}s`, exact };
   }
 
+  getPdfViewUrl(jobId: string): string {
+    return this.digitizationService.getDigitizationFileViewUrl(jobId, 'pdf');
+  }
+
+  enabledLabel(value: boolean | null | undefined): string {
+    return value === null || value === undefined ? '—' : value ? 'Enabled' : 'Disabled';
+  }
+
   formatFileSize(bytes: number | null): string {
     return bytes === null ? '—' : `${(bytes / 1024).toFixed(1)} KB`;
   }
@@ -584,9 +621,29 @@ export class AfsDigitizationComponent implements OnInit {
 
   redigitizeJob(job: DigitizationJobTracker): void {
     if (this.redigitizingJobId()) return;
+    this.dialog
+      .open(RedigitizeDialogComponent, {
+        width: '480px',
+        data: {
+          filename: job.filename,
+          defaults: {
+            ocr_engine: job.input?.ocrEngine ?? undefined,
+            enable_validation: job.input?.enableValidation ?? undefined,
+            enable_arithmetic_validation: job.input?.enableArithmeticValidation ?? undefined,
+            enable_document_classification: job.input?.enableDocumentClassification ?? undefined,
+          },
+        },
+      })
+      .afterClosed()
+      .subscribe((options?: DigitizationRedigitizeOptions) => {
+        if (options) this.submitRedigitize(job, options);
+      });
+  }
+
+  private submitRedigitize(job: DigitizationJobTracker, options: DigitizationRedigitizeOptions): void {
     this.redigitizingJobId.set(job.jobId);
     this.digitizationService
-      .redigitizeDigitizationJob(job.jobId)
+      .redigitizeDigitizationJob(job.jobId, options)
       .pipe(finalize(() => this.redigitizingJobId.set(null)))
       .subscribe({
         next: (response) => {
@@ -758,6 +815,15 @@ export class AfsDigitizationComponent implements OnInit {
           jobId: status.job_id,
           batchId: status.batch_id ?? null,
           filename: status.filename,
+          input: {
+            ocrEngine: status.ocr_engine ?? null,
+            geminiModel: status.gemini_model ?? null,
+            expected: status.expected,
+            fileSizeBytes: status.file_size_bytes,
+            enableValidation: status.enable_validation ?? null,
+            enableArithmeticValidation: status.enable_arithmetic_validation ?? null,
+            enableDocumentClassification: status.enable_document_classification ?? null,
+          },
           status: status.status,
           message: status.message,
           progressStep: status.progress_step,
