@@ -10,6 +10,7 @@ import { finalize } from 'rxjs';
 import { saveAs } from 'file-saver';
 import { MaterialModule } from '../../../material.module';
 import { UtilityService } from '../../../core/services/utility.service';
+import { docTypeShort } from '../doc-type-short';
 import { OcrService } from '../ocr.service';
 import { OcrValidationJobStatusResponse } from '../ocr-validation/ocr-validation-models';
 
@@ -334,7 +335,7 @@ export class OcrValidationListComponent implements OnInit {
       fileType: job.file_info?.file_type || '—',
       expectedUlbName: job.expected?.ulb_name || '—',
       expectedFinancialYear: job.expected?.financial_year || '—',
-      expectedDocType: job.expected?.doc_type || '—',
+      expectedDocType: docTypeShort(job.expected?.doc_type),
       expectedTableExists: job.expected?.table_exists != null ? (job.expected.table_exists ? 'Yes' : 'No') : '—',
     };
   }
