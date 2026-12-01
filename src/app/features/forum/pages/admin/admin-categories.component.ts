@@ -36,6 +36,7 @@ const byName = (a: ForumCategory, b: ForumCategory) => a.name.localeCompare(b.na
             <input
               [value]="draft().name"
               (input)="patch('name', $any($event.target).value)"
+              [disabled]="pending()"
               minlength="2"
               maxlength="60"
               required
@@ -49,6 +50,7 @@ const byName = (a: ForumCategory, b: ForumCategory) => a.name.localeCompare(b.na
             <input
               [value]="draft().slug"
               (input)="patch('slug', $any($event.target).value)"
+              [disabled]="pending()"
               maxlength="60"
               placeholder="Generated from name if blank"
               [required]="!!editingId()"
@@ -62,6 +64,7 @@ const byName = (a: ForumCategory, b: ForumCategory) => a.name.localeCompare(b.na
             <textarea
               [value]="draft().description"
               (input)="patch('description', $any($event.target).value)"
+              [disabled]="pending()"
               minlength="2"
               maxlength="240"
               rows="4"
@@ -72,7 +75,12 @@ const byName = (a: ForumCategory, b: ForumCategory) => a.name.localeCompare(b.na
             <span class="field-error">{{ fieldErrors()['description'] }}</span>
           }
           <div class="admin-form-actions">
-            <button class="btn btn-sm btn-cfPrimary fw-bold" type="submit" [disabled]="pending()">
+            <!-- Not before the list has loaded: a late load would overwrite a category added meanwhile. -->
+            <button
+              class="btn btn-sm btn-cfPrimary fw-bold"
+              type="submit"
+              [disabled]="pending() || loading()"
+            >
               {{ pending() ? 'Saving…' : editingId() ? 'Save changes' : 'Add category' }}
             </button>
             @if (editingId()) {
@@ -94,6 +102,11 @@ const byName = (a: ForumCategory, b: ForumCategory) => a.name.localeCompare(b.na
               <span></span>
               <p>Loading categories…</p>
             </div>
+          } @else if (loadError()) {
+            <p class="form-alert" role="alert">
+              {{ loadError() }}
+              <button class="text-action" type="button" (click)="load()">Retry</button>
+            </p>
           } @else {
             <div class="admin-table-wrap">
               <table class="admin-table category-table">
@@ -155,17 +168,26 @@ export class AdminCategoriesComponent {
   protected readonly draft = signal<CategoryDraft>({ ...EMPTY_DRAFT });
   protected readonly editingId = signal<string | null>(null);
   protected readonly pending = signal(false);
+  /** Save / delete errors (shown on the form). */
   protected readonly error = signal('');
+  /** List load error (shown in place of the table, with Retry); only a successful load clears it. */
+  protected readonly loadError = signal('');
   protected readonly fieldErrors = signal<Record<string, string>>({});
 
   constructor() {
+    this.load();
+  }
+
+  protected load(): void {
+    this.loading.set(true);
     this.forum.getCategories(true).subscribe({
       next: (items) => {
         this.categories.set([...items].sort(byName));
+        this.loadError.set('');
         this.loading.set(false);
       },
       error: (err: unknown) => {
-        this.error.set(toFormError(err, 'Could not load categories.').message);
+        this.loadError.set(toFormError(err, 'Could not load categories.').message);
         this.loading.set(false);
       },
     });
@@ -195,7 +217,7 @@ export class AdminCategoriesComponent {
 
   protected submit(event: Event): void {
     event.preventDefault();
-    if (this.pending()) return;
+    if (this.pending() || this.loading()) return;
     const id = this.editingId();
     const { name, slug, description } = this.draft();
     const payload = {

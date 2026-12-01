@@ -4,7 +4,10 @@ import { formatDate } from '../../forum-date';
 import { toFormError } from '../../forum-errors';
 import { ForumAdminComment, ForumThread, ModerateThreadPayload } from '../../forum.models';
 import { ForumService } from '../../forum.service';
-import { AdminCommentTableComponent, CommentModeration } from './admin-comment-table.component';
+import {
+  AdminCommentTableComponent,
+  CommentModerationRequest,
+} from './admin-comment-table.component';
 
 @Component({
   selector: 'app-forum-admin-threads',
@@ -66,7 +69,9 @@ import { AdminCommentTableComponent, CommentModeration } from './admin-comment-t
                   @case ('ready') {
                     <app-forum-admin-comment-table
                       [comments]="selectedComments()"
-                      (moderated)="onCommentsModerated(selected.id, $event)"
+                      [pendingIds]="pendingCommentIds()"
+                      [error]="commentError()"
+                      (moderate)="moderateComment($event)"
                     />
                   }
                 }
@@ -184,6 +189,10 @@ export class AdminThreadsComponent {
   // Comments load separately, so a comment failure never blocks thread moderation.
   protected readonly commentsStatus = signal<'loading' | 'error' | 'ready'>('loading');
   protected readonly commentsError = signal('');
+  /** Comments with a soft-delete / restore request in flight. */
+  protected readonly pendingCommentIds = signal<ReadonlySet<string>>(new Set());
+  /** Error from the last comment soft-delete / restore. */
+  protected readonly commentError = signal('');
 
   protected readonly selectedThread = computed(
     () => this.threads().find((t) => t.id === this.selectedId()) ?? null,
@@ -221,18 +230,72 @@ export class AdminThreadsComponent {
     });
   }
 
-  /** Applies a successful soft-delete / restore to the page's own comment list. */
-  protected onCommentsModerated(threadId: string, change: CommentModeration): void {
-    const affected = new Set(change.ids);
-    const deletedAt = change.isDeleted ? new Date().toISOString() : null;
-    this.comments.update((items) =>
+  /**
+   * Soft-deletes or restores a comment. The page (not the panel) owns the request, and the thread
+   * is taken from the comment itself, so the result lands on the right thread even if the panel
+   * was closed or switched to another thread meanwhile.
+   */
+  protected moderateComment({ comment, isDeleted }: CommentModerationRequest): void {
+    if (this.pendingCommentIds().has(comment.id)) return;
+    const threadId = comment.threadId;
+    this.commentError.set('');
+    this.setCommentPending(comment.id, true);
+    this.forum.moderateComment(comment.id, isDeleted).subscribe({
+      next: () => {
+        const changed = this.applyCommentModeration(comment.id, isDeleted);
+        this.adjustReplies(threadId, isDeleted ? -changed : changed);
+        this.setCommentPending(comment.id, false);
+      },
+      error: (err: unknown) => {
+        this.commentError.set(toFormError(err, 'Could not update comment.').message);
+        this.setCommentPending(comment.id, false);
+      },
+    });
+  }
+
+  /**
+   * Mirrors the server on the CURRENT list (not a click-time snapshot, since other requests may
+   * have finished meanwhile) and returns how many comments changed visibility:
+   * - delete: the comment and its replies that are still visible;
+   * - restore: the comment and only the replies removed in the same delete (they share its
+   *   `deletedAt`); a reply deleted on its own stays deleted.
+   */
+  private applyCommentModeration(commentId: string, isDeleted: boolean): number {
+    const items = this.comments();
+    const target = items.find((c) => c.id === commentId);
+    if (!target) return 0;
+    const subtree = new Set([commentId]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const item of items) {
+        if (item.parentId && subtree.has(item.parentId) && !subtree.has(item.id)) {
+          subtree.add(item.id);
+          grew = true;
+        }
+      }
+    }
+    const batch = target.deletedAt;
+    const changes = (item: ForumAdminComment): boolean =>
+      subtree.has(item.id) && (isDeleted ? !item.deletedAt : !!batch && item.deletedAt === batch);
+    const changedIds = new Set(items.filter(changes).map((c) => c.id));
+    const deletedAt = isDeleted ? new Date().toISOString() : null;
+    this.comments.set(
       items.map((item) =>
-        affected.has(item.id)
-          ? { ...item, deletedAt, deletedBy: change.isDeleted ? 'admin' : null }
+        changedIds.has(item.id)
+          ? { ...item, deletedAt, deletedBy: isDeleted ? 'admin' : null }
           : item,
       ),
     );
-    this.adjustReplies(threadId, change.isDeleted ? -change.changedCount : change.changedCount);
+    return changedIds.size;
+  }
+
+  private setCommentPending(commentId: string, value: boolean): void {
+    this.pendingCommentIds.update((ids) => {
+      const next = new Set(ids);
+      if (value) next.add(commentId);
+      else next.delete(commentId);
+      return next;
+    });
   }
 
   protected isPending(threadId: string): boolean {

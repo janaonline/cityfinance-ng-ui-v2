@@ -1,8 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { formatDate } from '../../forum-date';
-import { toFormError } from '../../forum-errors';
 import { ForumAdminComment } from '../../forum.models';
-import { ForumService } from '../../forum.service';
 
 /** Soft-delete / restore table for one thread's comments (replies follow their parent). */
 @Component({
@@ -79,18 +77,16 @@ import { ForumService } from '../../forum.service';
   `,
 })
 export class AdminCommentTableComponent {
-  private readonly forum = inject(ForumService);
-
   /**
-   * One thread's comments. The parent owns this list and applies each `moderated` change to it,
-   * so the status survives re-renders and closing / reopening the panel.
+   * One thread's comments, owned by the parent page, which also makes the moderation requests.
+   * The request therefore survives this panel closing or switching to another thread.
    */
   readonly comments = input.required<ForumAdminComment[]>();
-  /** A successful soft-delete / restore: the comment plus its replies, for the parent to apply. */
-  readonly moderated = output<CommentModeration>();
-
-  private readonly pendingIds = signal<ReadonlySet<string>>(new Set());
-  protected readonly error = signal('');
+  /** Comments with a request in flight (disabled until it finishes). */
+  readonly pendingIds = input<ReadonlySet<string>>(new Set());
+  readonly error = input('');
+  /** Asks the parent to soft-delete (`isDeleted: true`) or restore a comment. */
+  readonly moderate = output<CommentModerationRequest>();
 
   protected date(value: string): string {
     return formatDate(value);
@@ -102,49 +98,11 @@ export class AdminCommentTableComponent {
 
   protected update(comment: ForumAdminComment, isDeleted: boolean): void {
     if (this.isPending(comment.id)) return;
-    this.error.set('');
-    this.setPending(comment.id, true);
-    const all = this.comments();
-    const affected = new Set([comment.id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const item of all) {
-        if (item.parentId && affected.has(item.parentId) && !affected.has(item.id)) {
-          affected.add(item.id);
-          grew = true;
-        }
-      }
-    }
-    const changedCount = all.filter(
-      (item) => affected.has(item.id) && Boolean(item.deletedAt) !== isDeleted,
-    ).length;
-    this.forum.moderateComment(comment.id, isDeleted).subscribe({
-      next: () => {
-        this.moderated.emit({ ids: [...affected], isDeleted, changedCount });
-        this.setPending(comment.id, false);
-      },
-      error: (err: unknown) => {
-        this.error.set(toFormError(err, 'Could not update comment.').message);
-        this.setPending(comment.id, false);
-      },
-    });
-  }
-
-  private setPending(commentId: string, value: boolean): void {
-    this.pendingIds.update((ids) => {
-      const next = new Set(ids);
-      if (value) next.add(commentId);
-      else next.delete(commentId);
-      return next;
-    });
+    this.moderate.emit({ comment, isDeleted });
   }
 }
 
-/** A comment and its replies that were soft-deleted or restored together. */
-export interface CommentModeration {
-  ids: string[];
+export interface CommentModerationRequest {
+  comment: ForumAdminComment;
   isDeleted: boolean;
-  /** How many of them actually changed visibility (for the thread's reply count). */
-  changedCount: number;
 }

@@ -68,6 +68,24 @@ describe('ReactionButtonComponent', () => {
       expect(el.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('a refresh that changes only the count also resets the like state (one snapshot)', () => {
+      const { fixture, el, count } = render();
+      el.querySelector('button')!.click(); // like
+      fixture.detectChanges();
+      http.expectOne(url).flush({ success: true, data: { active: true } }); // 6, liked
+      fixture.detectChanges();
+      el.querySelector('button')!.click(); // unlike, in flight
+      fixture.detectChanges();
+      // Refresh: count 7 and not liked (initialActive is still false, only the count input changes).
+      fixture.componentRef.setInput('initialCount', 7);
+      fixture.detectChanges();
+      http.expectOne(url).flush({ success: true, data: { active: false } });
+      fixture.detectChanges();
+      // The refresh already excludes this user's like, so the unlike must not subtract again.
+      expect(count()).toBe('7');
+      expect(el.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');
+    });
+
     it('does not add the like twice when the refresh already includes it', () => {
       const { fixture, el, count } = render();
       el.querySelector('button')!.click();
