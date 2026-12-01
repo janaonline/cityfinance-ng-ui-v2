@@ -90,7 +90,7 @@ import { ForumService } from '../../forum.service';
                             <button
                               type="button"
                               class="btn btn-sm btn-outline-danger"
-                              [disabled]="pending() === report.id"
+                              [disabled]="isPending(report.id)"
                               (click)="resolve(report, 'hide')"
                             >
                               Hide post
@@ -99,7 +99,7 @@ import { ForumService } from '../../forum.service';
                           <button
                             type="button"
                             class="btn btn-sm btn-outline-cfPrimary"
-                            [disabled]="pending() === report.id"
+                            [disabled]="isPending(report.id)"
                             (click)="resolve(report, 'dismiss')"
                           >
                             Dismiss
@@ -125,7 +125,8 @@ export class AdminReportsComponent {
   private readonly forum = inject(ForumService);
 
   protected readonly reports = signal<ForumAdminReport[]>([]);
-  protected readonly pending = signal<string | null>(null);
+  /** Reports with a request in flight; each stays disabled until its own request finishes. */
+  private readonly pendingIds = signal<ReadonlySet<string>>(new Set());
   protected readonly error = signal('');
   protected readonly status = signal<'loading' | 'error' | 'ready'>('loading');
   protected readonly loadError = signal('');
@@ -155,7 +156,12 @@ export class AdminReportsComponent {
     return reportReasonLabel(report.reason);
   }
 
+  protected isPending(reportId: string): boolean {
+    return this.pendingIds().has(reportId);
+  }
+
   protected resolve(report: ForumAdminReport, action: 'hide' | 'dismiss'): void {
+    if (this.isPending(report.id)) return;
     if (
       action === 'hide' &&
       !window.confirm(
@@ -165,7 +171,7 @@ export class AdminReportsComponent {
       return;
     }
     this.error.set('');
-    this.pending.set(report.id);
+    this.setPending(report.id, true);
     this.forum.resolveReport(report.id, action).subscribe({
       next: () => {
         // Hiding resolves every open report on that post; dismissing resolves only this one.
@@ -176,12 +182,21 @@ export class AdminReportsComponent {
               : r.id !== report.id,
           ),
         );
-        this.pending.set(null);
+        this.setPending(report.id, false);
       },
       error: (err: unknown) => {
         this.error.set(toFormError(err, 'Could not update the report.').message);
-        this.pending.set(null);
+        this.setPending(report.id, false);
       },
+    });
+  }
+
+  private setPending(reportId: string, value: boolean): void {
+    this.pendingIds.update((ids) => {
+      const next = new Set(ids);
+      if (value) next.add(reportId);
+      else next.delete(reportId);
+      return next;
     });
   }
 }
