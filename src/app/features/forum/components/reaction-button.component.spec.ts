@@ -52,4 +52,33 @@ describe('ReactionButtonComponent', () => {
     expect(count()).toBe('7');
     expect(el.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');
   });
+
+  describe('success without a server count', () => {
+    it('adds the like to the refreshed count, not the click-time count', () => {
+      const { fixture, el, count } = render();
+      el.querySelector('button')!.click(); // 5 -> shows 6
+      fixture.detectChanges();
+      // A silent refresh: 7 likes, and it does not include this user's like yet.
+      fixture.componentRef.setInput('initialCount', 7);
+      fixture.componentRef.setInput('initialActive', false);
+      fixture.detectChanges();
+      http.expectOne(url).flush({ success: true, data: { active: true } });
+      fixture.detectChanges();
+      expect(count()).toBe('8');
+      expect(el.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('does not add the like twice when the refresh already includes it', () => {
+      const { fixture, el, count } = render();
+      el.querySelector('button')!.click();
+      fixture.detectChanges();
+      // The refresh already reflects this user's like (active, 7).
+      fixture.componentRef.setInput('initialCount', 7);
+      fixture.componentRef.setInput('initialActive', true);
+      fixture.detectChanges();
+      http.expectOne(url).flush({ success: true, data: { active: true } });
+      fixture.detectChanges();
+      expect(count()).toBe('7');
+    });
+  });
 });

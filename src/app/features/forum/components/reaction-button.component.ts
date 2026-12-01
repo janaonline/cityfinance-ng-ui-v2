@@ -82,14 +82,18 @@ export class ReactionButtonComponent {
   protected toggle(): void {
     if (this.pending()) return;
     const next = !this.active();
-    const expectedCount = this.count() + (next ? 1 : -1);
     this.optimistic.set(next);
     this.request(next).subscribe({
       next: (result) => {
         const server =
           this.target() === 'thread-bookmark' ? result.bookmarkCount : result.likeCount;
+        // Without a server count, apply the change to the confirmed state as it is NOW, not as it
+        // was at click time: a refresh may have replaced it while the request was in flight.
+        const confirmed = this.confirmedCount();
+        const changed = result.active !== this.confirmedActive();
+        const fallback = changed ? Math.max(0, confirmed + (result.active ? 1 : -1)) : confirmed;
         this.confirmedActive.set(result.active);
-        this.confirmedCount.set(typeof server === 'number' ? server : Math.max(0, expectedCount));
+        this.confirmedCount.set(typeof server === 'number' ? server : fallback);
         this.optimistic.set(null);
       },
       error: () => this.optimistic.set(null),
