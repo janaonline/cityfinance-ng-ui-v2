@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { docTypeShort } from '../ocr/doc-type-short';
 import { AfsDigitizationJobLog, AfsDigitizationV3Service } from './afs-digitization-v3.service';
 
 export interface DigitizationV3LogDialogData {
@@ -60,7 +61,7 @@ export interface DigitizationV3LogDialogData {
           <dt>Pages</dt>
           <dd>{{ l.pageCount ?? '–' }}</dd>
           <dt>Detected type</dt>
-          <dd>{{ l.detectedDocumentType || '–' }}</dd>
+          <dd>{{ docTypeShort(l.detectedDocumentType, '–') }}</dd>
           <dt>OCR engine</dt>
           <dd>{{ l.ocrEngine || '–' }}{{ l.geminiModel ? ' · ' + l.geminiModel : '' }}</dd>
           @if (l.ocrCostUsd != null) {
@@ -117,6 +118,8 @@ export interface DigitizationV3LogDialogData {
   `,
 })
 export class AfsDigitizationV3LogDialogComponent implements OnInit {
+  readonly docTypeShort = docTypeShort;
+
   readonly data = inject<DigitizationV3LogDialogData>(MAT_DIALOG_DATA);
   private readonly api = inject(AfsDigitizationV3Service);
   private readonly destroyRef = inject(DestroyRef);
