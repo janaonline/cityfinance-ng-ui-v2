@@ -1,20 +1,27 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
-import { finalize, forkJoin } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 import type { IState } from '../../../../core/models/state/state';
 import { StateService } from '../../../../core/services/state/state.service';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { themedDialogConfig } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { NoteDialogService } from '../../../../shared/components/note-dialog/note-dialog.service';
 import { findRouteParam } from '../../mohua-module/route-params.util';
+import { UploadDocumentsService } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.service';
 import {
   type DocumentExemptionRow,
   DocumentExemptionsService,
   type ExemptableFormId,
-  type YearOption,
 } from './document-exemptions.service';
 
 /** The admin security PIN's length; the server checks the PIN itself (AdminActionPinService). */
@@ -30,12 +37,12 @@ function serverMessage(err: unknown): string {
   return 'Could not save the exemption. Please try again.';
 }
 
-const FORMS: ReadonlyArray<{ id: ExemptableFormId; label: string }> = [
-  { id: 30, label: 'Audited' },
-  { id: 31, label: 'Provisional' },
+const FORMS: ReadonlyArray<{ id: ExemptableFormId; label: string; type: 'audited' | 'provisional' }> = [
+  { id: 30, label: 'Audited', type: 'audited' },
+  { id: 31, label: 'Provisional', type: 'provisional' },
 ];
 
-/** One exemption as the table lists it: one State, one document of one form, in the chosen year. */
+/** One exemption: one State, one document of one form, in the current cycle. */
 export interface ExemptionEntry {
   stateId: string;
   stateName: string;
@@ -45,7 +52,7 @@ export interface ExemptionEntry {
   docLabel: string;
 }
 
-/** One State's exemptions in the chosen year, grouped by form for its card. */
+/** One State's exemptions, grouped by form for its card. */
 export interface StateExemptionGroup {
   stateId: string;
   stateName: string;
@@ -54,21 +61,31 @@ export interface StateExemptionGroup {
 }
 
 /**
- * ADMIN: which States' ULBs need not upload a given Audited / Provisional document in a year (TS-1398), for example
- * Karnataka × Cash Flow Statement under MoHUA's written exemption. Pick State, Year, Form and Document to add one;
- * the table lists the chosen year's exemptions, each removable. An exempt document is shown to those ULBs as
- * "Exempted by request", cannot be uploaded and never blocks submission; ULBs of other States are unaffected.
+ * ADMIN: which States' ULBs need not upload a given Audited / Provisional document (TS-1398), for example Karnataka ×
+ * Cash Flow Statement under MoHUA's written exemption. Works on the cycle in the URL (e.g. 2026-27); its accounts years
+ * come from each form's config (Audited FY 2024-25, Provisional FY 2025-26). Pick the Form first: the matching year is
+ * selected for it, then State and Document. An exempt document is shown to those ULBs as "Exempted by request".
  */
 @Component({
   selector: 'app-document-exemptions',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [
+    FormsModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatCardModule,
+    MatChipsModule,
+    MatFormFieldModule,
+    MatProgressBarModule,
+    MatSelectModule,
+  ],
   templateUrl: './document-exemptions.component.html',
   styleUrl: './document-exemptions.component.scss',
 })
 export class DocumentExemptionsComponent implements OnInit {
   private readonly service = inject(DocumentExemptionsService);
+  private readonly uploadDocuments = inject(UploadDocumentsService);
   private readonly stateService = inject(StateService);
   private readonly noteDialog = inject(NoteDialogService);
   /** Read while the component is created: themedDialogConfig uses inject(), which fails inside a click handler. */
@@ -76,17 +93,20 @@ export class DocumentExemptionsComponent implements OnInit {
   private readonly utility = inject(UtilityService);
   private readonly destroyRef = inject(DestroyRef);
 
+  /** The cycle (design year) the admin is on; every exemption here belongs to it. */
+  private readonly yearId = findRouteParam(inject(ActivatedRoute).snapshot, 'yearId');
+
   readonly forms = FORMS;
   readonly states = signal<IState[]>([]);
-  readonly years = signal<YearOption[]>([]);
+  /** Each form's accounts year for this cycle, from its config (e.g. 30 → "2024-25", 31 → "2025-26"). */
+  readonly accountsYears = signal<Record<ExemptableFormId, string>>({ 30: '', 31: '' });
 
-  // The add bar. The year also decides which exemptions the table lists.
-  readonly yearId = signal(findRouteParam(inject(ActivatedRoute).snapshot, 'yearId'));
+  // The add bar. Form comes first; the Year follows it.
+  readonly formId = signal<ExemptableFormId | null>(null);
   readonly stateId = signal('');
-  readonly formId = signal<ExemptableFormId>(30);
   readonly docKey = signal('');
 
-  /** The chosen year's required documents per form, with their exempt States. */
+  /** This cycle's required documents per form, with their exempt States. */
   readonly docsByForm = signal<Record<ExemptableFormId, DocumentExemptionRow[]>>({ 30: [], 31: [] });
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -94,13 +114,21 @@ export class DocumentExemptionsComponent implements OnInit {
 
   private readonly stateNames = computed(() => new Map(this.states().map((s) => [s._id, s.name])));
 
-  /** The chosen year as the table shows it, e.g. "2026-27". */
-  readonly yearLabel = computed(() => this.years().find((y) => y._id === this.yearId())?.year ?? '');
+  /** The Year options: both forms' accounts years; only the chosen form's one is enabled (and selected). */
+  readonly yearOptions = computed(() =>
+    FORMS.map((form) => ({
+      formId: form.id,
+      label: this.accountsYears()[form.id],
+      enabled: this.formId() === form.id,
+    })).filter((option) => option.label),
+  );
 
-  /** The Document dropdown: the chosen form's documents. */
-  readonly docOptions = computed(() => this.docsByForm()[this.formId()]);
+  readonly docOptions = computed(() => {
+    const formId = this.formId();
+    return formId ? this.docsByForm()[formId] : [];
+  });
 
-  /** Every exemption of the chosen year, sorted by State, then form, then document. */
+  /** Every exemption, sorted by State, then form, then document. */
   readonly entries = computed<ExemptionEntry[]>(() => {
     const docs = this.docsByForm();
     return FORMS.flatMap((form) =>
@@ -109,7 +137,7 @@ export class DocumentExemptionsComponent implements OnInit {
           stateId,
           stateName: this.stateName(stateId),
           formId: form.id,
-          formLabel: form.label,
+          formLabel: this.formLabel(form.id),
           docKey: doc.key,
           docLabel: doc.label,
         })),
@@ -119,7 +147,7 @@ export class DocumentExemptionsComponent implements OnInit {
     );
   });
 
-  /** The cards: one per State with an exemption, each listing its documents per form (forms with none left out). */
+  /** One card per State with an exemption, its documents listed per form (forms with none left out). */
   readonly groups = computed<StateExemptionGroup[]>(() => {
     const byState = new Map<string, ExemptionEntry[]>();
     for (const entry of this.entries()) byState.set(entry.stateId, [...(byState.get(entry.stateId) ?? []), entry]);
@@ -129,20 +157,19 @@ export class DocumentExemptionsComponent implements OnInit {
       count: entries.length,
       forms: FORMS.map((form) => ({
         formId: form.id,
-        formLabel: form.label,
+        formLabel: this.formLabel(form.id),
         entries: entries.filter((e) => e.formId === form.id),
       })).filter((f) => f.entries.length),
     }));
   });
 
-  /** True when the picked State is already exempt from the picked document. */
   readonly alreadyExempt = computed(() => {
     const doc = this.docOptions().find((d) => d.key === this.docKey());
     return !!doc && doc.exemptStateIds.includes(this.stateId());
   });
 
   readonly canAdd = computed(
-    () => !!this.stateId() && !!this.yearId() && !!this.docKey() && !this.alreadyExempt() && !this.saving(),
+    () => !!this.formId() && !!this.stateId() && !!this.docKey() && !this.alreadyExempt() && !this.saving(),
   );
 
   ngOnInit(): void {
@@ -153,56 +180,39 @@ export class DocumentExemptionsComponent implements OnInit {
         next: (res) => this.states.set([...(res?.data ?? [])].sort((a, b) => a.name.localeCompare(b.name))),
         error: () => this.utility.triggerSnackbar('Could not load the list of States.', 'snackbar-danger'),
       });
-    this.service
-      .years()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (years) => this.years.set(years ?? []),
-        error: () => this.utility.triggerSnackbar('Could not load the list of years.', 'snackbar-danger'),
-      });
+    this.loadAccountsYears();
     this.load();
   }
 
-  selectYear(yearId: string): void {
-    this.yearId.set(yearId);
-    this.docKey.set('');
-    this.load();
-  }
-
-  selectForm(formId: number): void {
-    this.formId.set(formId === 31 ? 31 : 30);
+  /** Picking a form selects its accounts year and clears the document (each form has its own list). */
+  selectForm(formId: ExemptableFormId): void {
+    this.formId.set(formId);
     this.docKey.set('');
   }
 
-  /** Bumped on every load: a slower, older load (e.g. the year before the admin switched) never touches the page. */
-  private loadSeq = 0;
+  /** "Audited · FY 2024-25", or just the form name until its year is known. */
+  formLabel(formId: ExemptableFormId): string {
+    const form = FORMS.find((f) => f.id === formId)?.label ?? '';
+    const year = this.accountsYears()[formId];
+    return year ? `${form} · FY ${year}` : form;
+  }
 
-  /** Loads both forms' documents for the chosen year. */
   load(): void {
-    const seq = ++this.loadSeq;
-    const isLatest = () => seq === this.loadSeq;
-    const yearId = this.yearId();
     this.docsByForm.set({ 30: [], 31: [] });
-    if (!yearId) {
+    if (!this.yearId) {
       this.loading.set(false);
       return;
     }
     this.loading.set(true);
     this.error.set(null);
-    forkJoin({ 30: this.service.list(yearId, 30), 31: this.service.list(yearId, 31) })
+    forkJoin({ 30: this.service.list(this.yearId, 30), 31: this.service.list(this.yearId, 31) })
       .pipe(
-        finalize(() => {
-          if (isLatest()) this.loading.set(false);
-        }),
+        finalize(() => this.loading.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (docs) => {
-          if (isLatest()) this.docsByForm.set(docs);
-        },
-        error: () => {
-          if (isLatest()) this.error.set('Could not load the documents for this year. Please try again.');
-        },
+        next: (docs) => this.docsByForm.set(docs),
+        error: () => this.error.set('Could not load the documents. Please try again.'),
       });
   }
 
@@ -210,20 +220,21 @@ export class DocumentExemptionsComponent implements OnInit {
     return this.stateNames().get(id) ?? 'Unknown State';
   }
 
-  /** Adds the picked State to the picked document's exemption, after confirming what the ULBs will see. */
   add(): void {
+    const formId = this.formId();
     const doc = this.docOptions().find((d) => d.key === this.docKey());
-    if (!doc || !this.canAdd()) return;
+    if (!formId || !doc || !this.canAdd()) return;
     const stateId = this.stateId();
-    const what = this.describe(doc.label, this.formId());
     this.change(
-      this.formId(),
+      formId,
       doc,
       stateId,
       true,
       {
         title: 'Add document exemption?',
-        message: `ULBs of ${this.stateName(stateId)} will no longer be asked for ${what}. They can submit without it.`,
+        message:
+          `ULBs of ${this.stateName(stateId)} will no longer be asked for ${doc.label} (${this.formLabel(formId)}). ` +
+          'They can submit without it.',
         confirmText: 'Add exemption',
       },
       'Exemption added.',
@@ -231,7 +242,6 @@ export class DocumentExemptionsComponent implements OnInit {
     );
   }
 
-  /** Removes one State from one document's exemption, after confirming what the ULBs will see. */
   remove(entry: ExemptionEntry): void {
     const doc = this.docsByForm()[entry.formId].find((d) => d.key === entry.docKey);
     if (!doc || this.saving()) return;
@@ -243,18 +253,25 @@ export class DocumentExemptionsComponent implements OnInit {
       {
         title: 'Remove document exemption?',
         message:
-          `ULBs of ${entry.stateName} must upload ${this.describe(entry.docLabel, entry.formId)} again before they ` +
-          'submit. Forms they have already submitted are not reopened.',
+          `ULBs of ${entry.stateName} must upload ${entry.docLabel} (${entry.formLabel}) again before they submit. ` +
+          'Forms they have already submitted are not reopened.',
         confirmText: 'Remove exemption',
       },
       'Exemption removed.',
     );
   }
 
-  private describe(docLabel: string, formId: ExemptableFormId): string {
-    const form = FORMS.find((f) => f.id === formId)?.label ?? '';
-    const year = this.yearLabel();
-    return `${docLabel} (${form}${year ? `, ${year}` : ''})`;
+  /** Each form's accounts year for this cycle, from its upload config (meta.documentYear). */
+  private loadAccountsYears(): void {
+    if (!this.yearId) return;
+    const yearOf = (type: 'audited' | 'provisional') =>
+      this.uploadDocuments.getUploadConfig(type, this.yearId).pipe(
+        map((config) => config.documentYear ?? ''),
+        catchError(() => of('')),
+      );
+    forkJoin({ 30: yearOf('audited'), 31: yearOf('provisional') })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((years) => this.accountsYears.set(years));
   }
 
   private change(
@@ -266,10 +283,8 @@ export class DocumentExemptionsComponent implements OnInit {
     done: string,
     onSaved?: () => void,
   ): void {
-    const yearId = this.yearId();
     // The shared note dialog in PIN mode states the outcome and takes the security PIN. Only a PIN the server refuses
-    // (422: wrong PIN or locked out) reopens it with the server's message so the admin can try again; any other
-    // failure (PIN not configured, a State that no longer exists, no connection) is shown and ends the attempt.
+    // (422: wrong PIN or locked out) reopens it with the server's message; any other failure is shown and ends it.
     const askForPin = (errorText = ''): void => {
       this.noteDialog
         .prompt(
@@ -281,19 +296,15 @@ export class DocumentExemptionsComponent implements OnInit {
           if (!pin) return;
           this.saving.set(true);
           this.service
-            .save(yearId, formId, doc.key, stateId, exempt, pin)
+            .save(this.yearId, formId, doc.key, stateId, exempt, pin)
             .pipe(
               finalize(() => this.saving.set(false)),
               takeUntilDestroyed(this.destroyRef),
             )
             .subscribe({
               next: (rows) => {
-                // The change was saved for `yearId`; if the admin has since picked another year, leave that table
-                // alone (it reloaded on the switch) and only confirm the save.
-                if (this.yearId() === yearId) {
-                  this.docsByForm.update((docs) => ({ ...docs, [formId]: rows }));
-                  onSaved?.();
-                }
+                this.docsByForm.update((docs) => ({ ...docs, [formId]: rows }));
+                onSaved?.();
                 this.utility.triggerSnackbar(done);
               },
               error: (err: unknown) => {
