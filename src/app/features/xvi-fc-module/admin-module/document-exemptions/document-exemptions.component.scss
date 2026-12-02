@@ -1,130 +1,94 @@
-// Teal brand tone used across the XVI-FC admin area; the green chip mirrors the ULB/State "Exempted by request" badge.
-$teal: #12535c;
-$teal-soft: #e8f1f2;
+// Colours come from the XVI-FC theme tokens (styles/_xvi-fc-theme.scss), with fallbacks; the green chip mirrors the
+// "Exempted by request" badge the ULB and the State see.
+$primary: var(--color-primary, #12535c);
+$primary-soft: var(--color-primary-accent, #e8f1f2);
+$on-primary: var(--color-on-primary, #fff);
 $line: #e2e8f0;
 $muted: #64748b;
 
-.de-intro {
-  max-width: 860px;
-}
+.de-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
 
-.de-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: $muted;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 0.35rem;
-}
-
-// ── Add card ──────────────────────────────────────────────────────────────
-.de-add {
-  border: 1px solid $line;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-
-  &__title {
-    display: flex;
+  &__icon {
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    font-size: 1rem;
-    font-weight: 700;
-    color: $teal;
-    margin-bottom: 1rem;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: $primary;
+    color: $on-primary;
+    font-size: 1.3rem;
   }
+}
+
+.de-card {
+  background: #fff;
+  border-radius: 14px;
+  border-color: $line;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.de-add {
+  border-top: 4px solid $primary;
 
   &__btn {
-    height: 38px;
-    border-radius: 8px;
-    font-weight: 600;
-    background: var(--color-primary, #{$teal});
-    border: 1px solid var(--color-primary, #{$teal});
-    color: var(--color-on-primary, #fff);
-
-    &:hover:not(:disabled) {
-      background: var(--color-primary-hover, #0e434a);
-      border-color: var(--color-primary-hover, #0e434a);
-      color: var(--color-on-primary, #fff);
-    }
-
-    &:disabled {
-      background: var(--color-primary, #{$teal});
-      border-color: var(--color-primary, #{$teal});
-      color: var(--color-on-primary, #fff);
-      opacity: 0.45;
-    }
+    height: 48px;
+    background: $primary;
+    color: $on-primary;
   }
 }
 
-.de-pill {
-  border: 1px solid $line;
-  background: #fff;
-  color: $muted;
-  font-weight: 600;
-
-  &:hover {
-    background: $teal-soft;
-    color: $teal;
-  }
-
-  &--active,
-  &--active:hover {
-    background: $teal;
-    border-color: $teal;
-    color: #fff;
-  }
-}
-
-.de-hint {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-  color: #b45309;
-}
-
-// ── Section header ────────────────────────────────────────────────────────
 .de-section-title {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1rem;
+  font-size: 1.05rem;
   font-weight: 700;
+  color: $primary;
 }
 
-.de-count {
+.de-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+// The Form toggle in the theme colour, the size of the fields next to it.
+.de-toggle {
+  height: 48px;
+  border-radius: 10px;
+
+  .mat-button-toggle-checked {
+    background: $primary;
+    color: $on-primary;
+  }
+}
+
+.de-count,
+.de-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 22px;
-  padding: 0 8px;
+  padding: 2px 10px;
   border-radius: 999px;
-  background: $teal-soft;
-  color: $teal;
+  background: $primary-soft;
+  color: $primary;
   font-size: 0.75rem;
   font-weight: 700;
 }
 
-// ── State cards ───────────────────────────────────────────────────────────
 .de-state {
-  border: 1px solid $line;
-  border-radius: 12px;
   transition: box-shadow 0.15s ease;
 
   &:hover {
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-  }
-
-  &__name {
-    font-size: 1rem;
-    font-weight: 700;
-  }
-
-  &__count {
-    font-size: 0.75rem;
-    color: $muted;
-    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
   }
 }
 
@@ -132,81 +96,39 @@ $muted: #64748b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: $teal-soft;
-  color: $teal;
+  background: $primary;
+  color: $on-primary;
   font-weight: 700;
 }
 
 .de-form-row {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  align-items: start;
-  gap: 0.75rem;
-  padding: 0.6rem 0;
+  padding-top: 0.6rem;
+  margin-top: 0.6rem;
   border-top: 1px dashed $line;
-
-  &__label {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: $muted;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    padding-top: 4px;
-  }
 }
 
 .de-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  border-radius: 999px;
-  padding: 3px 4px 3px 12px;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  color: #047857;
-  font-size: 0.8rem;
+  --mdc-chip-elevated-container-color: #ecfdf5;
+  --mdc-chip-label-text-color: #047857;
+  --mdc-chip-with-trailing-icon-trailing-icon-color: #047857;
+  --mdc-chip-outline-color: #a7f3d0;
   font-weight: 600;
-
-  &__remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: #047857;
-    font-size: 0.7rem;
-
-    &:hover:not(:disabled),
-    &:focus-visible {
-      background: #fee2e2;
-      color: #b91c1c;
-      outline: none;
-    }
-
-    &:disabled {
-      opacity: 0.5;
-    }
-  }
 }
 
-// ── Empty state ───────────────────────────────────────────────────────────
 .de-empty {
   text-align: center;
   padding: 2.5rem 1rem;
   border: 1px dashed $line;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #fff;
 
   .bi {
     display: block;
-    font-size: 2rem;
-    color: $teal;
     margin-bottom: 0.5rem;
+    font-size: 2rem;
+    color: $primary;
   }
 }
