@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import {
+  DigitizationBulkArithmeticRequest,
+  DigitizationBulkArithmeticResponse,
   DigitizationJobResultResponse,
   DigitizationJobStatusResponse,
   DigitizationJobSubmitResponse,
@@ -165,6 +167,13 @@ export class AfsDigitizationService {
     );
   }
 
+  bulkRevalidateDigitizationArithmetic(body: DigitizationBulkArithmeticRequest) {
+    return this.http.post<DigitizationBulkArithmeticResponse>(
+      environment.api.url3 + 'afs-digitization/jobs/bulk-revalidate-arithmetic',
+      body,
+    );
+  }
+
   redigitizeDigitizationJob(jobId: string, options: Partial<DigitizationRedigitizeOptions> = {}) {
     return this.http.post<DigitizationJobSubmitResponse>(
       environment.api.url3 + `afs-digitization/jobs/${jobId}/redigitize`,
@@ -232,6 +241,7 @@ export class AfsDigitizationService {
     overall_assessment?: string;
     arithmetic_assessment?: string;
     doc_match?: string;
+    error_type?: string;
     accuracy_min?: number;
     accuracy_max?: number;
     confidence_min?: number;
@@ -247,6 +257,7 @@ export class AfsDigitizationService {
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;
     if (params?.arithmetic_assessment) queryParams['arithmetic_assessment'] = params.arithmetic_assessment;
     if (params?.doc_match) queryParams['doc_match'] = params.doc_match;
+    if (params?.error_type) queryParams['error_type'] = params.error_type;
     if (params?.accuracy_min !== undefined) queryParams['accuracy_min'] = params.accuracy_min;
     if (params?.accuracy_max !== undefined) queryParams['accuracy_max'] = params.accuracy_max;
     if (params?.confidence_min !== undefined) queryParams['confidence_min'] = params.confidence_min;
@@ -279,6 +290,7 @@ export class AfsDigitizationService {
     overall_assessment?: string;
     arithmetic_assessment?: string;
     doc_match?: string;
+    error_type?: string;
     accuracy_min?: number;
     accuracy_max?: number;
     confidence_min?: number;
@@ -296,6 +308,7 @@ export class AfsDigitizationService {
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;
     if (params?.arithmetic_assessment) queryParams['arithmetic_assessment'] = params.arithmetic_assessment;
     if (params?.doc_match) queryParams['doc_match'] = params.doc_match;
+    if (params?.error_type) queryParams['error_type'] = params.error_type;
     if (params?.accuracy_min !== undefined) queryParams['accuracy_min'] = params.accuracy_min;
     if (params?.accuracy_max !== undefined) queryParams['accuracy_max'] = params.accuracy_max;
     if (params?.confidence_min !== undefined) queryParams['confidence_min'] = params.confidence_min;

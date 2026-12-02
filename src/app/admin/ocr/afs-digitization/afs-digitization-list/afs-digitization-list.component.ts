@@ -9,12 +9,14 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { saveAs } from 'file-saver';
 import { finalize } from 'rxjs';
+import Swal from 'sweetalert2';
 import { environment } from '../../../../../environments/environment';
 import { MaterialModule } from '../../../../material.module';
 import { UtilityService } from '../../../../core/services/utility.service';
+import { docTypeShort } from '../../doc-type-short';
 import { AfsDigitizationService } from '../afs-digitization.service';
 import { RedigitizeDialogComponent } from '../redigitize-dialog/redigitize-dialog.component';
-import { DigitizationCostBreakdown, DigitizationOcrEngine, DigitizationRedigitizeOptions, DigitizationJobStatusResponse, DigitizationListSummary } from '../afs-digitization-models';
+import { DigitizationBulkArithmeticRequest, DigitizationCostBreakdown, DigitizationOcrEngine, DigitizationRedigitizeOptions, DigitizationJobStatusResponse, DigitizationListSummary } from '../afs-digitization-models';
 
 interface DigitizationListRow {
   jobId: string;
@@ -109,6 +111,15 @@ export class AfsDigitizationListComponent implements OnInit {
     { value: 'match', label: 'Match' },
     { value: 'mismatch', label: 'Mismatch' },
   ];
+  readonly errorTypeOptions = [
+    { value: '', label: 'All' },
+    { value: 'exhausted', label: 'Exhausted' },
+    { value: 'no_table', label: 'No table' },
+    { value: 'recitation', label: 'Recitation' },
+    { value: 'invalid_json', label: 'Invalid JSON' },
+    { value: 'illegal_character', label: 'Illegal character' },
+    { value: 'other', label: 'Others' },
+  ];
   readonly scoreThresholdOptions = [
     { value: '', label: 'All' },
     { value: 'gte', label: `≥ ${this.scoreThreshold}%` },
@@ -130,6 +141,7 @@ export class AfsDigitizationListComponent implements OnInit {
     overall: [''],
     arithmetic: [''],
     docMatch: [''],
+    errorType: [''],
     accuracy: [''],
     confidence: [''],
     dateFrom: this.fb.control<Date | null>(null),
@@ -146,6 +158,7 @@ export class AfsDigitizationListComponent implements OnInit {
   readonly revalidatingJobId = signal<string | null>(null);
   readonly regeneratingJobId = signal<string | null>(null);
   readonly redigitizingJobId = signal<string | null>(null);
+  readonly bulkRerunning = signal(false);
 
   pageSize = 10;
   pageIndex = 0;
@@ -184,6 +197,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall: '',
       arithmetic: '',
       docMatch: '',
+      errorType: '',
       accuracy: '',
       confidence: '',
       dateFrom: null,
@@ -366,6 +380,93 @@ export class AfsDigitizationListComponent implements OnInit {
       });
   }
 
+  /** Bulk rerun needs at least one narrowing filter, so it can never target every job by accident. */
+  private buildBulkArithmeticRequest(): DigitizationBulkArithmeticRequest | null {
+    const f = this.filterForm.getRawValue();
+    const request: DigitizationBulkArithmeticRequest = {
+      batch_id: f.batchId.trim() || undefined,
+      ulb_name: f.ulbName.trim() || undefined,
+      financial_year: f.financialYear.trim() || undefined,
+      doc_type: f.docType || undefined,
+    };
+    return request.batch_id || request.ulb_name || request.financial_year || request.doc_type ? request : null;
+  }
+
+  get canBulkRerunArithmetic(): boolean {
+    return this.buildBulkArithmeticRequest() !== null;
+  }
+
+  /** Re-run arithmetic for the filtered jobs: preview the eligible jobs first, then confirm. */
+  bulkRerunFailedArithmetic(): void {
+    if (this.bulkRerunning()) return;
+    const request = this.buildBulkArithmeticRequest();
+    if (!request) {
+      this.utilityService.swalPopup(
+        'Add a filter first',
+        'Filter by batch ID, ULB name, financial year or document type to choose which jobs to re-run.',
+        'info',
+        true,
+      );
+      return;
+    }
+
+    this.bulkRerunning.set(true);
+    this.digitizationService.bulkRevalidateDigitizationArithmetic({ ...request, dry_run: true }).subscribe({
+      next: (preview) => {
+        if (!preview.job_ids.length) {
+          this.bulkRerunning.set(false);
+          this.utilityService.swalPopup(
+            'Nothing to re-run',
+            'No completed jobs with a failed arithmetic check that have not already been re-run match these filters.',
+            'info',
+            true,
+          );
+          return;
+        }
+        const more = preview.total_matching - preview.job_ids.length;
+        Swal.fire({
+          title: `Re-run arithmetic for ${preview.job_ids.length} job(s)?`,
+          text:
+            'Only jobs with a failed arithmetic check that have not been re-run before are included; each gets one retry.' +
+            (more > 0 ? ` ${more} more match but exceed the per-request limit; run again afterwards.` : ''),
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'Re-run',
+        }).then((choice) => {
+          if (choice.isConfirmed) this.submitBulkRerun(request);
+          else this.bulkRerunning.set(false);
+        });
+      },
+      error: (err) => {
+        this.bulkRerunning.set(false);
+        this.utilityService.swalPopup(
+          'Bulk rerun failed',
+          err?.error?.detail || err?.error?.message || 'Please try again.',
+          'error',
+        );
+      },
+    });
+  }
+
+  private submitBulkRerun(request: DigitizationBulkArithmeticRequest): void {
+    this.digitizationService
+      .bulkRevalidateDigitizationArithmetic(request)
+      .pipe(finalize(() => this.bulkRerunning.set(false)))
+      .subscribe({
+        next: (response) => {
+          this.utilityService.swalPopup('Arithmetic rerun queued', response.message, 'success');
+          this.loadJobs();
+        },
+        error: (err) => {
+          this.utilityService.swalPopup(
+            'Bulk rerun failed',
+            err?.error?.detail || err?.error?.message || 'Please try again.',
+            'error',
+          );
+        },
+      });
+  }
+
   redigitizeJob(row: DigitizationListRow): void {
     if (this.redigitizingJobId()) return;
     this.dialog
@@ -451,6 +552,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall_assessment: f.overall || undefined,
       arithmetic_assessment: f.arithmetic || undefined,
       doc_match: f.docMatch || undefined,
+      error_type: f.errorType || undefined,
       ...scoreBounds(f.accuracy, 'accuracy'),
       ...scoreBounds(f.confidence, 'confidence'),
       sort_order: this.sortOrder(),
@@ -516,12 +618,9 @@ export class AfsDigitizationListComponent implements OnInit {
       hasExcel: !!job.excel_s3_key,
       expectedUlbName: job.expected?.ulb_name || '—',
       expectedFinancialYear: job.expected?.financial_year || '—',
-      expectedDocType: job.expected?.doc_type || '—',
+      expectedDocType: docTypeShort(job.expected?.doc_type),
       notes: job.notes || '',
-      detectedDocumentType: job.detected_document_type
-        ? (this.digitizationService.detectedDocumentTypeLabels[job.detected_document_type] ??
-          job.detected_document_type)
-        : '—',
+      detectedDocumentType: docTypeShort(job.detected_document_type),
       multipleDocumentsDetected: job.multiple_documents_detected === true,
       createdAt: this.formatDate(job.created_at),
       completedAt: this.formatDate(job.completed_at),
