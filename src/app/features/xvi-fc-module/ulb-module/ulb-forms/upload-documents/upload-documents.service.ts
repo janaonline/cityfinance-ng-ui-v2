@@ -10,6 +10,8 @@ interface ApiFieldConfig {
   label: string;
   placeholder?: string;
   required?: boolean;
+  /** Set only when the request names a ULB: its State is exempt from this document (TS-1398). */
+  exempted?: boolean;
   allowedFileTypes?: string[];
   maxFileSize?: number;
   validations?: Array<{ name: string; validator: unknown; message: string }>;
@@ -32,11 +34,18 @@ export class UploadDocumentsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = environment.api.url2;
 
-  getUploadConfig(type: 'audited' | 'provisional', designYearId: string): Observable<UploadPageConfig> {
+  /** With `ulbId`, the API marks the documents that ULB's State is exempt from (TS-1398). */
+  getUploadConfig(
+    type: 'audited' | 'provisional',
+    designYearId: string,
+    ulbId?: string | null,
+  ): Observable<UploadPageConfig> {
+    const params: Record<string, string> = { yearId: designYearId };
+    if (ulbId) params['ulbId'] = ulbId;
     return this.http
       .get<
         { success: boolean; data: UploadConfigApiData } | UploadConfigApiData
-      >(`${this.baseUrl}xvi-fc/annual-account/upload-config/${type}?yearId=${designYearId}`)
+      >(`${this.baseUrl}xvi-fc/annual-account/upload-config/${type}`, { params })
       .pipe(
         map((res) => {
           // Dev server returns raw payload; local NestJS wraps it as { success, data, timestamp }
@@ -60,6 +69,7 @@ export class UploadDocumentsService {
           title: field.label,
           subtitle: field.placeholder ?? '',
           required: field.required !== false,
+          exempted: field.exempted === true,
           allowedFileTypes: field.allowedFileTypes ?? ['pdf'],
           maxFileSize: field.maxFileSize ?? 50,
           minPages: field.validations?.find((v) => v.name === 'minPages')?.validator as number | undefined,

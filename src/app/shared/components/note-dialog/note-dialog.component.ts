@@ -22,6 +22,11 @@ export interface NoteDialogData {
    *  no bound in that direction. */
   minLength?: number;
   maxLength?: number;
+  /** PIN mode: a single masked box that takes exactly this many digits instead of the note textarea (e.g. 6 for
+   *  the admin security PIN). 0 (default) keeps the note textarea. */
+  pinLength?: number;
+  /** An error from the previous attempt, shown under the input (e.g. "Incorrect security PIN. 4 tries left."). */
+  errorText?: string;
 }
 
 const NOTE_DIALOG_DEFAULTS: Required<NoteDialogData> = {
@@ -34,6 +39,8 @@ const NOTE_DIALOG_DEFAULTS: Required<NoteDialogData> = {
   required: false,
   minLength: 0,
   maxLength: Infinity,
+  pinLength: 0,
+  errorText: '',
 };
 
 /** Bounds the note's *trimmed* length — Validators.minLength/maxLength count the raw value, which
@@ -52,7 +59,8 @@ function trimmedLengthValidator(min: number, max: number) {
  * Generic single-textarea prompt, replacing ad-hoc `window.prompt()` calls for
  * review/return reasons. Closes with the trimmed note string on confirm, or
  * `undefined` on cancel/dismiss. When `required` is true the confirm button is
- * disabled until the note is non-empty.
+ * disabled until the note is non-empty. With `pinLength` it is a masked, digits-only PIN box instead, and confirm
+ * needs exactly that many digits; a caller whose server rejects the PIN reopens it with `errorText`.
  */
 @Component({
   selector: 'app-note-dialog',
@@ -69,15 +77,40 @@ function trimmedLengthValidator(min: number, max: number) {
           <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ resolved.warning }}
         </p>
       }
-      <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
-        <textarea
-          matInput
-          rows="4"
-          [formControl]="noteControl"
-          [placeholder]="resolved.placeholder"
-          [attr.aria-label]="resolved.title"
-        ></textarea>
-      </mat-form-field>
+      @if (resolved.pinLength) {
+        <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+          <mat-label>Enter the {{ resolved.pinLength }}-digit PIN</mat-label>
+          <input
+            matInput
+            class="note-dialog-pin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            [maxlength]="resolved.pinLength"
+            [formControl]="noteControl"
+            (input)="keepDigitsOnly()"
+            (keydown.enter)="noteControl.valid && close(noteControl.value)"
+            [attr.aria-invalid]="!!resolved.errorText"
+            [attr.aria-describedby]="resolved.errorText ? 'note-dialog-error' : null"
+            cdkFocusInitial
+          />
+        </mat-form-field>
+      } @else {
+        <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+          <textarea
+            matInput
+            rows="4"
+            [formControl]="noteControl"
+            [placeholder]="resolved.placeholder"
+            [attr.aria-label]="resolved.title"
+          ></textarea>
+        </mat-form-field>
+      }
+      @if (resolved.errorText) {
+        <p id="note-dialog-error" class="note-dialog-error" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ resolved.errorText }}
+        </p>
+      }
       @if (resolved.maxLength < Infinity) {
         <p class="note-dialog-char-count" [class.note-dialog-char-count--invalid]="noteLength() < resolved.minLength">
           {{ noteLength() }} / {{ resolved.maxLength }} &middot; minimum {{ resolved.minLength }} characters
@@ -98,6 +131,18 @@ function trimmedLengthValidator(min: number, max: number) {
       border-radius: 0.5rem;
       padding: 0.5rem 0.75rem;
       font-size: 0.85rem;
+    }
+
+    .note-dialog-pin {
+      font-size: 1.25rem;
+      letter-spacing: 0.6em;
+      text-align: center;
+    }
+
+    .note-dialog-error {
+      margin: 0.5rem 0 0;
+      font-size: 0.8rem;
+      color: #c62828;
     }
 
     .note-dialog-char-count {
@@ -124,14 +169,22 @@ export class NoteDialogComponent {
 
   readonly noteControl = new FormControl('', {
     nonNullable: true,
-    validators: [
-      ...(this.resolved.required ? [Validators.required, Validators.pattern(/\S/)] : []),
-      trimmedLengthValidator(this.resolved.minLength, this.resolved.maxLength),
-    ],
+    validators: this.resolved.pinLength
+      ? [Validators.required, Validators.pattern(new RegExp(`^\\d{${this.resolved.pinLength}}$`))]
+      : [
+          ...(this.resolved.required ? [Validators.required, Validators.pattern(/\S/)] : []),
+          trimmedLengthValidator(this.resolved.minLength, this.resolved.maxLength),
+        ],
   });
 
   private readonly noteValue = toSignal(this.noteControl.valueChanges, { initialValue: this.noteControl.value });
   readonly noteLength = computed(() => this.noteValue().trim().length);
+
+  /** PIN mode: drops anything that is not a digit as it is typed or pasted. */
+  keepDigitsOnly(): void {
+    const digits = this.noteControl.value.replace(/\D/g, '').slice(0, this.resolved.pinLength);
+    if (digits !== this.noteControl.value) this.noteControl.setValue(digits);
+  }
 
   close(note: string | undefined): void {
     this.dialogRef.close(note?.trim() || undefined);

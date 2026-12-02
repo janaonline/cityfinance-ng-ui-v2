@@ -60,6 +60,15 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Error</mat-label>
+          <mat-select formControlName="errorType">
+            @for (opt of errorTypeOptions; track opt.value) {
+            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Source</mat-label>
           <mat-select formControlName="source">
             @for (opt of sourceOptions; track opt.value) {
@@ -80,7 +89,7 @@
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Batch ID</mat-label>
-          <input matInput formControlName="batchId" placeholder="e.g. 20261029-153012-a1b2"
+          <input matInput formControlName="batchId" placeholder="One or more, comma-separated"
             (keydown.enter)="applyFilters()" />
         </mat-form-field>
 

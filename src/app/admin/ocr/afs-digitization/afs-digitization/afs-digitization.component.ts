@@ -23,6 +23,7 @@ import { IUlbSummary } from '../../../../core/models/ulb-summary';
 import { environment } from '../../../../../environments/environment';
 import { UlbService } from '../../../../core/services/ulb.service';
 import { UtilityService } from '../../../../core/services/utility.service';
+import { docTypeShort } from '../../doc-type-short';
 import { AfsDigitizationService, GeminiPricing } from '../afs-digitization.service';
 import { RedigitizeDialogComponent } from '../redigitize-dialog/redigitize-dialog.component';
 import {
@@ -354,21 +355,13 @@ export class AfsDigitizationComponent implements OnInit {
     }
   }
 
-  private static readonly DOC_TYPE_SHORT: Record<string, string> = {
-    BALANCE_SHEET: 'BS',
-    BALANCE_SHEET_SCHEDULE: 'BSS',
-    INCOME_EXPENDITURE: 'IE',
-    INCOME_EXPENDITURE_SCHEDULE: 'IES',
-    CASH_FLOW: 'CF',
-  };
-
-  /** Short code (BS, BSS, IE, IES, CF); other types are shown as-is. */
+  /** Short code (BS, BSS, IE, IES, CF, ...); other types are shown as-is. */
   docTypeShort(type: string | null | undefined): string {
-    return type ? (AfsDigitizationComponent.DOC_TYPE_SHORT[type] ?? type) : '—';
+    return docTypeShort(type);
   }
 
   documentTypeLabel(type: AfsDocumentType | null | undefined): string {
-    return type ? (this.digitizationService.detectedDocumentTypeLabels[type] ?? type) : 'NOT RUN';
+    return docTypeShort(type, 'NOT RUN');
   }
 
   /** Multiple documents -> warning; unknown -> fail; a single known type -> pass. */

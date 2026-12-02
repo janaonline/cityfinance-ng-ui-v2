@@ -13,6 +13,7 @@ import Swal from 'sweetalert2';
 import { environment } from '../../../../../environments/environment';
 import { MaterialModule } from '../../../../material.module';
 import { UtilityService } from '../../../../core/services/utility.service';
+import { docTypeShort } from '../../doc-type-short';
 import { AfsDigitizationService } from '../afs-digitization.service';
 import { RedigitizeDialogComponent } from '../redigitize-dialog/redigitize-dialog.component';
 import { DigitizationBulkArithmeticRequest, DigitizationCostBreakdown, DigitizationOcrEngine, DigitizationRedigitizeOptions, DigitizationJobStatusResponse, DigitizationListSummary } from '../afs-digitization-models';
@@ -110,6 +111,15 @@ export class AfsDigitizationListComponent implements OnInit {
     { value: 'match', label: 'Match' },
     { value: 'mismatch', label: 'Mismatch' },
   ];
+  readonly errorTypeOptions = [
+    { value: '', label: 'All' },
+    { value: 'exhausted', label: 'Exhausted' },
+    { value: 'no_table', label: 'No table' },
+    { value: 'recitation', label: 'Recitation' },
+    { value: 'invalid_json', label: 'Invalid JSON' },
+    { value: 'illegal_character', label: 'Illegal character' },
+    { value: 'other', label: 'Others' },
+  ];
   readonly scoreThresholdOptions = [
     { value: '', label: 'All' },
     { value: 'gte', label: `≥ ${this.scoreThreshold}%` },
@@ -131,6 +141,7 @@ export class AfsDigitizationListComponent implements OnInit {
     overall: [''],
     arithmetic: [''],
     docMatch: [''],
+    errorType: [''],
     accuracy: [''],
     confidence: [''],
     dateFrom: this.fb.control<Date | null>(null),
@@ -186,6 +197,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall: '',
       arithmetic: '',
       docMatch: '',
+      errorType: '',
       accuracy: '',
       confidence: '',
       dateFrom: null,
@@ -540,6 +552,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall_assessment: f.overall || undefined,
       arithmetic_assessment: f.arithmetic || undefined,
       doc_match: f.docMatch || undefined,
+      error_type: f.errorType || undefined,
       ...scoreBounds(f.accuracy, 'accuracy'),
       ...scoreBounds(f.confidence, 'confidence'),
       sort_order: this.sortOrder(),
@@ -605,12 +618,9 @@ export class AfsDigitizationListComponent implements OnInit {
       hasExcel: !!job.excel_s3_key,
       expectedUlbName: job.expected?.ulb_name || '—',
       expectedFinancialYear: job.expected?.financial_year || '—',
-      expectedDocType: job.expected?.doc_type || '—',
+      expectedDocType: docTypeShort(job.expected?.doc_type),
       notes: job.notes || '',
-      detectedDocumentType: job.detected_document_type
-        ? (this.digitizationService.detectedDocumentTypeLabels[job.detected_document_type] ??
-          job.detected_document_type)
-        : '—',
+      detectedDocumentType: docTypeShort(job.detected_document_type),
       multipleDocumentsDetected: job.multiple_documents_detected === true,
       createdAt: this.formatDate(job.created_at),
       completedAt: this.formatDate(job.completed_at),

@@ -37,6 +37,8 @@ interface DocRow {
   fileUrl: string | null;
   status: ProcessingStatus;
   failedChecks: string[];
+  /** The ULB's State is exempt from this document (TS-1398): not asked for, not counted. */
+  exempted: boolean;
 }
 
 interface Approval {
@@ -239,6 +241,7 @@ export class UlbDetailComponent {
       sizeKb: upload?.file.sizeKb ?? null,
       fileUrl: upload?.file.fileUrl ?? null,
       failedChecks: upload?.ocrInfo?.failedChecks ?? [],
+      exempted: false,
     });
 
     switch (this.selectedKey()) {
@@ -249,6 +252,8 @@ export class UlbDetailComponent {
         const section = (audited ? forms.audited : forms.unaudited).data?.data;
         return (config?.documents ?? []).map((def) => {
           const doc = section?.documents.find((d) => d.docId === def.id);
+          // An exempt document shows no file, even one uploaded before the exemption: it is not part of this form.
+          if (def.exempted) return { ...row(def.id, def.title, null, 'NOT_STARTED', null), exempted: true };
           return row(
             def.id,
             def.title,
@@ -297,7 +302,8 @@ export class UlbDetailComponent {
     const documents = this.documents();
     const parts = [this.yearLabel()];
     if (this.hasRecord() && documents.length) {
-      parts.push(`${documents.filter((doc) => doc.uploadedAt).length} of ${documents.length} uploaded`);
+      const asked = documents.filter((doc) => !doc.exempted);
+      parts.push(`${asked.filter((doc) => doc.uploadedAt).length} of ${asked.length} uploaded`);
     }
     parts.push('read-only');
     const text = parts.filter(Boolean).join(' · ');
