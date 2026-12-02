@@ -1,172 +1,153 @@
-<div class="container-fluid de-page">
-  <header class="mt-4 mb-3">
-    <h3 class="fw-bold mb-1">Document Exemptions</h3>
-    <p class="text-muted small mb-0 de-intro">
-      Exempt a State's ULBs from one document of a year, for example under a written MoHUA exemption. Those ULBs see the
-      document as "Exempted by request" and can submit without it. ULBs of other States must still upload it.
-    </p>
+<div class="container-fluid py-4 de-page">
+  <header class="de-header mb-4">
+    <span class="de-header__icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+    <div>
+      <h3 class="fw-bold mb-1">Document Exemptions</h3>
+      <p class="text-muted small mb-0">
+        Exempt a State's ULBs from one document, for example under a written MoHUA exemption. Those ULBs see the
+        document as "Exempted by request" and can submit without it. ULBs of other States must still upload it.
+      </p>
+    </div>
   </header>
 
-  <!-- Add an exemption: State x Year x Form x Document -->
-  <form class="de-add card mb-4" (ngSubmit)="add()" aria-labelledby="de-add-title">
-    <div class="card-body">
-      <h4 id="de-add-title" class="de-add__title">
-        <i class="bi bi-plus-circle" aria-hidden="true"></i> Add an exemption
-      </h4>
-      <div class="row g-3 align-items-end">
+  <!-- Add an exemption: Form first, then its Year, State and Document -->
+  <mat-card appearance="outlined" class="de-card de-add mb-4">
+    <mat-card-content>
+      <h4 class="de-section-title mb-3"><i class="bi bi-plus-circle-fill" aria-hidden="true"></i> Add an exemption</h4>
+      <div class="row g-3 align-items-start">
         <div class="col-12 col-md-6 col-xl-3">
-          <label for="de-state" class="form-label de-label">State</label>
-          <select
-            id="de-state"
-            class="form-select"
-            name="state"
-            [ngModel]="stateId()"
-            (ngModelChange)="stateId.set($event)"
+          <span id="de-form-label" class="de-label">1 · Form</span>
+          <mat-button-toggle-group
+            class="de-toggle w-100"
+            name="form"
+            aria-labelledby="de-form-label"
+            [value]="formId()"
+            (change)="selectForm($event.value)"
           >
-            <option value="">Select a State</option>
-            @for (state of states(); track state._id) {
-              <option [value]="state._id">{{ state.name }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-12 col-md-6 col-xl-2">
-          <label for="de-year" class="form-label de-label">Year</label>
-          <select
-            id="de-year"
-            class="form-select"
-            name="year"
-            [ngModel]="yearId()"
-            (ngModelChange)="selectYear($event)"
-          >
-            @for (year of years(); track year._id) {
-              <option [value]="year._id">{{ year.year }}</option>
-            }
-          </select>
-        </div>
-        <div class="col-12 col-md-6 col-xl-3">
-          <span id="de-form-label" class="form-label de-label d-block">Form</span>
-          <div class="btn-group w-100" role="group" aria-labelledby="de-form-label">
             @for (form of forms; track form.id) {
-              <button
-                type="button"
-                class="btn de-pill"
-                [class.de-pill--active]="formId() === form.id"
-                [attr.aria-pressed]="formId() === form.id"
-                (click)="selectForm(form.id)"
-              >
-                {{ form.label }}
-              </button>
+              <mat-button-toggle class="flex-fill" [value]="form.id">{{ form.label }}</mat-button-toggle>
             }
-          </div>
+          </mat-button-toggle-group>
         </div>
+
+        <div class="col-12 col-md-6 col-xl-2">
+          <span class="de-label">2 · Year</span>
+          <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+            <mat-select [value]="formId()" [disabled]="!formId()" placeholder="Pick a form first" aria-label="Year">
+              @for (year of yearOptions(); track year.formId) {
+                <mat-option [value]="year.formId" [disabled]="!year.enabled">FY {{ year.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+
         <div class="col-12 col-md-6 col-xl-3">
-          <label for="de-doc" class="form-label de-label">Document</label>
-          <select
-            id="de-doc"
-            class="form-select"
-            name="doc"
-            [ngModel]="docKey()"
-            (ngModelChange)="docKey.set($event)"
-            [disabled]="loading() || !docOptions().length"
-          >
-            <option value="">Select a document</option>
-            @for (doc of docOptions(); track doc.key) {
-              <option [value]="doc.key">{{ doc.label }}</option>
-            }
-          </select>
+          <span class="de-label">3 · State</span>
+          <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+            <mat-select
+              [value]="stateId()"
+              (selectionChange)="stateId.set($event.value)"
+              placeholder="Select a State"
+              aria-label="State"
+            >
+              @for (state of states(); track state._id) {
+                <mat-option [value]="state._id">{{ state.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
         </div>
+
+        <div class="col-12 col-md-6 col-xl-3">
+          <span class="de-label">4 · Document</span>
+          <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+            <mat-select
+              [value]="docKey()"
+              (selectionChange)="docKey.set($event.value)"
+              [disabled]="!formId() || loading() || !docOptions().length"
+              placeholder="Select a document"
+              aria-label="Document"
+            >
+              @for (doc of docOptions(); track doc.key) {
+                <mat-option [value]="doc.key">{{ doc.label }}</mat-option>
+              }
+            </mat-select>
+            @if (alreadyExempt()) {
+              <mat-hint>{{ stateName(stateId()) }} is already exempt from this document</mat-hint>
+            }
+          </mat-form-field>
+        </div>
+
         <div class="col-12 col-xl-1 d-grid">
-          <button type="submit" class="btn de-add__btn" [disabled]="!canAdd()">
+          <span class="de-label d-none d-xl-block" aria-hidden="true">&nbsp;</span>
+          <button mat-flat-button type="button" class="de-add__btn" (click)="add()" [disabled]="!canAdd()">
             {{ saving() ? 'Saving…' : 'Add' }}
           </button>
         </div>
       </div>
-      @if (alreadyExempt()) {
-        <p class="de-hint mt-2 mb-0" role="status">
-          <i class="bi bi-info-circle" aria-hidden="true"></i>
-          {{ stateName(stateId()) }} is already exempt from this document.
-        </p>
-      }
-    </div>
-  </form>
+    </mat-card-content>
+  </mat-card>
 
-  <!-- Exemptions of the chosen year, one card per State -->
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+  <!-- Current exemptions, one card per State -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="de-section-title mb-0">
-      Exemptions in {{ yearLabel() || 'this year' }}
-      @if (!loading() && !error()) {
-        <span class="de-count">{{ entries().length }}</span>
-      }
+      Current exemptions <span class="de-count">{{ entries().length }}</span>
     </h4>
-    <button
-      type="button"
-      class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
-      (click)="load()"
-      [disabled]="loading()"
-    >
-      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reload
+    <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Reload
     </button>
   </div>
 
   @if (loading()) {
-    <p class="text-muted" role="status">Loading exemptions…</p>
+    <mat-progress-bar mode="indeterminate" aria-label="Loading exemptions" />
   } @else if (error()) {
     <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
       <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
       <span>{{ error() }}</span>
-      <button type="button" class="btn btn-link btn-sm p-0 ms-auto" (click)="load()">Retry</button>
+      <button mat-button type="button" class="ms-auto" (click)="load()">Retry</button>
     </div>
   } @else {
     <div class="row g-3">
       @for (group of groups(); track group.stateId) {
         <div class="col-12 col-lg-6">
-          <section class="de-state card h-100" [attr.aria-label]="group.stateName + ' exemptions'">
-            <div class="card-body">
-              <div class="d-flex align-items-center gap-2 mb-3">
+          <mat-card
+            appearance="outlined"
+            class="de-card de-state h-100"
+            [attr.aria-label]="group.stateName + ' exemptions'"
+          >
+            <mat-card-content>
+              <div class="d-flex align-items-center gap-2 mb-2">
                 <span class="de-avatar" aria-hidden="true">{{ group.stateName.charAt(0) }}</span>
-                <h5 class="de-state__name mb-0">{{ group.stateName }}</h5>
-                <span class="de-state__count ms-auto">
-                  {{ group.count }} {{ group.count === 1 ? 'exemption' : 'exemptions' }}
-                </span>
+                <span class="fw-bold">{{ group.stateName }}</span>
+                <span class="de-pill ms-auto"
+                  >{{ group.count }} {{ group.count === 1 ? 'exemption' : 'exemptions' }}</span
+                >
               </div>
               @for (form of group.forms; track form.formId) {
                 <div class="de-form-row">
-                  <span class="de-form-row__label">{{ form.formLabel }}</span>
-                  <div class="d-flex flex-wrap gap-2">
+                  <span class="de-label mb-1">{{ form.formLabel }}</span>
+                  <mat-chip-set [attr.aria-label]="group.stateName + ' ' + form.formLabel + ' exempt documents'">
                     @for (entry of form.entries; track entry.docKey) {
-                      <span class="de-chip">
-                        {{ entry.docLabel }}
+                      <mat-chip class="de-chip" [disabled]="saving()" (removed)="remove(entry)">
+                        <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>{{ entry.docLabel }}
                         <button
-                          type="button"
-                          class="de-chip__remove"
-                          (click)="remove(entry)"
-                          [disabled]="saving()"
-                          [attr.aria-label]="
-                            'Remove exemption of ' +
-                            entry.stateName +
-                            ' from ' +
-                            entry.docLabel +
-                            ' (' +
-                            entry.formLabel +
-                            ')'
-                          "
-                          title="Remove"
+                          matChipRemove
+                          [attr.aria-label]="'Remove exemption of ' + entry.stateName + ' from ' + entry.docLabel"
                         >
                           <i class="bi bi-x-lg" aria-hidden="true"></i>
                         </button>
-                      </span>
+                      </mat-chip>
                     }
-                  </div>
+                  </mat-chip-set>
                 </div>
               }
-            </div>
-          </section>
+            </mat-card-content>
+          </mat-card>
         </div>
       } @empty {
         <div class="col-12">
           <div class="de-empty">
             <i class="bi bi-shield-check" aria-hidden="true"></i>
-            <p class="fw-semibold mb-1">No exemptions for {{ yearLabel() || 'this year' }}</p>
+            <p class="fw-semibold mb-1">No exemptions yet</p>
             <p class="text-muted small mb-0">Every State must upload every required document. Add one above.</p>
           </div>
         </div>
