@@ -36,7 +36,7 @@ const detail: StateDetailData = {
     },
     {
       key: 'DEVOLUTION',
-      label: 'Devolution',
+      label: 'ULB-wise Allocation',
       statusCode: 2,
       statusLabel: 'In Progress',
       completed: false,

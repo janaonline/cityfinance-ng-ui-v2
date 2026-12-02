@@ -36,7 +36,7 @@ const page = (overrides: Partial<UlbEligibility> = {}): UlbEligibility => ({
   ],
   conditions: [
     { key: 'AUDITED', label: 'Audited accounts' },
-    { key: 'NO_ALLOCATION', label: 'No devolution allocation' },
+    { key: 'NO_ALLOCATION', label: 'No ULB-wise allocation' },
   ],
   counts: {
     total: 3,
@@ -182,7 +182,7 @@ describe('UlbEligibilityComponent', () => {
 
     expect(text(rows[0].querySelector('.ue-code'))).toBe('802001');
     expect(text(rows[2].querySelector('.ue-code'))).toBe('SB20');
-    expect(text(rows[2])).toContain('No devolution allocation');
+    expect(text(rows[2])).toContain('No ULB-wise allocation');
     expect(text(host.querySelector('tfoot'))).toContain('Total (3 ULBs)');
   });
 

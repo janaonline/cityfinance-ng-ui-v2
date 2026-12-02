@@ -30,7 +30,7 @@ export const RETURN_ULB_FORM_OPTIONS: readonly ReturnFormOption[] = [
 /** State forms with a row per ULB: returned per ULB, reopening only that ULB's row. */
 export const RETURN_ROW_FORM_OPTIONS: readonly ReturnFormOption[] = [
   { formId: 23, label: 'Elected Bodies' },
-  { formId: 24, label: 'Devolution' },
+  { formId: 24, label: 'ULB-wise Allocation' },
   { formId: 25, label: 'FC Unspent Disclosure' },
 ];
 
