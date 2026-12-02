@@ -74,6 +74,11 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       {
+        path: 'document-exemptions',
+        loadComponent: () =>
+          import('./document-exemptions/document-exemptions.component').then((m) => m.DocumentExemptionsComponent),
+      },
+      {
         path: '**',
         redirectTo: 'overview',
       },
