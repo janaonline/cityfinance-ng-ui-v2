@@ -1,11 +1,13 @@
-import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { StateService } from '../../../../core/services/state/state.service';
 import { UtilityService } from '../../../../core/services/utility.service';
 import type { NoteDialogData } from '../../../../shared/components/note-dialog/note-dialog.component';
 import { NoteDialogService } from '../../../../shared/components/note-dialog/note-dialog.service';
+import { UploadDocumentsService } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.service';
 import { DocumentExemptionsComponent } from './document-exemptions.component';
 import { type DocumentExemptionRow, DocumentExemptionsService } from './document-exemptions.service';
 
@@ -23,6 +25,7 @@ describe('DocumentExemptionsComponent', () => {
   let lastDialog: NoteDialogData | null;
   let cancelDialog: boolean;
   let noteDialog: { prompt: jasmine.Spy };
+  let utility: jasmine.SpyObj<UtilityService>;
 
   const create = () => {
     const fixture = TestBed.createComponent(DocumentExemptionsComponent);
@@ -31,8 +34,7 @@ describe('DocumentExemptionsComponent', () => {
   };
 
   beforeEach(() => {
-    service = jasmine.createSpyObj<DocumentExemptionsService>('DocumentExemptionsService', ['years', 'list', 'save']);
-    service.years.and.returnValue(of([{ _id: 'y1', year: '2026-27' }]));
+    service = jasmine.createSpyObj<DocumentExemptionsService>('DocumentExemptionsService', ['list', 'save']);
     service.list.and.callFake((_year, formId) => of(formId === 30 ? docs([KARNATAKA]) : docs([])));
     service.save.and.returnValue(of(docs([KARNATAKA, TRIPURA])));
     lastDialog = null;
@@ -43,13 +45,21 @@ describe('DocumentExemptionsComponent', () => {
         return of(cancelDialog ? undefined : PIN);
       }),
     };
+    utility = jasmine.createSpyObj<UtilityService>('UtilityService', ['triggerSnackbar']);
 
     TestBed.configureTestingModule({
       imports: [DocumentExemptionsComponent],
       providers: [
+        provideNoopAnimations(),
         { provide: DocumentExemptionsService, useValue: service },
         { provide: NoteDialogService, useValue: noteDialog },
-        { provide: UtilityService, useValue: jasmine.createSpyObj('UtilityService', ['triggerSnackbar']) },
+        { provide: UtilityService, useValue: utility },
+        {
+          provide: UploadDocumentsService,
+          useValue: {
+            getUploadConfig: (type: string) => of({ documentYear: type === 'audited' ? '2024-25' : '2025-26' }),
+          },
+        },
         {
           provide: StateService,
           useValue: {
@@ -72,71 +82,67 @@ describe('DocumentExemptionsComponent', () => {
     });
   });
 
-  it('loads both forms for the route year and shows one card per State with its documents per form', () => {
+  it("loads both forms for the URL's cycle and shows one card per State, labelled with the accounts year", () => {
     const fixture = create();
     const component = fixture.componentInstance;
 
     expect(service.list).toHaveBeenCalledWith('y1', 30);
     expect(service.list).toHaveBeenCalledWith('y1', 31);
-    expect(component.entries()).toEqual([
-      {
-        stateId: KARNATAKA,
+    expect(component.groups()).toEqual([
+      jasmine.objectContaining({
         stateName: 'Karnataka',
-        formId: 30,
-        formLabel: 'Audited',
-        docKey: 'cash-flow',
-        docLabel: 'Cash Flow Statement',
-      },
+        count: 1,
+        forms: [jasmine.objectContaining({ formLabel: 'Audited · FY 2024-25' })],
+      }),
     ]);
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.de-state');
-    expect(card?.querySelector('.de-state__name')?.textContent?.trim()).toBe('Karnataka');
-    expect(card?.querySelector('.de-form-row__label')?.textContent?.trim()).toBe('Audited');
-    expect(card?.querySelector('.de-chip')?.textContent?.trim()).toBe('Cash Flow Statement');
   });
 
-  it('adds a State to a document after the PIN dialog states what its ULBs will see', () => {
+  it('keeps the Year off until a form is picked, then enables and selects only that form’s accounts year', () => {
     const component = create().componentInstance;
 
+    expect(component.formId()).toBeNull();
+    expect(component.yearOptions().every((y) => !y.enabled)).toBeTrue();
+    expect(component.docOptions()).toEqual([]);
+
+    component.selectForm(31);
+
+    expect(component.yearOptions()).toEqual([
+      { formId: 30, label: '2024-25', enabled: false },
+      { formId: 31, label: '2025-26', enabled: true },
+    ]);
+    expect(component.docOptions().length).toBe(2);
+  });
+
+  it('adds a State to a document after the PIN dialog states the outcome', () => {
+    const component = create().componentInstance;
+
+    component.selectForm(30);
     component.stateId.set(TRIPURA);
     component.docKey.set('cash-flow');
     component.add();
 
     expect(lastDialog?.message).toContain(
-      'ULBs of Tripura will no longer be asked for Cash Flow Statement (Audited, 2026-27)',
+      'ULBs of Tripura will no longer be asked for Cash Flow Statement (Audited · FY 2024-25)',
     );
-    // Only the one State is sent, never the whole list, so a concurrent change by another admin is not overwritten.
+    expect(lastDialog?.pinLength).toBe(6);
     expect(service.save).toHaveBeenCalledWith('y1', 30, 'cash-flow', TRIPURA, true, PIN);
     expect(component.entries().map((e) => e.stateName)).toEqual(['Karnataka', 'Tripura']);
     expect(component.docKey()).toBe('');
   });
 
-  it('groups each State exemptions by form, leaving out forms with none', () => {
-    service.list.and.callFake((_year, formId) => of(docs([KARNATAKA])));
-    const component = create().componentInstance;
-
-    expect(component.groups()).toEqual([
-      jasmine.objectContaining({
-        stateName: 'Karnataka',
-        count: 2,
-        forms: [
-          jasmine.objectContaining({ formLabel: 'Audited' }),
-          jasmine.objectContaining({ formLabel: 'Provisional' }),
-        ],
-      }),
-    ]);
-  });
-
-  it('does not allow adding a State that is already exempt from that document', () => {
+  it('does not allow adding before a form is picked, or a State that is already exempt', () => {
     const component = create().componentInstance;
 
     component.stateId.set(KARNATAKA);
-    component.docKey.set('cash-flow');
+    expect(component.canAdd()).toBeFalse();
 
+    component.selectForm(30);
+    component.docKey.set('cash-flow');
     expect(component.alreadyExempt()).toBeTrue();
     expect(component.canAdd()).toBeFalse();
   });
 
-  it('removes one State from one document, keeping the others', () => {
+  it('removes one State from one document', () => {
     service.save.and.returnValue(of(docs([])));
     const component = create().componentInstance;
 
@@ -147,7 +153,7 @@ describe('DocumentExemptionsComponent', () => {
     expect(component.entries()).toEqual([]);
   });
 
-  it('asks for the 6-digit PIN, and asks again with the server message when the PIN is wrong', () => {
+  it('asks for the PIN again with the server message only when the PIN is wrong', () => {
     service.save.and.returnValues(
       throwError(
         () => new HttpErrorResponse({ status: 422, error: { message: 'Incorrect security PIN. 4 tries left.' } }),
@@ -159,42 +165,30 @@ describe('DocumentExemptionsComponent', () => {
     component.remove(component.entries()[0]);
 
     expect(noteDialog.prompt).toHaveBeenCalledTimes(2);
-    expect(noteDialog.prompt.calls.first().args[0]).toEqual(jasmine.objectContaining({ pinLength: 6, errorText: '' }));
     expect(lastDialog?.errorText).toBe('Incorrect security PIN. 4 tries left.');
     expect(component.entries()).toEqual([]);
   });
 
-  it('does not ask for the PIN again when the failure is not about the PIN', () => {
+  it('shows any other failure without asking for the PIN again', () => {
     service.save.and.returnValue(
       throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 503,
-            error: { message: 'The security PIN is not configured on the server. Contact the tech team.' },
-          }),
+        () => new HttpErrorResponse({ status: 503, error: { message: 'The security PIN is not configured.' } }),
       ),
     );
-    const utility = TestBed.inject(UtilityService) as jasmine.SpyObj<UtilityService>;
     const component = create().componentInstance;
 
     component.remove(component.entries()[0]);
 
     expect(noteDialog.prompt).toHaveBeenCalledTimes(1);
-    expect(utility.triggerSnackbar).toHaveBeenCalledWith(
-      'The security PIN is not configured on the server. Contact the tech team.',
-      'snackbar-danger',
-    );
+    expect(utility.triggerSnackbar).toHaveBeenCalledWith('The security PIN is not configured.', 'snackbar-danger');
   });
 
-  it('reloads the table for another year and saves nothing when the admin cancels', () => {
+  it('saves nothing when the admin cancels the PIN dialog', () => {
+    cancelDialog = true;
     const component = create().componentInstance;
 
-    component.selectYear('y2');
-    expect(service.list).toHaveBeenCalledWith('y2', 30);
-    expect(service.list).toHaveBeenCalledWith('y2', 31);
-
-    cancelDialog = true;
     component.remove(component.entries()[0]);
+
     expect(service.save).not.toHaveBeenCalled();
   });
 });

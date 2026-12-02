@@ -68,7 +68,8 @@ export class UploadDocumentsService {
           id: field.key,
           title: field.label,
           subtitle: field.placeholder ?? '',
-          required: field.required !== false,
+          // An exempt document is never required, even if the API leaves `required` out.
+          required: field.exempted !== true && field.required !== false,
           exempted: field.exempted === true,
           allowedFileTypes: field.allowedFileTypes ?? ['pdf'],
           maxFileSize: field.maxFileSize ?? 50,
