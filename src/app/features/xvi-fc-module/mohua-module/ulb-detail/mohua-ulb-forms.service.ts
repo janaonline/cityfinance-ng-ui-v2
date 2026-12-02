@@ -55,8 +55,9 @@ export class MohuaUlbFormsService {
     return forkJoin({
       audited: section('auditedData'),
       unaudited: section('unauditedData'),
-      auditedConfig: safely(this.uploadDocuments.getUploadConfig('audited', yearId)),
-      provisionalConfig: safely(this.uploadDocuments.getUploadConfig('provisional', yearId)),
+      // With the ULB, the documents its State is exempt from (TS-1398) come back marked exempted.
+      auditedConfig: safely(this.uploadDocuments.getUploadConfig('audited', yearId, ulbId)),
+      provisionalConfig: safely(this.uploadDocuments.getUploadConfig('provisional', yearId, ulbId)),
       bank: safely(
         this.http
           .get<
