@@ -14,12 +14,6 @@ export interface DocumentExemptionRow {
   exemptStateIds: string[];
 }
 
-/** A design year as GET xvi-fc/years returns it. */
-export interface YearOption {
-  _id: string;
-  year: string;
-}
-
 type Envelope<T> = { success: boolean; data: T } | T;
 
 /** Local NestJS wraps responses as { success, data }; the dev server may return the raw payload. */
@@ -32,10 +26,6 @@ function unwrap<T>(res: Envelope<T>): T {
 export class DocumentExemptionsService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.api.url2}xvi-fc/admin/document-exemptions`;
-
-  years(): Observable<YearOption[]> {
-    return this.http.get<Envelope<YearOption[]>>(`${environment.api.url2}xvi-fc/years`).pipe(map(unwrap));
-  }
 
   list(yearId: string, formId: ExemptableFormId): Observable<DocumentExemptionRow[]> {
     return this.http.get<Envelope<DocumentExemptionRow[]>>(`${this.base}/${yearId}/${formId}`).pipe(map(unwrap));
