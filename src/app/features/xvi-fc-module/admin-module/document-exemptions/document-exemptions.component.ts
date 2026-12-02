@@ -174,8 +174,13 @@ export class DocumentExemptionsComponent implements OnInit {
     this.docKey.set('');
   }
 
+  /** Bumped on every load: a slower, older load (e.g. the year before the admin switched) never touches the page. */
+  private loadSeq = 0;
+
   /** Loads both forms' documents for the chosen year. */
   load(): void {
+    const seq = ++this.loadSeq;
+    const isLatest = () => seq === this.loadSeq;
     const yearId = this.yearId();
     this.docsByForm.set({ 30: [], 31: [] });
     if (!yearId) {
@@ -186,12 +191,18 @@ export class DocumentExemptionsComponent implements OnInit {
     this.error.set(null);
     forkJoin({ 30: this.service.list(yearId, 30), 31: this.service.list(yearId, 31) })
       .pipe(
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          if (isLatest()) this.loading.set(false);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (docs) => this.docsByForm.set(docs),
-        error: () => this.error.set('Could not load the documents for this year. Please try again.'),
+        next: (docs) => {
+          if (isLatest()) this.docsByForm.set(docs);
+        },
+        error: () => {
+          if (isLatest()) this.error.set('Could not load the documents for this year. Please try again.');
+        },
       });
   }
 
@@ -277,8 +288,12 @@ export class DocumentExemptionsComponent implements OnInit {
             )
             .subscribe({
               next: (rows) => {
-                this.docsByForm.update((docs) => ({ ...docs, [formId]: rows }));
-                onSaved?.();
+                // The change was saved for `yearId`; if the admin has since picked another year, leave that table
+                // alone (it reloaded on the switch) and only confirm the save.
+                if (this.yearId() === yearId) {
+                  this.docsByForm.update((docs) => ({ ...docs, [formId]: rows }));
+                  onSaved?.();
+                }
                 this.utility.triggerSnackbar(done);
               },
               error: (err: unknown) => {

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { StateService } from '../../../../core/services/state/state.service';
 import { UtilityService } from '../../../../core/services/utility.service';
 import type { NoteDialogData } from '../../../../shared/components/note-dialog/note-dialog.component';
@@ -184,6 +184,33 @@ describe('DocumentExemptionsComponent', () => {
       'The security PIN is not configured on the server. Contact the tech team.',
       'snackbar-danger',
     );
+  });
+
+  it('ignores a slower load of a year the admin already switched away from', () => {
+    const y1 = new Subject<DocumentExemptionRow[]>();
+    service.list.and.callFake((year: string) => (year === 'y1' ? y1.asObservable() : of(docs([TRIPURA]))));
+    const component = create().componentInstance;
+
+    component.selectYear('y2');
+    y1.next(docs([KARNATAKA]));
+    y1.complete();
+
+    expect(component.entries().map((e) => e.stateName)).toEqual(['Tripura', 'Tripura']);
+    expect(component.loading()).toBeFalse();
+  });
+
+  it('keeps a save for one year out of another year the admin switched to meanwhile', () => {
+    const saved = new Subject<DocumentExemptionRow[]>();
+    service.save.and.returnValue(saved.asObservable());
+    const component = create().componentInstance;
+
+    component.remove(component.entries()[0]);
+    component.selectYear('y2');
+    const y2Entries = component.entries();
+    saved.next(docs([]));
+    saved.complete();
+
+    expect(component.entries()).toEqual(y2Entries);
   });
 
   it('reloads the table for another year and saves nothing when the admin cancels', () => {
