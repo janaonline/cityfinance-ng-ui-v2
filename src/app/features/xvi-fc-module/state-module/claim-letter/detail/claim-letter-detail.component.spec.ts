@@ -359,6 +359,7 @@ describe('ClaimLetterDetailComponent', () => {
         { label: 'Claims Under Review by MoHUA', value: 8 }, // acknowledged 5 + under review 3
         { label: 'Balance Available for Claim', value: 15 },
       ]);
+      expect(component.summaryAllocation()).toBe(25);
     });
 
     it('shows no summary tiles when the financial overview has not loaded (e.g. the request failed)', () => {
@@ -569,6 +570,12 @@ describe('ClaimLetterDetailComponent', () => {
         { label: 'Claimed in This Batch', value: 21 },
         { label: 'Remaining After This Batch', value: -5 }, // 25 - 5 - 3 - 1 - 21
       ]);
+
+      fixture.detectChanges();
+      const percents = fixture.debugElement
+        .queryAll(By.css('.summary-tile-percent'))
+        .map((el) => (el.nativeElement.textContent as string).trim());
+      expect(percents).toEqual(['(100%)', '(32%)', '(84%)', '(-20%)']);
     });
 
     it('recomputes Claimed in This Batch / Remaining After This Batch live as the claim amount is edited', async () => {

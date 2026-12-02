@@ -122,7 +122,7 @@
       @if (summaryTiles().length) {
         <div>
           <app-amount-display-toggle class="mb-2 text-end" />
-          <app-claim-letter-summary-tiles [tiles]="summaryTiles()" />
+          <app-claim-letter-summary-tiles [tiles]="summaryTiles()" [allocation]="summaryAllocation()" />
         </div>
       }
 

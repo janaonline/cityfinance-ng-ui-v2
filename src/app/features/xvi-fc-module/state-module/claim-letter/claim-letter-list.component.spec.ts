@@ -342,6 +342,14 @@ describe('ClaimLetterListComponent', () => {
     ]);
   });
 
+  it('shows each tile as a share of the total installment allocation', () => {
+    const percents = fixture.debugElement
+      .queryAll(By.css('.summary-tile-percent'))
+      .map((el) => (el.nativeElement.textContent as string).trim());
+    // 15, 25, 8 and 2 of 25
+    expect(percents).toEqual(['(60%)', '(100%)', '(32%)', '(8%)']);
+  });
+
   it('has no summary tiles before eligibility has loaded', () => {
     component.eligibility.set(null);
     expect(component.summaryTiles()).toEqual([]);

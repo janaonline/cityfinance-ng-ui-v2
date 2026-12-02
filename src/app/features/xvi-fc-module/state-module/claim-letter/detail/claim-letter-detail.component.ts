@@ -505,6 +505,13 @@ export class ClaimLetterDetailComponent implements OnInit {
     ];
   });
 
+  /** The tiles' percentage base: the same total the "Total Allocation" tile shows. */
+  readonly summaryAllocation = computed(() =>
+    this.isCreateMode
+      ? this.eligibilityOverview()?.financialOverview.totalInstallmentAllocation
+      : this.claim()?.financialSummary.totalInstallmentAllocation,
+  );
+
   /** Edit mode takes amounts from `claim().financialSummary`, which excludes this batch; the overview
    *  does not, and would count this batch twice. Counts and slots come from the overview. */
   readonly batchNarrative = computed<string[]>(() => {
