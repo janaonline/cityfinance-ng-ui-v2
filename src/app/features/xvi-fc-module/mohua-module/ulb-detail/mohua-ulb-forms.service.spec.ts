@@ -85,8 +85,8 @@ describe('MohuaUlbFormsService', () => {
     expect(result?.statuses.data?.forms.audited.submitted).toBeTrue();
     expect(result?.slb.data?.currentFormStatus).toBe(8);
     expect(slbService.getSlbForm).toHaveBeenCalledWith(ULB, YEAR);
-    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('audited', YEAR);
-    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('provisional', YEAR);
+    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('audited', YEAR, ULB);
+    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('provisional', YEAR, ULB);
   });
 
   it('keeps the page alive when one call fails: that form is marked failed, the others load', () => {

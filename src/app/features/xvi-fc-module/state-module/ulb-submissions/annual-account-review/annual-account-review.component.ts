@@ -97,6 +97,8 @@ interface ReviewDocRow {
   subtitle: string;
   /** false → optional document; no approve/return controls, and it never blocks section approval. */
   required: boolean;
+  /** The ULB's State is exempt from this document (TS-1398): shown as exempted, no controls, never blocks. */
+  exempted: boolean;
   processingStatus: StatusDoc['processingStatus'];
   fileName: string | null;
   sizeKb: number | null;
@@ -425,6 +427,7 @@ export class AnnualAccountReviewComponent {
         title: def.title,
         subtitle: def.subtitle,
         required: def.required !== false,
+        exempted: def.exempted === true,
         processingStatus: doc?.processingStatus ?? 'NOT_STARTED',
         fileName: doc?.currentUpload?.file.originalName ?? null,
         sizeKb: doc?.currentUpload?.file.sizeKb ?? null,
@@ -445,8 +448,15 @@ export class AnnualAccountReviewComponent {
     return requiredRows.length > 0 && requiredRows.every((r) => r.processingStatus === 'PASSED');
   });
 
-  readonly approvedRowCount = computed(() => this.rows().filter((r) => r.latestDecision?.status === 'APPROVED').length);
-  readonly returnedRowCount = computed(() => this.rows().filter((r) => r.latestDecision?.status === 'RETURNED').length);
+  /** Exempt documents (TS-1398) may hold a decision from before the exemption: they never count or block. */
+  private readonly reviewableRows = computed(() => this.rows().filter((r) => !r.exempted));
+
+  readonly approvedRowCount = computed(
+    () => this.reviewableRows().filter((r) => r.latestDecision?.status === 'APPROVED').length,
+  );
+  readonly returnedRowCount = computed(
+    () => this.reviewableRows().filter((r) => r.latestDecision?.status === 'RETURNED').length,
+  );
 
   /** Required docs with no individual decision yet — Return Section/Approve Section sweeps these in automatically. */
   readonly undecidedRequiredRowCount = computed(
@@ -455,7 +465,7 @@ export class AnnualAccountReviewComponent {
 
   /** Approve Section is blocked only by a currently-returned document — undecided documents get auto-approved. */
   readonly canApproveSection = computed(
-    () => this.rows().length > 0 && this.rows().every((r) => r.latestDecision?.status !== 'RETURNED'),
+    () => this.rows().length > 0 && this.reviewableRows().every((r) => r.latestDecision?.status !== 'RETURNED'),
   );
 
   /** True once every document has its own individual decision — nothing left for Return Section to auto-sweep. */
@@ -1246,7 +1256,9 @@ export class AnnualAccountReviewComponent {
 
     const type = section === 'auditedData' ? 'audited' : 'provisional';
     try {
-      const config = await firstValueFrom(this.uploadDocumentsService.getUploadConfig(type, designYearId));
+      const config = await firstValueFrom(
+        this.uploadDocumentsService.getUploadConfig(type, designYearId, this.ulbId),
+      );
       this.configBySection.update((byId) => ({ ...byId, [section]: config }));
     } catch {
       this.utilityService.triggerSnackbar('Failed to load document list for this section.', 'snackbar-danger');

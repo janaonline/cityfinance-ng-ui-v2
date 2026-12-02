@@ -623,7 +623,7 @@
                         @if (job.rawResult.expected.doc_type) {
                         <tr>
                           <td class="text-secondary ps-0">Document Type</td>
-                          <td class="fw-medium">{{ job.rawResult.expected.doc_type }}</td>
+                          <td class="fw-medium">{{ docTypeShort(job.rawResult.expected.doc_type) }}</td>
                           <td class="text-center">
                             <i class="bi" [ngClass]="[
                                             getMatchIcon(job.rawResult.match_status?.doc_type ?? null),
