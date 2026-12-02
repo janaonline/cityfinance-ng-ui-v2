@@ -377,7 +377,8 @@ export interface ClaimLetterDocument {
   /** When (IST, "07 Oct 2026, 14:30") the eligibility behind rows C-K and the lists was evaluated. */
   asOn: string;
   letter: ClaimLetterCoveringLetter;
-  annexure: { title: string; columns: ClaimLetterColumn[]; lists: ClaimLetterListMeta[] };
+  /** `note`: when the lists were generated, printed above the first list (absent from an older API). */
+  annexure: { title: string; note?: ClaimLetterParagraph; columns: ClaimLetterColumn[]; lists: ClaimLetterListMeta[] };
 }
 
 /** Annexure rows are paged server-side, 20 per page per list. */
