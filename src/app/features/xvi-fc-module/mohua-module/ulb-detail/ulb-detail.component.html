@@ -70,6 +70,12 @@
             @case ('PFMS_BANK_ACCOUNT') {
               @if (bank(); as account) {
                 <div class="ud-kv">
+                  @for (row of bankAgencyRows(); track row.key) {
+                    <div>
+                      <span class="k">{{ row.label }}</span>
+                      <span class="v" [class.text-muted]="!row.value">{{ row.value || 'Not provided yet' }}</span>
+                    </div>
+                  }
                   <div>
                     <span class="k">IFSC</span><span class="v">{{ account.ifscCode }}</span>
                   </div>

@@ -51,7 +51,8 @@
   </div>
   }
 
-  <section class="card border-0 shadow-sm rounded-3 p-3 mb-4 account-card" aria-labelledby="account-card-title">
+  <section class="card border-0 shadow-sm rounded-3 p-3 mb-4 account-card"
+    [class.account-card--two-col]="startFields().length || endFields().length" aria-labelledby="account-card-title">
 
     @if (existingRecord()?.accountNumberMasked; as maskedAccount) {
     <div class="masked-account rounded-2 p-3 mb-3">
@@ -61,9 +62,46 @@
     }
 
     <form novalidate>
-      @for (item of visibleFields(); track item.key) {
-      <app-dynamic-form class="d-block mb-3" [field]="item" [group]="form"
+      @if (pfmsAgencyPending()) {
+      <div class="alert alert-secondary py-2 px-3 small mb-3" role="status">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>These PFMS agency details were added after your form
+        was submitted. The support team will fill them in.
+      </div>
+      }
+
+      @if (startFields().length || endFields().length) {
+      <!-- Paired rows: the n-th agency field sits beside the n-th bank field, so the two columns stay level however
+           long a help text is. On a phone the agency block comes first, then the bank block. -->
+      <div class="pfms-grid">
+        <h2 class="pfms-grid__heading pfms-grid__heading--start">
+          <i class="bi bi-building" aria-hidden="true"></i>PFMS agency details
+        </h2>
+        @for (item of startFields(); track item.key; let i = $index) {
+        <div class="pfms-grid__cell pfms-grid__cell--start" [style.--pfms-row]="i + 2">
+          <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+        </div>
+        }
+        <h2 class="pfms-grid__heading pfms-grid__heading--end">
+          <i class="bi bi-bank" aria-hidden="true"></i>Bank account
+        </h2>
+        @for (item of endFields(); track item.key; let i = $index) {
+        <div class="pfms-grid__cell pfms-grid__cell--end" [style.--pfms-row]="i + 2">
+          <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+        </div>
+        }
+      </div>
+      }
+
+      @for (item of fullWidthFields(); track item.key) {
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+      }
+
+      <ng-template #fieldTpl let-item>
+      <app-dynamic-form class="d-block" [class.mb-3]="!item.hintText" [field]="item" [group]="form"
         [mode]="isEditable() ? 'edit' : 'view'"></app-dynamic-form>
+      @if (item.hintText && isEditable()) {
+      <p class="field-hint small text-muted mb-3">{{ item.hintText }}</p>
+      }
       @if (item.key === 'ifscCode') {
       @if (bankDetailsSummary(); as bank) {
       <div class="bank-details rounded-2 p-3 mb-3" role="status" aria-live="polite">
@@ -81,7 +119,7 @@
       </div>
       }
       }
-      }
+      </ng-template>
 
       <div class="mb-0">
         <p class="form-label fw-semibold small mb-0">

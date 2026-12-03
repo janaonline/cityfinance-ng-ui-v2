@@ -1,3 +1,4 @@
+import type { XviFcBankAccountFormConfig } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/xvi-fc-bank-account.models';
 import type { UploadPageConfig } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.component';
 import type { SlbFormData } from '../../ulb-module/ulb-forms/slb/slb.models';
 
@@ -40,6 +41,10 @@ export interface AnnualSectionResponse {
 
 /** GET bank-account?ulbId=&yearId= */
 export interface BankAccountRecord {
+  /** PFMS agency details (TS-1442); '' on forms submitted before they were added. */
+  agencyUniqueId?: string;
+  agencyName?: string;
+  slsCode?: string;
   ifscCode: string;
   bankDetails: { name: string; branch: string; address?: string; city: string; state?: string };
   accountNumberMasked: string;
@@ -99,6 +104,8 @@ export interface UlbFormsData {
   auditedConfig: FormLoad<UploadPageConfig>;
   provisionalConfig: FormLoad<UploadPageConfig>;
   bank: FormLoad<BankAccountRecord>;
+  /** Formjson 33: labels of the PFMS agency rows (TS-1442). */
+  bankConfig: FormLoad<XviFcBankAccountFormConfig>;
   slb: FormLoad<SlbFormData>;
   dur: FormLoad<DurRecord>;
   statuses: FormLoad<UlbFormStatuses>;
