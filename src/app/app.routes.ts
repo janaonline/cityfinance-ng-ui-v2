@@ -74,6 +74,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/dalgo/public/dalgo-public.component').then((m) => m.DalgoPublicComponent),
   },
   {
+    // Public (no login) Community of Practitioners registration, e.g. /fc/cop-registration.
+    path: 'cop-registration',
+    loadComponent: () =>
+      import('./features/cop-registration/cop-registration.component').then((m) => m.CopRegistrationComponent),
+  },
+  {
     path: 'afs-dashboard',
     loadComponent: () => import('./admin/afs-dashboard/afs-dashboard.component').then((m) => m.AfsDashboardComponent),
     canActivate: [authGuard],
