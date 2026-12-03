@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -14,9 +15,22 @@ import { type DocumentExemptionRow, DocumentExemptionsService } from './document
 const KARNATAKA = 'state-ka';
 const TRIPURA = 'state-tr';
 const PIN = '482915';
+const LETTER = {
+  originalName: 'mohua-approval.pdf',
+  path: 'xvi-fc/document-exemptions/mohua-approval_1.pdf',
+  mimeType: 'application/pdf',
+  sizeKb: 120,
+  pageCount: 2,
+};
 const docs = (cashFlowStates: string[]): DocumentExemptionRow[] => [
   { key: 'auditors-report', label: "Auditor's Report", required: true, exemptStateIds: [] },
-  { key: 'cash-flow', label: 'Cash Flow Statement', required: true, exemptStateIds: cashFlowStates },
+  {
+    key: 'cash-flow',
+    label: 'Cash Flow Statement',
+    required: true,
+    exemptStateIds: cashFlowStates,
+    letters: { [KARNATAKA]: { name: 'ka-letter.pdf', url: 'https://api/file/download?signature=ka', sizeKb: 90 } },
+  },
 ];
 
 describe('DocumentExemptionsComponent', () => {
@@ -45,12 +59,23 @@ describe('DocumentExemptionsComponent', () => {
         return of(cancelDialog ? undefined : PIN);
       }),
     };
-    utility = jasmine.createSpyObj<UtilityService>('UtilityService', ['triggerSnackbar']);
+    utility = jasmine.createSpyObj<UtilityService>('UtilityService', [
+      'triggerSnackbar',
+      'getNonEmptyString',
+      'formatBytes',
+      'getFileNameFromUrl',
+    ]);
+    // The approval-letter box (shared FileComponent) reads these.
+    utility.getNonEmptyString.and.callFake((v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null));
+    utility.formatBytes.and.returnValue('');
+    utility.getFileNameFromUrl.and.returnValue('');
 
     TestBed.configureTestingModule({
       imports: [DocumentExemptionsComponent],
       providers: [
         provideNoopAnimations(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: DocumentExemptionsService, useValue: service },
         { provide: NoteDialogService, useValue: noteDialog },
         { provide: UtilityService, useValue: utility },
@@ -113,33 +138,54 @@ describe('DocumentExemptionsComponent', () => {
     expect(component.docOptions().length).toBe(2);
   });
 
-  it('adds a State to a document after the PIN dialog states the outcome', () => {
+  it('adds a State to a document with its approval letter after the PIN dialog states the outcome', () => {
     const component = create().componentInstance;
 
     component.selectForm(30);
     component.stateId.set(TRIPURA);
     component.docKey.set('cash-flow');
+    component.letterForm.controls.letter.setValue(LETTER);
     component.add();
 
     expect(lastDialog?.message).toContain(
       'ULBs of Tripura will no longer be asked for Cash Flow Statement (Audited · FY 2024-25)',
     );
+    expect(lastDialog?.message).toContain('Approval letter: mohua-approval.pdf.');
     expect(lastDialog?.pinLength).toBe(6);
-    expect(service.save).toHaveBeenCalledWith('y1', 30, 'cash-flow', TRIPURA, true, PIN);
+    expect(service.save).toHaveBeenCalledWith('y1', 30, 'cash-flow', TRIPURA, true, PIN, LETTER);
     expect(component.entries().map((e) => e.stateName)).toEqual(['Karnataka', 'Tripura']);
     expect(component.docKey()).toBe('');
+    expect(component.letter()).toBeNull();
   });
 
-  it('does not allow adding before a form is picked, or a State that is already exempt', () => {
+  it('does not allow adding before a form is picked, without a letter, or a State that is already exempt', () => {
     const component = create().componentInstance;
 
     component.stateId.set(KARNATAKA);
+    component.letterForm.controls.letter.setValue(LETTER);
     expect(component.canAdd()).toBeFalse();
 
     component.selectForm(30);
     component.docKey.set('cash-flow');
     expect(component.alreadyExempt()).toBeTrue();
     expect(component.canAdd()).toBeFalse();
+
+    component.stateId.set(TRIPURA);
+    expect(component.canAdd()).toBeTrue();
+    component.letterForm.controls.letter.setValue(null);
+    expect(component.canAdd()).toBeFalse();
+  });
+
+  it('links each exemption to its approval letter, or says there is none', () => {
+    service.list.and.callFake((_year, formId) => of(formId === 30 ? docs([KARNATAKA, TRIPURA]) : docs([])));
+    const fixture = create();
+    const el: HTMLElement = fixture.nativeElement;
+
+    const link = el.querySelector<HTMLAnchorElement>('a.de-chip__letter');
+    expect(link?.getAttribute('href')).toBe('https://api/file/download?signature=ka');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(el.querySelectorAll('.de-chip__no-letter').length).toBe(1);
+    expect(el.querySelector('.de-chip__no-letter')?.textContent).toContain('No letter on file');
   });
 
   it('removes one State from one document', () => {
@@ -149,7 +195,7 @@ describe('DocumentExemptionsComponent', () => {
     component.remove(component.entries()[0]);
 
     expect(lastDialog?.message).toContain('ULBs of Karnataka must upload');
-    expect(service.save).toHaveBeenCalledWith('y1', 30, 'cash-flow', KARNATAKA, false, PIN);
+    expect(service.save).toHaveBeenCalledWith('y1', 30, 'cash-flow', KARNATAKA, false, PIN, undefined);
     expect(component.entries()).toEqual([]);
   });
 
@@ -181,6 +227,18 @@ describe('DocumentExemptionsComponent', () => {
 
     expect(noteDialog.prompt).toHaveBeenCalledTimes(1);
     expect(utility.triggerSnackbar).toHaveBeenCalledWith('The security PIN is not configured.', 'snackbar-danger');
+  });
+
+  it('sums up States, exemptions and letters in the band, and filters the State cards by search', () => {
+    service.list.and.callFake((_year, formId) => of(formId === 30 ? docs([KARNATAKA, TRIPURA]) : docs([])));
+    const component = create().componentInstance;
+
+    expect(component.groups().length).toBe(2);
+    expect(component.lettersOnFile()).toBe(1);
+    expect(component.lettersMissing()).toBe(1);
+
+    component.search.set('trip');
+    expect(component.filteredGroups().map((g) => g.stateName)).toEqual(['Tripura']);
   });
 
   it('saves nothing when the admin cancels the PIN dialog', () => {

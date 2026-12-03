@@ -1,12 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormGroup, FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute } from '@angular/router';
@@ -16,16 +17,28 @@ import { StateService } from '../../../../core/services/state/state.service';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { themedDialogConfig } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { NoteDialogService } from '../../../../shared/components/note-dialog/note-dialog.service';
+import { FileComponent } from '../../../../shared/dynamic-form/components/file/file.component';
+import {
+  isUploadedFileMetadata,
+  type UploadedFileMetadata,
+} from '../../../../shared/dynamic-form/components/file/file-metadata.types';
+import type { FieldConfig } from '../../../../shared/dynamic-form/field.interface';
 import { findRouteParam } from '../../mohua-module/route-params.util';
+import { CountUpDirective, RevealDirective } from '../../mohua-module/state-detail/state-detail.directives';
+import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { UploadDocumentsService } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.service';
 import {
   type DocumentExemptionRow,
   DocumentExemptionsService,
   type ExemptableFormId,
+  type ExemptionLetterLink,
 } from './document-exemptions.service';
 
 /** The admin security PIN's length; the server checks the PIN itself (AdminActionPinService). */
 const ADMIN_PIN_LENGTH = 6;
+
+/** The approval letter's size limit; the server checks it too. */
+const LETTER_MAX_MB = 5;
 
 /** The server's message for a refused save (wrong PIN, lockout, not configured), or a generic one. */
 function serverMessage(err: unknown): string {
@@ -35,6 +48,15 @@ function serverMessage(err: unknown): string {
     if (Array.isArray(message) && typeof message[0] === 'string') return message[0];
   }
   return 'Could not save the exemption. Please try again.';
+}
+
+/** A value the year picker stored, or '' when storage is empty or blocked. */
+function readStoredText(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
 }
 
 const FORMS: ReadonlyArray<{ id: ExemptableFormId; label: string; type: 'audited' | 'provisional' }> = [
@@ -50,6 +72,8 @@ export interface ExemptionEntry {
   formLabel: string;
   docKey: string;
   docLabel: string;
+  /** MoHUA's approval letter; missing for exemptions added before letters were required. */
+  letter: ExemptionLetterLink | null;
 }
 
 /** One State's exemptions, grouped by form for its card. */
@@ -71,14 +95,18 @@ export interface StateExemptionGroup {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CountUpDirective,
+    FileComponent,
     FormsModule,
     MatButtonModule,
     MatButtonToggleModule,
     MatCardModule,
     MatChipsModule,
     MatFormFieldModule,
+    MatInputModule,
     MatProgressBarModule,
     MatSelectModule,
+    RevealDirective,
   ],
   templateUrl: './document-exemptions.component.html',
   styleUrl: './document-exemptions.component.scss',
@@ -97,6 +125,10 @@ export class DocumentExemptionsComponent implements OnInit {
   private readonly yearId = findRouteParam(inject(ActivatedRoute).snapshot, 'yearId');
 
   readonly forms = FORMS;
+  /** For the summary band's count-up, which takes text. */
+  readonly String = String;
+  /** The cycle's label for the header pill (e.g. "FY-2026-27"), as the year picker stored it. */
+  readonly yearLabel = readStoredText(XVIFC_LS_KEYS.selectedYearString);
   readonly states = signal<IState[]>([]);
   /** Each form's accounts year for this cycle, from its config (e.g. 30 → "2024-25", 31 → "2025-26"). */
   readonly accountsYears = signal<Record<ExemptableFormId, string>>({ 30: '', 31: '' });
@@ -105,6 +137,23 @@ export class DocumentExemptionsComponent implements OnInit {
   readonly formId = signal<ExemptableFormId | null>(null);
   readonly stateId = signal('');
   readonly docKey = signal('');
+
+  /** The approval letter (PDF), uploaded to storage by the shared file box before Add. */
+  readonly letterField = {
+    key: 'letter',
+    label: '5 · Approval letter',
+    formFieldType: 'file',
+    allowedFileTypes: ['pdf'],
+    maxFileSize: LETTER_MAX_MB,
+    folderPath: 'xvi-fc/document-exemptions',
+    appearance: { color: 'primary', variant: 'soft', icon: 'bi-file-earmark-pdf' },
+  } as FieldConfig;
+  readonly letterForm = new FormGroup({ letter: new FormControl<unknown>(null) });
+  private readonly letterValue = toSignal(this.letterForm.controls.letter.valueChanges, { initialValue: null });
+  readonly letter = computed<UploadedFileMetadata | null>(() => {
+    const value = this.letterValue();
+    return isUploadedFileMetadata(value) ? value : null;
+  });
 
   /** This cycle's required documents per form, with their exempt States. */
   readonly docsByForm = signal<Record<ExemptableFormId, DocumentExemptionRow[]>>({ 30: [], 31: [] });
@@ -140,6 +189,7 @@ export class DocumentExemptionsComponent implements OnInit {
           formLabel: this.formLabel(form.id),
           docKey: doc.key,
           docLabel: doc.label,
+          letter: doc.letters?.[stateId] ?? null,
         })),
       ),
     ).sort(
@@ -163,13 +213,31 @@ export class DocumentExemptionsComponent implements OnInit {
     }));
   });
 
+  readonly search = signal('');
+
+  /** The State cards whose State name matches the search. */
+  readonly filteredGroups = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    return term ? this.groups().filter((g) => g.stateName.toLowerCase().includes(term)) : this.groups();
+  });
+
+  /** Summary band: how many exemptions have their approval letter, and how many (older ones) do not. */
+  readonly lettersOnFile = computed(() => this.entries().filter((e) => e.letter).length);
+  readonly lettersMissing = computed(() => this.entries().length - this.lettersOnFile());
+
   readonly alreadyExempt = computed(() => {
     const doc = this.docOptions().find((d) => d.key === this.docKey());
     return !!doc && doc.exemptStateIds.includes(this.stateId());
   });
 
   readonly canAdd = computed(
-    () => !!this.formId() && !!this.stateId() && !!this.docKey() && !this.alreadyExempt() && !this.saving(),
+    () =>
+      !!this.formId() &&
+      !!this.stateId() &&
+      !!this.docKey() &&
+      !!this.letter() &&
+      !this.alreadyExempt() &&
+      !this.saving(),
   );
 
   ngOnInit(): void {
@@ -223,7 +291,8 @@ export class DocumentExemptionsComponent implements OnInit {
   add(): void {
     const formId = this.formId();
     const doc = this.docOptions().find((d) => d.key === this.docKey());
-    if (!formId || !doc || !this.canAdd()) return;
+    const letter = this.letter();
+    if (!formId || !doc || !letter || !this.canAdd()) return;
     const stateId = this.stateId();
     this.change(
       formId,
@@ -234,11 +303,15 @@ export class DocumentExemptionsComponent implements OnInit {
         title: 'Add document exemption?',
         message:
           `ULBs of ${this.stateName(stateId)} will no longer be asked for ${doc.label} (${this.formLabel(formId)}). ` +
-          'They can submit without it.',
+          `They can submit without it. Approval letter: ${letter.originalName}.`,
         confirmText: 'Add exemption',
       },
       'Exemption added.',
-      () => this.docKey.set(''),
+      () => {
+        this.docKey.set('');
+        this.letterForm.reset();
+      },
+      letter,
     );
   }
 
@@ -282,6 +355,7 @@ export class DocumentExemptionsComponent implements OnInit {
     dialog: { title: string; message: string; confirmText: string },
     done: string,
     onSaved?: () => void,
+    letter?: UploadedFileMetadata,
   ): void {
     // The shared note dialog in PIN mode states the outcome and takes the security PIN. Only a PIN the server refuses
     // (422: wrong PIN or locked out) reopens it with the server's message; any other failure is shown and ends it.
@@ -296,7 +370,7 @@ export class DocumentExemptionsComponent implements OnInit {
           if (!pin) return;
           this.saving.set(true);
           this.service
-            .save(this.yearId, formId, doc.key, stateId, exempt, pin)
+            .save(this.yearId, formId, doc.key, stateId, exempt, pin, letter)
             .pipe(
               finalize(() => this.saving.set(false)),
               takeUntilDestroyed(this.destroyRef),
