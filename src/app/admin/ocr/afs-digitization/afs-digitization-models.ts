@@ -2,6 +2,13 @@ export type DigitizationStatus = 'queued' | 'processing' | 'completed' | 'failed
 
 export type DigitizationOcrEngine = 'textract' | 'sarvam' | 'gemini';
 
+export interface DigitizationRedigitizeOptions {
+  ocr_engine: DigitizationOcrEngine;
+  enable_validation: boolean;
+  enable_arithmetic_validation: boolean;
+  enable_document_classification: boolean;
+}
+
 export interface DigitizationExpectedFields {
   ulb_name: string | null;
   financial_year: string | null;
@@ -11,6 +18,26 @@ export interface DigitizationExpectedFields {
 export interface DigitizationJobSubmitResponse {
   job_id: string;
   status: string;
+  message: string;
+}
+
+/** Bulk arithmetic rerun: only completed jobs with a FAIL arithmetic assessment that were never re-run. */
+export interface DigitizationBulkArithmeticRequest {
+  job_ids?: string[];
+  batch_id?: string;
+  ulb_name?: string;
+  financial_year?: string;
+  doc_type?: string;
+  limit?: number;
+  gemini_model?: string;
+  dry_run?: boolean;
+}
+
+export interface DigitizationBulkArithmeticResponse {
+  queued: boolean;
+  job_ids: string[];
+  total_matching: number;
+  not_eligible: string[];
   message: string;
 }
 

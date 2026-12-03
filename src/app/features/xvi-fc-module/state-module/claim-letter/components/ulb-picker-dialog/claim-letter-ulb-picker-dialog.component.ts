@@ -30,8 +30,11 @@ export interface ClaimLetterUlbPickerDialogData {
   excludeUlbIds: string[];
   /** Lets this draft's own locked ULBs show as selectable; undefined in create mode. */
   claimLetterId?: string;
-  /** The last draft: the picker notes the ULBs still in no claim letter, which block its submit. */
+  /** The last draft: the picker notes the ULBs still in no claim letter, which block its submit while the
+   *  last-letter rule is on. */
   isFinalBatch?: boolean;
+  /** formjson 26 switch (on unless false): off, those ULBs don't block the submit but lose their place. */
+  lastLetterNeedsAllUlbs?: boolean;
 }
 
 const CLAIM_LETTER_ULB_PICKER_PAGE_SIZE = 20;
@@ -155,8 +158,8 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
     return inView.every((o) => selected.has(o.ulbId)) ? 'done' : 'offer';
   });
 
-  /** The last draft only: the ULBs still in no letter, which keep it from being submitted. ULBs ticked here count
-   *  as added, since confirming adds them. */
+  /** The last draft only: the ULBs still in no letter, which keep it from being submitted while the rule is on, and
+   *  lose their place if it is off. ULBs ticked here count as added, since confirming adds them. */
   readonly finalBatchNote = computed<string | null>(() => {
     if (!this.data.isFinalBatch) return null;
     const selected = this.selectedUlbs();
@@ -172,6 +175,12 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
     if (ineligibleInNoBatch)
       parts.push(`${ineligibleInNoBatch} ineligible ${ulbsAre(ineligibleInNoBatch)} in no claim letter`);
     if (!parts.length) return null;
+    if (this.data.lastLetterNeedsAllUlbs === false) {
+      return (
+        'This is the last place for this installment. ULBs you leave out will have no claim letter for this ' +
+        `installment unless a letter is returned: ${parts.join(', and ')}.`
+      );
+    }
     return `This is the last draft for this installment, so it can be submitted only when every ULB is in a claim letter: ${parts.join(', and ')}.`;
   });
 

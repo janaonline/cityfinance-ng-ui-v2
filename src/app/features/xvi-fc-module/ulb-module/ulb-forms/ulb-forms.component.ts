@@ -12,6 +12,7 @@ import { AnnualAccountStateService, StateConditionData, StateConditionsData } fr
 import { UtilityService } from '../../../../core/services/utility.service';
 import { XviFcBudgetDocumentService } from './budget-document/xvi-fc-budget-document.service';
 import { BudgetDocumentResponse } from './budget-document/xvi-fc-budget-document.models';
+import { FORM_STATUS } from '../../common/constants/form-status.constants';
 
 const BUDGET_DOC_MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024;
 const BUDGET_DOC_UPLOAD_URL_EXPIRES_IN_SECONDS = 300;
@@ -434,7 +435,13 @@ export class UlbFormsComponent implements OnInit {
   /** Live form_status_id-driven icon/label/preview for Audited, Provisional, and PFMS — null until data loads. */
   conditionStatusDisplay(condition: Condition): ConditionStatusDisplay | null {
     const id = this.formStatusIdFor(condition);
-    return id === null ? null : (CONDITION_STATUS_DISPLAY[id] ?? null);
+    if (id === null) return null;
+    // SLB has nothing to upload: a Portal Admin return reads "Returned - Edit", not "Reupload".
+    if (condition.id === 'slb' && id === FORM_STATUS.RETURNED_BY_STATE) {
+      const label = this.sectionFormStatus()?.serviceLevelBenchmarks?.form_status_label ?? 'Returned';
+      return { iconTier: 'warning', buttonLabel: `${label} - Edit`, showPreview: true };
+    }
+    return CONDITION_STATUS_DISPLAY[id] ?? null;
   }
 
   actionLabelFor(condition: Condition): string {

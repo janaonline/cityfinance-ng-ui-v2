@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { toFormError } from '../forum-errors';
 import { ForumThread } from '../forum.models';
@@ -13,11 +22,12 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="moderation-actions">
-      <button type="button" (click)="toggleEdit()">
+      <!-- Locked while a save or removal is in flight, so the draft cannot change under it. -->
+      <button type="button" [disabled]="pending()" (click)="toggleEdit()">
         {{ editing() ? 'Cancel edit' : 'Edit post' }}
       </button>
       @if (canDelete()) {
-        <button type="button" (click)="remove()">Remove post</button>
+        <button type="button" [disabled]="pending()" (click)="remove()">Remove post</button>
       }
       @if (error()) {
         <p class="field-error">{{ error() }}</p>
@@ -30,6 +40,7 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
               name="title"
               [value]="title()"
               (input)="title.set($any($event.target).value)"
+              [disabled]="pending()"
               minlength="5"
               maxlength="140"
               required
@@ -45,6 +56,7 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
               [minLength]="20"
               [maxLength]="20000"
               [rows]="7"
+              [disabled]="pending()"
               ariaLabel="Body"
             />
           </div>
@@ -62,6 +74,7 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
 export class ThreadActionsComponent {
   private readonly forum = inject(ForumService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly thread = input.required<ForumThread>();
   readonly canDelete = input(false);
@@ -76,6 +89,7 @@ export class ThreadActionsComponent {
   protected readonly body = signal('');
 
   protected toggleEdit(): void {
+    if (this.pending()) return;
     if (!this.editing()) {
       this.title.set(this.thread().title);
       this.body.set(this.thread().body);
@@ -93,6 +107,8 @@ export class ThreadActionsComponent {
     this.bodyError.set('');
     this.forum
       .updateThread(this.thread().id, { title: this.title().trim(), body: this.body().trim() })
+      // If the user leaves the page first, drop the reply: never redirect a page they abandoned.
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
           this.pending.set(false);
@@ -119,9 +135,21 @@ export class ThreadActionsComponent {
     ) {
       return;
     }
-    this.forum.deleteThread(this.thread().id).subscribe({
-      next: () => void this.router.navigate(['/forum']),
-      error: (err: unknown) => this.error.set(toFormError(err, 'Could not delete thread.').message),
-    });
+    if (this.pending()) return;
+    this.pending.set(true);
+    this.error.set('');
+    this.forum
+      .deleteThread(this.thread().id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.pending.set(false);
+          void this.router.navigate(['/forum']);
+        },
+        error: (err: unknown) => {
+          this.error.set(toFormError(err, 'Could not delete thread.').message);
+          this.pending.set(false);
+        },
+      });
   }
 }

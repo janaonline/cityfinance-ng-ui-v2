@@ -18,6 +18,8 @@ export interface ClaimLettersStateRow {
   claimLetterCount: number;
   /** The highest claim letter number the state has submitted (1, 2, 3...), null when none. */
   latestClaimNumber: number | null;
+  /** Every listed letter of the state, newest first (the expanded row and the stage chips). Missing from an older API. */
+  claimLetters?: ClaimLetterListItem[];
 }
 
 /** Claim letters at one stage: how many, from how many States, and their amount (whole Rupees). */
@@ -256,7 +258,16 @@ export function formatReceivedOn(iso: string | null): string {
 
 // ─── ULB Eligibility page (see the API's MohuaUlbEligibility) ────────────────
 
-export type UlbEligibilityFilter = 'ELIGIBLE' | 'INELIGIBLE';
+/** The toggle's buckets; a ULB with any exemption request is under EXEMPTION only, so they add up to the total. */
+export type UlbEligibilityFilter = 'ELIGIBLE' | 'EXEMPTION' | 'INELIGIBLE';
+export const ULB_ELIGIBILITY_FILTERS: readonly UlbEligibilityFilter[] = ['ELIGIBLE', 'EXEMPTION', 'INELIGIBLE'];
+
+/** Exemption request statuses, for the Exemption status filter. */
+export const ULB_ELIGIBILITY_EXEMPTION_STATUSES: readonly { status: number; label: string }[] = [
+  { status: 5, label: 'Requested' },
+  { status: 7, label: 'Approved' },
+  { status: 6, label: 'Returned' },
+];
 
 /** The failed-condition key for a ULB with no devolution allocation. */
 export const ULB_ELIGIBILITY_NO_ALLOCATION = 'NO_ALLOCATION';
@@ -303,6 +314,8 @@ export interface UlbEligibilityRow {
   amounts?: (number | null)[];
   eligible: boolean;
   failedConditions: string[];
+  /** Its exemption requests' statuses (5 requested, 6 returned, 7 approved). */
+  exemptionStatuses: number[];
   batch: UlbEligibilityBatch | null;
 }
 
@@ -319,8 +332,13 @@ export interface UlbEligibility {
   /** State-wide, before filters. */
   counts: {
     total: number;
+    /** Claimable or not, whatever the exemptions: the summary's figures. */
     eligible: number;
     ineligible: number;
+    /** The toggle's split, adding up to `total`. */
+    buckets: { eligible: number; exemption: number; ineligible: number };
+    /** ULBs per exemption request status; a ULB with two statuses counts in each. */
+    exemptionStatuses: { status: number; count: number }[];
     inLetter: number;
     notInLetter: number;
     /** Eligible ULBs no letter holds yet. */
@@ -337,6 +355,7 @@ export interface UlbEligibility {
 export interface UlbEligibilityQuery {
   search?: string;
   eligibility?: UlbEligibilityFilter;
+  exemptionStatus?: number;
   batch?: string;
   letterStatus?: number;
   condition?: string;

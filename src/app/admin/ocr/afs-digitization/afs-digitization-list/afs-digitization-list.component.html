@@ -28,6 +28,15 @@
           <button type="button" mat-icon-button [disabled]="loading()" (click)="refresh()" title="Refresh">
             <mat-icon>refresh</mat-icon>
           </button>
+          <button type="button" mat-icon-button [disabled]="loading() || bulkRerunning() || !canBulkRerunArithmetic"
+            (click)="bulkRerunFailedArithmetic()"
+            title="Re-run arithmetic for jobs matching the filters (failed arithmetic only, one retry each). Filter by batch, ULB, year or document type first.">
+            @if (bulkRerunning()) {
+            <mat-icon>hourglass_empty</mat-icon>
+            } @else {
+            <mat-icon>replay</mat-icon>
+            }
+          </button>
           <button type="button" mat-icon-button [disabled]="loading() || exporting()" (click)="exportToExcel()"
             title="Export filtered jobs to Excel">
             @if (exporting()) {
@@ -45,6 +54,15 @@
           <mat-label>Job Status</mat-label>
           <mat-select formControlName="status">
             @for (opt of statusOptions; track opt.value) {
+            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Error</mat-label>
+          <mat-select formControlName="errorType">
+            @for (opt of errorTypeOptions; track opt.value) {
             <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
             }
           </mat-select>
@@ -71,7 +89,7 @@
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Batch ID</mat-label>
-          <input matInput formControlName="batchId" placeholder="e.g. 20261029-153012-a1b2"
+          <input matInput formControlName="batchId" placeholder="One or more, comma-separated"
             (keydown.enter)="applyFilters()" />
         </mat-form-field>
 
@@ -111,7 +129,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
-          <mat-label>Crosscheck Confidence</mat-label>
+          <mat-label>Confidence</mat-label>
           <mat-select formControlName="accuracy">
             @for (opt of scoreThresholdOptions; track opt.value) {
             <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
@@ -138,7 +156,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
-          <mat-label>Arithmetic Accuracy</mat-label>
+          <mat-label>Accuracy</mat-label>
           <mat-select formControlName="arithmetic">
             @for (opt of arithmeticOptions; track opt.value) {
             <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
@@ -182,13 +200,13 @@
           <span class="cost-card__label">Confidence ≥ 80%</span>
           <span class="cost-card__value">{{ summary.confidence_gte_80 | number }}</span>
           <span class="cost-card__sub">
-            crosscheck · avg {{ summary.avg_confidence !== null ? (summary.avg_confidence | number: '1.0-1') + '%' : '—' }}
+            confidence · avg {{ summary.avg_confidence !== null ? (summary.avg_confidence | number: '1.0-1') + '%' : '—' }}
           </span>
         </div>
         <div class="cost-card">
           <span class="cost-card__label">Confidence &lt; 80%</span>
           <span class="cost-card__value">{{ summary.confidence_lt_80 | number }}</span>
-          <span class="cost-card__sub">crosscheck</span>
+          <span class="cost-card__sub">confidence</span>
         </div>
         <div class="cost-card">
           <span class="cost-card__label">Doc match</span>
@@ -196,7 +214,7 @@
           <span class="cost-card__sub">{{ summary.doc_mismatch | number }} mismatch</span>
         </div>
         <div class="cost-card">
-          <span class="cost-card__label">Arithmetic</span>
+          <span class="cost-card__label">Accuracy</span>
           <span class="cost-card__value">{{ summary.arithmetic.passed | number }} pass</span>
           <span class="cost-card__sub">
             {{ summary.arithmetic.failed | number }} fail · {{ summary.arithmetic.skipped ?? 0 | number }} skipped
@@ -479,6 +497,8 @@
                       ? 'hourglass_empty' : 'refresh' }}</mat-icon>
                     <span>Regenerate Excel</span>
                   </button>
+                  }
+                  @if (row.status === 'completed' || row.status === 'failed') {
                   <button mat-menu-item [disabled]="redigitizingJobId() === row.jobId" (click)="redigitizeJob(row)"
                     title="Re-run the full pipeline (OCR + Gemini) on the stored source PDF">
                     <mat-icon [class.spin-icon]="redigitizingJobId() === row.jobId">{{ redigitizingJobId() === row.jobId

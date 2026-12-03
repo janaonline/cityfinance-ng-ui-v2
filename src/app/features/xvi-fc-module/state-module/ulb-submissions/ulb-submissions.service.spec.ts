@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { environment } from '../../../../../environments/environment';
 import { UlbSubmissionsService } from './ulb-submissions.service';
-import { ReviewFormId, UlbSubmissionsQuery } from './ulb-submissions.models';
+import { ReviewFormId, UlbSubmissionsListResponse, UlbSubmissionsQuery } from './ulb-submissions.models';
 
 const BASE_URL = environment.api.url2;
 
@@ -79,6 +79,7 @@ describe('UlbSubmissionsService', () => {
         },
       ],
       counts: { NOT_STARTED: 5, IN_PROGRESS: 1 },
+      statusLabels: {},
     });
   });
 
@@ -122,6 +123,37 @@ describe('UlbSubmissionsService', () => {
       expect(result?.rows[0].adcName).withContext(form).toBe('ADC One');
       expect(result?.rows[0].canReview).withContext(form).toBeFalse();
     });
+  });
+
+  it("list() carries SLB's configured labels: the row's own and the overrides keyed by status", () => {
+    let result: UlbSubmissionsListResponse | undefined;
+    service.list(baseQuery).subscribe((value) => (result = value));
+
+    httpMock.expectOne((r) => r.url === `${BASE_URL}xvi-fc/ulb/slb/state/ulb-submissions`).flush({
+      success: true,
+      data: {
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        rows: [
+          {
+            ulbId: 'ulb-1',
+            ulbCode: 'ULB1',
+            censusCode: '900001',
+            ulbName: 'Khowai',
+            formStatus: 4,
+            formStatusLabel: 'Returned',
+            lastUpdatedAt: null,
+            slbFormId: 'slb-1',
+          },
+        ],
+        counts: { 4: 1 },
+        statusLabels: { 4: 'Returned' },
+      },
+    });
+
+    expect(result?.rows[0].formStatusLabel).toBe('Returned');
+    expect(result?.statusLabels).toEqual({ RETURNED_BY_STATE: 'Returned' });
   });
 
   it('list() maps a numeric formStatus of 12 (EXEMPTED_ACKNOWLEDGED) to EXEMPTED for SLB', () => {

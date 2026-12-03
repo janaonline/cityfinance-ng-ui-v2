@@ -8,6 +8,8 @@ import { AuthService as LegacyAuthService } from '../services/auth.service';
 import { SUPPRESS_ERROR_TOAST } from '../security/custom-http.interceptor';
 import {
   AuthUser,
+  ContactVerifyPurpose,
+  ContactVerifyResponse,
   ForgotPasswordOtpResult,
   OtpPurpose,
   ResetPasswordPayload,
@@ -18,26 +20,19 @@ import {
 
 const TOKEN_KEY = 'cf_access_token';
 
-
 @Injectable({ providedIn: 'root' })
 export class OtpAuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly legacyAuth = inject(LegacyAuthService);
 
-  private readonly accessToken = signal<string | null>(
-    localStorage.getItem(TOKEN_KEY),
-  );
+  private readonly accessToken = signal<string | null>(localStorage.getItem(TOKEN_KEY));
   private readonly currentUser = signal<AuthUser | null>(null);
 
   readonly isLoggedIn = computed(() => !!this.accessToken());
   readonly user = this.currentUser.asReadonly();
 
-  sendOtp(
-    identifier: string,
-    purpose: OtpPurpose = 'login',
-    context?: HttpContext,
-  ): Observable<SendOtpResponse> {
+  sendOtp(identifier: string, purpose: OtpPurpose = 'login', context?: HttpContext): Observable<SendOtpResponse> {
     return this.http.post<SendOtpResponse>(
       `${environment.api.url2}auth/sendOtp`,
       { identifier, purpose },
@@ -55,37 +50,43 @@ export class OtpAuthService {
    * error inline and would otherwise show it twice.
    */
   sendForgotPasswordOtp(identifier: string): Observable<ForgotPasswordOtpResult> {
-    return this.sendOtp(
-      identifier,
-      'forgot-password',
-      new HttpContext().set(SUPPRESS_ERROR_TOAST, true),
-    ).pipe(map((res) => ({ maskedMobile: res.mobile, maskedEmail: res.email })));
+    return this.sendOtp(identifier, 'forgot-password', new HttpContext().set(SUPPRESS_ERROR_TOAST, true)).pipe(
+      map((res) => ({ maskedMobile: res.mobile, maskedEmail: res.email })),
+    );
+  }
+
+  /**
+   * Verifies a `mobile-verify` / `email-verify` OTP. Issues no login tokens and stores nothing here: it
+   * returns a one-time `verificationToken` that the form needing the check (e.g. CoP registration) keeps
+   * and sends with its submit.
+   */
+  verifyContactOtp(
+    purpose: ContactVerifyPurpose,
+    identifier: string,
+    otp: string,
+    context?: HttpContext,
+  ): Observable<ContactVerifyResponse> {
+    const path = purpose === 'mobile-verify' ? 'auth/verifyMobileOtp' : 'auth/verifyEmailOtp';
+    return this.http.post<ContactVerifyResponse>(
+      `${environment.api.url2}${path}`,
+      { identifier, otp },
+      { withCredentials: true, ...(context ? { context } : {}) },
+    );
   }
 
   /** Suppresses the global error snackbar — see sendForgotPasswordOtp above. */
   resetPassword(payload: ResetPasswordPayload): Observable<ResetPasswordResponse> {
-    return this.http.post<ResetPasswordResponse>(
-      `${environment.api.url2}auth/forgot-password/reset`,
-      payload,
-      { withCredentials: true, context: new HttpContext().set(SUPPRESS_ERROR_TOAST, true) },
-    );
+    return this.http.post<ResetPasswordResponse>(`${environment.api.url2}auth/forgot-password/reset`, payload, {
+      withCredentials: true,
+      context: new HttpContext().set(SUPPRESS_ERROR_TOAST, true),
+    });
   }
 
-  verifyOtp(
-    identifier: string,
-    otp: string,
-    requestId?: string,
-  ): Observable<VerifyOtpResponse> {
-    const body = requestId
-      ? { identifier, otp, requestId }
-      : { identifier, otp };
+  verifyOtp(identifier: string, otp: string, requestId?: string): Observable<VerifyOtpResponse> {
+    const body = requestId ? { identifier, otp, requestId } : { identifier, otp };
 
     return this.http
-      .post<VerifyOtpResponse>(
-        `${environment.api.url2}auth/verifyOtp`,
-        body,
-        { withCredentials: true },
-      )
+      .post<VerifyOtpResponse>(`${environment.api.url2}auth/verifyOtp`, body, { withCredentials: true })
       .pipe(
         tap((res) => {
           localStorage.setItem(TOKEN_KEY, res.token);
@@ -106,10 +107,14 @@ export class OtpAuthService {
     }
 
     return this.http
-      .post<void>(`${environment.api.url2}auth/logout`, {}, {
-        withCredentials: true,
-        headers,
-      })
+      .post<void>(
+        `${environment.api.url2}auth/logout`,
+        {},
+        {
+          withCredentials: true,
+          headers,
+        },
+      )
       .pipe(
         // Always clear state whether the server responds or not
         catchError(() => EMPTY),

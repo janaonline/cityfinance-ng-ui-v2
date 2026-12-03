@@ -58,6 +58,17 @@
               you can request a manual review.
             </p>
 
+            <div class="alert alert-info d-flex gap-2 mb-3" role="note" data-cy="manual-review-support-notice">
+              <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+              <div>
+                <p class="fw-semibold m-0">Additional submission support until 15 December</p>
+                <p class="body-sm m-0">
+                  You now have three validation attempts instead of two before requesting Manual Review. Please review
+                  the validation feedback carefully before re-uploading.
+                </p>
+              </div>
+            </div>
+
             <div class="support-banner d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-3">
               <mat-icon class="support-banner-icon">mail_outline</mat-icon>
               <span class="body-sm">
@@ -91,6 +102,22 @@
                     }
                   } @else {
                     @for (doc of documents(); track doc.id) {
+                      @if (doc.exempted) {
+                        <!-- The State is exempt from this document (TS-1398): nothing to upload, it never blocks submission. -->
+                        <div class="doc-row doc-row--exempted" data-cy="exempted-document">
+                          <div class="doc-row-main d-flex align-items-start gap-3 px-3 py-3">
+                            <div class="flex-grow-1 min-w-0">
+                              <p class="doc-title fw-semibold mb-0">{{ doc.title }}</p>
+                              <p class="doc-subtitle text-muted mb-0">
+                                Your State has an exemption for this document, so it does not need to be uploaded.
+                              </p>
+                            </div>
+                            <span class="exempted-badge flex-shrink-0">
+                              <i class="bi bi-shield-check" aria-hidden="true"></i> Exempted by request
+                            </span>
+                          </div>
+                        </div>
+                      } @else {
                       <div class="doc-row">
                         <!-- ── Main row: title + status control ─────────────────────────── -->
                         <div class="doc-row-main d-flex align-items-start gap-3 px-3 py-3">
@@ -407,6 +434,7 @@
                           </div>
                         }
                       </div>
+                      }
                     }
                   }
                 </div>

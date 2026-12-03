@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   linkedSignal,
@@ -57,9 +58,25 @@ export class ReactionButtonComponent {
   readonly initialActive = input(false);
   readonly compact = input(false);
 
-  protected readonly active = linkedSignal(() => this.initialActive());
-  protected readonly count = linkedSignal(() => this.initialCount());
-  protected readonly pending = signal(false);
+  // Confirmed state: follows the inputs (a silent page refresh updates them) and the server's
+  // replies. Active and count are ONE snapshot: a refresh that changes either input resets both
+  // together, so they always describe the same moment. The click being sent is kept apart in
+  // `optimistic`, so a failed request simply drops it and shows whatever is confirmed by then.
+  private readonly confirmed = linkedSignal(() => ({
+    active: this.initialActive(),
+    count: this.initialCount(),
+  }));
+  /** The state the user asked for while its request is in flight; null when nothing is pending. */
+  private readonly optimistic = signal<boolean | null>(null);
+
+  protected readonly pending = computed(() => this.optimistic() !== null);
+  protected readonly active = computed(() => this.optimistic() ?? this.confirmed().active);
+  protected readonly count = computed(() => {
+    const wanted = this.optimistic();
+    const { active, count } = this.confirmed();
+    if (wanted === null || wanted === active) return count;
+    return Math.max(0, count + (wanted ? 1 : -1));
+  });
 
   protected label(): string {
     return this.target() === 'thread-bookmark' ? 'Bookmark' : 'Like';
@@ -68,21 +85,24 @@ export class ReactionButtonComponent {
   protected toggle(): void {
     if (this.pending()) return;
     const next = !this.active();
-    this.pending.set(true);
-    this.active.set(next);
-    this.count.update((value) => Math.max(0, value + (next ? 1 : -1)));
+    this.optimistic.set(next);
     this.request(next).subscribe({
       next: (result) => {
         const server =
           this.target() === 'thread-bookmark' ? result.bookmarkCount : result.likeCount;
-        if (typeof server === 'number') this.count.set(server);
-        this.pending.set(false);
+        // Without a server count, apply the change to the confirmed snapshot as it is NOW, not as it
+        // was at click time: a refresh may have replaced it while the request was in flight. If
+        // that refresh already shows the new state, the count already includes it.
+        const { active, count } = this.confirmed();
+        const fallback =
+          result.active === active ? count : Math.max(0, count + (result.active ? 1 : -1));
+        this.confirmed.set({
+          active: result.active,
+          count: typeof server === 'number' ? server : fallback,
+        });
+        this.optimistic.set(null);
       },
-      error: () => {
-        this.active.set(!next);
-        this.count.update((value) => Math.max(0, value + (next ? -1 : 1)));
-        this.pending.set(false);
-      },
+      error: () => this.optimistic.set(null),
     });
   }
 

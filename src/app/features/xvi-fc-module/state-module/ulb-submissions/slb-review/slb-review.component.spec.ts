@@ -85,6 +85,23 @@ describe('SlbReviewComponent', () => {
     expect(fixture.nativeElement.querySelector('button[color="warn"]')).toBeNull();
   });
 
+  it('says the form was returned (not deemed approved) while the Portal Admin return stands', () => {
+    fixture.componentRef.setInput('data', formData({ currentFormStatus: 4, currentFormStatusLabel: 'Returned' }));
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Returned to the ULB for correction');
+    expect(text).not.toContain('deemed approved on submission');
+  });
+
+  it('hides the banner when the host page shows its own status (the admin page)', () => {
+    fixture.componentRef.setInput('data', formData());
+    fixture.componentRef.setInput('showBanner', false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.slb-approved-banner, .slb-returned-banner')).toBeNull();
+  });
+
   it('groups actualTarget indicators by meta.section, preserving first-encounter order, in the shared table', () => {
     fixture.componentRef.setInput(
       'data',

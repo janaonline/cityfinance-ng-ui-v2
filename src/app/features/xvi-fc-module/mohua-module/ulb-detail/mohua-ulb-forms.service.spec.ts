@@ -5,6 +5,7 @@ import { environment } from '../../../../../environments/environment';
 import { SlbService } from '../../ulb-module/ulb-forms/slb/slb.service';
 import { UploadDocumentsService } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.service';
 import { MohuaUlbFormsService } from './mohua-ulb-forms.service';
+import { XviFcBankAccountService } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/xvi-fc-bank-account.service';
 import { UlbFormsData } from './ulb-detail.models';
 
 const API = `${environment.api.url2}xvi-fc/`;
@@ -29,6 +30,7 @@ describe('MohuaUlbFormsService', () => {
       providers: [
         { provide: SlbService, useValue: slbService },
         { provide: UploadDocumentsService, useValue: uploadDocuments },
+        { provide: XviFcBankAccountService, useValue: { getFormConfig: () => of({ meta: {}, data: [] }) } },
       ],
     });
     service = TestBed.inject(MohuaUlbFormsService);
@@ -85,8 +87,8 @@ describe('MohuaUlbFormsService', () => {
     expect(result?.statuses.data?.forms.audited.submitted).toBeTrue();
     expect(result?.slb.data?.currentFormStatus).toBe(8);
     expect(slbService.getSlbForm).toHaveBeenCalledWith(ULB, YEAR);
-    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('audited', YEAR);
-    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('provisional', YEAR);
+    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('audited', YEAR, ULB);
+    expect(uploadDocuments.getUploadConfig).toHaveBeenCalledWith('provisional', YEAR, ULB);
   });
 
   it('keeps the page alive when one call fails: that form is marked failed, the others load', () => {

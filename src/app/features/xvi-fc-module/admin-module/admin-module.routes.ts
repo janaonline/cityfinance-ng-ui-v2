@@ -39,6 +39,20 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () => import('./adc/adc-detail/adc-detail.component').then((m) => m.AdcDetailComponent),
       },
       {
+        path: 'ulb-submissions',
+        loadComponent: () =>
+          import('./ulb-submissions/admin-ulb-submissions.component').then(
+            (m) => m.AdminUlbSubmissionsComponent,
+          ),
+      },
+      {
+        path: 'ulb-submissions/:formId/:ulbId',
+        loadComponent: () =>
+          import('./ulb-submissions/ulb-form-detail/admin-ulb-form-detail.component').then(
+            (m) => m.AdminUlbFormDetailComponent,
+          ),
+      },
+      {
         path: 'manual-review-queue',
         loadComponent: () =>
           import('./manual-review-queue/manual-review-queue.component').then(
@@ -58,6 +72,11 @@ export const ADMIN_ROUTES: Routes = [
           import('./manual-review-history/manual-review-history-detail/manual-review-history-detail.component').then(
             (m) => m.ManualReviewHistoryDetailComponent,
           ),
+      },
+      {
+        path: 'document-exemptions',
+        loadComponent: () =>
+          import('./document-exemptions/document-exemptions.component').then((m) => m.DocumentExemptionsComponent),
       },
       {
         path: '**',

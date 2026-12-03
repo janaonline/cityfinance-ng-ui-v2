@@ -67,7 +67,8 @@ describe('AdcOverviewComponent', () => {
 
     const slb = component.cards().find((c) => c.form === 'SERVICE_LEVEL_BENCHMARKS');
     expect(slb?.buckets.some((b) => b.key === 'UNDER_STATE_REVIEW')).toBeFalse();
-    expect(slb?.buckets.some((b) => b.key === 'RETURNED_BY_STATE')).toBeFalse();
+    // The Portal Admin can return an SLB to the ULB, so its Returned bucket stays, as on the review table.
+    expect(slb?.buckets.some((b) => b.key === 'RETURNED_BY_STATE')).toBeTrue();
 
     const bank = component.cards().find((c) => c.form === 'PFMS_BANK_ACCOUNT');
     expect(bank?.buckets.some((b) => b.key === 'EXEMPTED')).toBeFalse();

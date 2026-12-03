@@ -118,7 +118,7 @@ export class AdcOverviewComponent {
     };
   }
 
-  /** Mirrors the review table: SLB has no review/return/MoHUA buckets, PFMS Bank Account has no exemption bucket. */
+  /** Mirrors the review table: SLB has no review/MoHUA buckets (only an admin return), PFMS has no exemption bucket. */
   private isBucketUnavailable(form: ReviewFormId, bucketKey: string): boolean {
     if (form === 'SERVICE_LEVEL_BENCHMARKS') return SLB_UNAVAILABLE_BUCKET_KEYS.has(bucketKey);
     if (bucketKey === 'EXEMPTED') return EXEMPTION_UNAVAILABLE_FOR_FORMS.has(form);
