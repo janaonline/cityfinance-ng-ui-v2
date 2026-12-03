@@ -1,0 +1,44 @@
+// CityFinance theme from the login-v3 prototype (https://xvi-fc.vercel.app/login-v3.html):
+// one navy with one orange accent, on a cool grey wash. Finance Commission items keep teal.
+// Shared by the sign-in page, the home page and the ULB Data Hub upload page.
+
+$navy: #075296;
+$navy-2: #053e72;
+$orange: #e57d16;
+$orange-bg: #fdebdc;
+$fc-teal: #1a5c5c;
+$fc-teal-bg: #e1eeec;
+$ink: #0f1b2d;
+$ink-2: #3b4a5e;
+$muted: #5b6b7f;
+$line: #dce3ec;
+$wash: #f4f6f9;
+$navy-tint: #eaf0f7;
+$danger: #b42318;
+$danger-bg: #fdecea;
+
+$serif: 'Source Serif 4', Georgia, serif;
+$sans: 'Inter', Arial, sans-serif;
+
+/** The deep-blue hero band: gradient with two soft light pools. */
+@mixin hero-band {
+  background-color: $navy-2;
+  background-image:
+    radial-gradient(55% 65% at 88% 8%, rgba(64, 150, 235, 0.55), transparent 62%),
+    radial-gradient(45% 55% at 0% 100%, rgba(18, 110, 205, 0.35), transparent 60%),
+    linear-gradient(135deg, #042f58 0%, #06467f 48%, #0b63b3 100%);
+  color: #fff;
+}
+
+/** Form field focus: navy border plus a soft blue glow (no outline). */
+@mixin field-focus {
+  outline: none;
+  border-color: $navy;
+  box-shadow: 0 0 0 3px rgba(7, 82, 150, 0.16);
+}
+
+/** Keyboard focus ring for links and buttons. */
+@mixin focus-ring {
+  outline: 2px solid $orange;
+  outline-offset: 3px;
+}

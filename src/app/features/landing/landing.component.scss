@@ -1,56 +1,78 @@
+@use '../../../styles/cf-theme' as cf;
+
+// Card accents on the sign-in page's palette: navy and orange for platform modules, teal for
+// Finance Commission ones.
 $accent-colors: (
-  'teal': #1f5c58,
-  'green': #2f6b3a,
-  'blue': #2554c7,
-  'orange': #d9824a,
-  'purple': #6b3f7a,
-  'gray': #8a9089,
+  'teal': cf.$fc-teal,
+  'green': #1b6b3a,
+  'blue': cf.$navy,
+  'orange': cf.$orange,
+  'purple': #4f46a5,
+  'gray': #8a97a8,
 );
 
 .landing {
-  padding: 48px 16px 64px;
-  background: #f0f1ef;
+  min-height: 100%;
+  background: cf.$wash;
+  color: cf.$ink;
+  font-family: cf.$sans;
+  -webkit-font-smoothing: antialiased;
 }
 
-// Centred column, matching the prototype — the grid never stretches edge to edge.
-.landing__column {
-  max-width: 1120px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 48px;
-}
+// ─── Greeting band (same navy as the sign-in hero) ──────────────────────────
 
 .landing__greeting {
-  text-align: center;
+  @include cf.hero-band;
+
+  padding: 48px 16px 56px;
+}
+
+.landing__greeting-in {
+  max-width: 1120px;
+  margin: 0 auto;
 }
 
 .landing__title {
-  margin: 0 0 12px;
-  font-size: 32px;
+  margin: 0 0 10px;
+  font-family: cf.$serif;
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
   font-weight: 700;
-  color: #1f2422;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: #fff;
   text-wrap: balance;
 }
 
 .landing__subtitle {
-  margin: 0 auto 12px;
-  max-width: 560px;
-  font-size: 15px;
+  margin: 0;
+  max-width: 56ch;
+  font-size: 1.02rem;
   line-height: 1.6;
-  color: #6b7169;
+  color: #cfdcec;
 }
 
 .landing__role {
   display: inline-block;
+  margin-bottom: 14px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #4b5563;
-  background: #e2e6e2;
-  border-radius: 20px;
-  padding: 3px 10px;
+}
+
+// ─── Module buckets ──────────────────────────────────────────────────────────
+
+.landing__column {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 16px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
 }
 
 .bucket__title {
@@ -59,7 +81,7 @@ $accent-colors: (
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #6b7169;
+  color: cf.$navy;
 }
 
 .bucket__grid {
@@ -83,10 +105,12 @@ $accent-colors: (
   min-width: 0;
   padding: 28px 24px 22px;
   background: #fff;
-  border: 1px solid #e3e6e2;
+  border: 1px solid cf.$line;
   border-top: 3px solid transparent;
   border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(31, 36, 34, 0.04);
+  box-shadow:
+    0 1px 2px rgba(15, 27, 45, 0.06),
+    0 8px 24px -12px rgba(15, 27, 45, 0.12);
   color: inherit;
   text-decoration: none;
   transition:
@@ -110,17 +134,19 @@ a.card {
 
   &:hover,
   &:focus-visible {
-    box-shadow: 0 6px 18px rgba(31, 36, 34, 0.1);
-    transform: translateY(-1px);
+    box-shadow:
+      0 1px 2px rgba(15, 27, 45, 0.06),
+      0 16px 32px -14px rgba(7, 82, 150, 0.35);
+    transform: translateY(-2px);
 
     .card__arrow {
+      color: cf.$navy;
       transform: translateX(2px);
     }
   }
 
   &:focus-visible {
-    outline: 2px solid #2554c7;
-    outline-offset: 2px;
+    @include cf.focus-ring;
   }
 }
 
@@ -146,16 +172,19 @@ a.card {
 }
 
 .card--comingSoon {
-  background: #f6f7f5;
+  background: #fafbfd;
+  border-style: dashed;
+  border-top-style: solid;
+  box-shadow: none;
 
   .card__icon {
-    background: #eceeeb;
-    color: #a3a8a2;
+    background: cf.$wash;
+    color: #a3aebc;
   }
 
   .card__title,
   .card__description {
-    color: #9aa09a;
+    color: #8a97a8;
   }
 }
 
@@ -163,7 +192,7 @@ a.card {
   flex-shrink: 0;
   width: 48px;
   height: 48px;
-  border-radius: 10px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -180,13 +209,13 @@ a.card {
 .card__title {
   font-size: 18px;
   font-weight: 700;
-  color: #1f2422;
+  color: cf.$ink;
 }
 
 .card__description {
   font-size: 14px;
   line-height: 1.6;
-  color: #6b7169;
+  color: cf.$muted;
 }
 
 .card__note {
@@ -194,7 +223,7 @@ a.card {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #6b7169;
+  color: cf.$muted;
 
   .mat-icon {
     font-size: 15px;
@@ -219,30 +248,28 @@ a.card {
   padding: 4px 8px;
 
   &--live {
-    color: #1f6b3f;
+    color: #1b6b3a;
     background: #e5f1e8;
   }
 
-  &--readonly {
-    color: #c2571c;
-    background: #fbece1;
+  &--readonly,
+  &--pendingReview {
+    color: #b85a0b;
+    background: cf.$orange-bg;
   }
 
   &--comingSoon {
-    color: #a3a8a2;
-    background: #eceeeb;
-  }
-
-  &--pendingReview {
-    color: #c2571c;
-    background: #fbece1;
+    color: #6b7a8c;
+    background: cf.$wash;
   }
 }
 
 .card__arrow {
-  color: #4b5563;
+  color: cf.$muted;
   font-size: 20px;
   width: 20px;
   height: 20px;
-  transition: transform 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    color 0.15s ease;
 }

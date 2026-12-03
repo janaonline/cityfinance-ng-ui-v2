@@ -37,7 +37,7 @@ describe('XviFcModuleComponent', () => {
   };
 
   let routerEvent$: Subject<unknown>;
-  let mockRouter: { events: Subject<unknown> };
+  let mockRouter: { events: Subject<unknown>; url: string };
   let mockActivatedRoute: { snapshot: ActivatedRouteSnapshot };
 
   const sidebarModel: SideBarModel = {
@@ -47,7 +47,7 @@ describe('XviFcModuleComponent', () => {
 
   beforeEach(async () => {
     routerEvent$ = new Subject<unknown>();
-    mockRouter = { events: routerEvent$ };
+    mockRouter = { events: routerEvent$, url: '/xvifc/y1/overview' };
     mockActivatedRoute = {
       snapshot: { some: 'snapshot' } as unknown as ActivatedRouteSnapshot,
     };
@@ -167,5 +167,19 @@ describe('XviFcModuleComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.classList.contains('xvifc-theme')).toBeTrue();
+  });
+
+  it('wears the sign-in theme only while the ULB Data Hub upload page is open', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('xvifc-shell--cf')).toBeFalse();
+
+    routerEvent$.next(new NavigationEnd(1, '/xvifc/y1/data-submission', '/xvifc/y1/data-submission?x=1'));
+    fixture.detectChanges();
+    expect(host.classList.contains('xvifc-shell--cf')).toBeTrue();
+
+    routerEvent$.next(new NavigationEnd(2, '/xvifc/y1/overview', '/xvifc/y1/overview'));
+    fixture.detectChanges();
+    expect(host.classList.contains('xvifc-shell--cf')).toBeFalse();
   });
 });

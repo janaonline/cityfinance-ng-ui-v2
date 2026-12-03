@@ -53,7 +53,7 @@ describe('LandingComponent', () => {
 
     expect(component['sections']().map((s) => s.title)).toEqual([
       undefined,
-      'Municipal Data Hub',
+      'ULB Data Hub',
       'Finance Commission Modules',
       'Platform',
       'Community of Practice',
@@ -65,31 +65,31 @@ describe('LandingComponent', () => {
     await createComponent();
 
     const sectionTitles = component['sections']().map((s) => s.title);
-    expect(sectionTitles).not.toContain('Municipal Data Hub');
+    expect(sectionTitles).not.toContain('ULB Data Hub');
     expect(sectionTitles).not.toContain('Older Modules');
   });
 
-  it('shows XVI-FC and XV-FC Grants, but not Municipal Data Hub, for a ULB outside the pilot states', async () => {
+  it('shows XVI-FC and XV-FC Grants, but not ULB Data Hub, for a ULB outside the pilot states', async () => {
     localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'Test ULB', stateName: 'Bihar' }));
     await createComponent();
 
     expect(titles()).toContain('XVI-FC Grants');
     expect(titles()).toContain('XV-FC Grants');
-    expect(titles()).not.toContain('Municipal Data Hub');
+    expect(titles()).not.toContain('ULB Data Hub');
   });
 
-  it('shows Municipal Data Hub for MoHUA regardless of state', async () => {
+  it('shows ULB Data Hub for MoHUA regardless of state', async () => {
     localStorage.setItem('userData', JSON.stringify({ role: 'MoHUA', name: 'Test MoHUA' }));
     await createComponent();
 
-    expect(titles()).toContain('Municipal Data Hub');
+    expect(titles()).toContain('ULB Data Hub');
   });
 
-  it('shows Municipal Data Hub for a ULB in a pilot state', async () => {
+  it('shows ULB Data Hub for a ULB in a pilot state', async () => {
     localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'Test ULB', stateName: 'Kerala' }));
     await createComponent();
 
-    expect(titles()).toContain('Municipal Data Hub');
+    expect(titles()).toContain('ULB Data Hub');
   });
 
   it('lists State Dashboard under Older Modules for a State user, without a link', async () => {
@@ -103,6 +103,28 @@ describe('LandingComponent', () => {
 
     const anchors = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.card'));
     expect(anchors.some((a) => a.textContent?.includes('State Dashboard'))).toBeFalse();
+  });
+
+  it('shows a Delhi ULB only Announcements and ULB Data Submission', async () => {
+    localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'NDMC', stateCode: 'DL' }));
+    await createComponent();
+
+    expect(titles()).toEqual(['Announcements', 'ULB Data Submission']);
+    const hub = component['sections']().find((s) => s.cards.some((c) => c.title === 'ULB Data Submission'));
+    expect(hub?.title).toBe('ULB Data Hub');
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.card[href*="xvifc/year"]');
+    expect(link?.getAttribute('href')).toBe('/xvifc/year?next=data-submission');
+  });
+
+  it('keeps ULB Data Submission away from every other ULB', async () => {
+    localStorage.setItem(
+      'userData',
+      JSON.stringify({ role: 'ULB', name: 'Test ULB', stateCode: 'AP', stateName: 'Andhra Pradesh' }),
+    );
+    await createComponent();
+
+    expect(titles()).not.toContain('ULB Data Submission');
+    expect(titles()).toContain('XVI-FC Grants');
   });
 
   it('links Discussion Board to the forum', async () => {

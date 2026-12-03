@@ -1,678 +1,821 @@
-@use '../../features/xvi-fc-module/styles/xvi-fc-theme' as theme;
+@use '../../../styles/cf-theme' as cf;
 
-// ─── Host ─────────────────────────────────────────────────────────────────────
+// Sign-in page — login-v3 prototype (https://xvi-fc.vercel.app/login-v3.html): CityFinance navy
+// with one orange accent; Finance Commission modules keep their teal icon.
 
 :host {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+  --cf-navy: #075296;
+  --cf-navy-2: #053e72;
+  --cf-orange: #e57d16;
+  --cf-orange-bg: #fdebdc;
+  --ink: #0f1b2d;
+  --ink-2: #3b4a5e;
+  --muted: #5b6b7f;
+  --line: #dce3ec;
+  --wash: #f4f6f9;
+  --navy-tint: #eaf0f7;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --serif: 'Source Serif 4', Georgia, serif;
+  --sans: 'Inter', Arial, sans-serif;
 
-  // Row stretches to fill the full viewport height
-  > .row {
-    flex: 1;
-    min-height: 100vh;
-  }
-}
-
-// ─── Right panel — sticky so the card never moves when the left side grows ────
-
-.login-right {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
-  align-self: flex-start;
-}
-
-// ─── Left panel gradient + top accent line ────────────────────────────────────
-
-.login-left {
-  @include theme.grant-band-tokens;
-  @include theme.grant-band-surface;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 3px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(29, 201, 211, 0.55) 30%,
-      rgba(45, 212, 191, 0.85) 70%,
-      transparent
-    );
-    z-index: 2;
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    @include theme.grant-band-dot-pattern;
-  }
-
-  // ─── Light variant (16thFC hero panel) — swaps the dark gradient + dot pattern for a pale
-  // mint grid background; the accent line and dot overlay pseudo-elements are switched off.
-  // min-height (not height) + no overflow-hidden lets the panel grow past 100vh instead of
-  // clipping the bottom action buttons when the stacked content is taller than the viewport.
-  &.login-left--light {
-    min-height: 100%;
-    background: #eaf5f3;
-    background-image:
-      linear-gradient(rgba(15, 92, 82, 0.08) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(15, 92, 82, 0.08) 1px, transparent 1px);
-    background-size: 26px 26px;
-
-    &::before,
-    &::after {
-      display: none;
-    }
-  }
-}
-
-// ─── Brand logo (rgba colors + specific sizing) ────────────────────────────────
-
-.brand-logo {
-  width: 36px;
-  height: 36px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #2dd4bf;
-
-  i {
-    font-size: 15px;
-    line-height: 1;
-  }
-}
-
-// ─── Hero title (clamp sizing + custom tracking) ──────────────────────────────
-
-.hero-title {
-  font-size: clamp(24px, 3.5vw, 34px);
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-}
-
-// ─── Hero description (rgba text + link colors on dark background) ─────────────
-
-.hero-desc {
-  font-size: 14px;
-  line-height: 1.8;
-  color: rgba(255, 255, 255, 0.62);
-
-  a {
-    color: #2dd4bf;
-    text-decoration-color: rgba(45, 212, 191, 0.4);
-    &:hover {
-      color: #6eecec;
-    }
-  }
-
-  &--dim {
-    color: rgba(255, 255, 255, 0.42);
-  }
-}
-
-// ─── Light hero panel (16thFC only) — eyebrow, title, description, action buttons ─────────────
-
-.hero-eyebrow-light {
-  font-size: 15px;
-  color: #1f7273;
-}
-
-.hero-title-light {
-  font-size: clamp(24px, 2.8vw, 34px);
-  font-weight: 800;
-  line-height: 1.16;
-  letter-spacing: -0.03em;
-  color: #082c35;
-}
-
-.hero-desc-light {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #5b7278;
-  max-width: 480px;
-}
-
-.hero-action-btn {
-  border: 1px solid #cfe3e0;
-  background: #ffffff;
-  color: #175752;
-  border-radius: 10px;
-  padding: 8px 14px;
-  font-size: 14px;
-  font-weight: 600;
-  transition:
-    background 0.2s,
-    border-color 0.2s,
-    transform 0.2s;
-
-  i {
-    font-size: 16px;
-    color: #1f7273;
-  }
-
-  &:hover {
-    background: #f0faf8;
-    border-color: #9fd0c8;
-    transform: translateY(-1px);
-  }
-}
-
-// ─── Stat cards (glassmorphism — rgba Bootstrap can't compose this) ────────────
-
-.stat-card {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 14px;
-  transition:
-    background 0.2s,
-    border-color 0.2s;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.18);
-  }
-}
-
-.stat-card__icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  i {
-    font-size: 14px;
-    line-height: 1;
-  }
-}
-
-.stats-grid > .col-6:nth-child(1) .stat-card__icon {
-  color: #2dd4bf;
-  background: rgba(45, 212, 191, 0.15);
-}
-.stats-grid > .col-6:nth-child(2) .stat-card__icon {
-  color: #fbbf24;
-  background: rgba(251, 191, 36, 0.15);
-}
-.stats-grid > .col-6:nth-child(3) .stat-card__icon {
-  color: #34d399;
-  background: rgba(52, 211, 153, 0.15);
-}
-.stats-grid > .col-6:nth-child(4) .stat-card__icon {
-  color: #60a5fa;
-  background: rgba(96, 165, 250, 0.15);
-}
-
-.stat-card__value {
-  font-size: clamp(13px, 1.5vw, 16px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-
-.stat-card__label {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.45);
-  letter-spacing: 0.06em;
-  line-height: 1.4;
-}
-
-// ─── Resource buttons (Material stroked on dark bg — needs rgba overrides) ─────
-
-.res-btn {
-  height: 40px;
-  padding: 0 18px !important;
-  border-radius: 8px !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
-  color: rgba(255, 255, 255, 0.82) !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.14) !important;
-    border-color: rgba(255, 255, 255, 0.32) !important;
-    color: #ffffff !important;
-  }
-}
-
-// ─── Document items (rgba colors on dark bg) ──────────────────────────────────
-
-.doc-item {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 7px 10px;
-  background: rgba(255, 255, 255, 0.04);
-  transition:
-    background 0.2s,
-    border-color 0.2s;
-  min-width: 0;
-  &:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(255, 255, 255, 0.18);
-  }
-}
-
-.doc-icon {
-  width: 34px;
-  height: 34px;
-  background: rgba(45, 212, 191, 0.14);
-  i {
-    color: #2dd4bf;
-    font-size: 16px;
-  }
-}
-
-// ─── Role grid — d-grid gap-2 applied via HTML; only fc columns stay here ──────
-
-// ─── Role card (only properties Bootstrap can't express) ─────────────────────
-// Layout (d-flex flex-column align-items-center justify-content-center),
-// position-relative, overflow-hidden, bg-white are applied via HTML classes.
-
-.role-card {
-  min-height: 88px;
-  border: 1.5px solid #dce7ea;
-  border-radius: 10px;
-  padding: 10px 6px;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    transform 0.2s,
-    background 0.2s;
-
-  &:hover:not(.role-card--disabled) {
-    transform: translateY(-2px);
-    border-color: #aac5cb;
-    box-shadow: 0 6px 20px rgba(8, 44, 53, 0.08);
-  }
-  &--active {
-    border-color: #2dd4bf;
-    background: #f0fdfa;
-    box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.12);
-  }
-  &--disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    background: #f6f8f9;
-  }
-}
-
-// ─── Per-role icon (custom brand palette — can't use Bootstrap color utilities) ──
-// d-inline-flex align-items-center justify-content-center applied via HTML.
-
-.role-card__icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  i {
-    font-size: 14px;
-  }
-
-  &--ulb {
-    color: #347d7f;
-    background: #e6f3f1;
-  }
-  &--state {
-    color: #3f77d8;
-    background: #eaf1fe;
-  }
-  &--mohua {
-    color: #d37b48;
-    background: #fff1e8;
-  }
-  &--doe {
-    color: #88979c;
-    background: #eef2f3;
-  }
-  &--inst {
-    color: #6d5bd0;
-    background: #f0edff;
-  }
-}
-
-// ─── Enhanced FC role grid (15thFC and 16thFC) — all 5 in one row ────────────
-
-.role-grid--fc {
-  grid-template-columns: repeat(5, 1fr);
-
-  .role-card {
-    min-height: 96px;
-    border-radius: 12px;
-    padding: 12px 4px 10px;
-    gap: 7px;
-    transition:
-      transform 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-      box-shadow 0.22s,
-      border-color 0.22s,
-      background 0.22s;
-
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 3px;
-      background: transparent;
-      transition: background 0.22s;
-    }
-
-    &:hover:not(.role-card--disabled):not(.role-card--active) {
-      transform: translateY(-3px);
-      box-shadow: 0 10px 28px rgba(8, 44, 53, 0.1);
-      &::after {
-        background: rgba(45, 212, 191, 0.4);
-      }
-    }
-  }
-
-  .role-card__icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    i {
-      font-size: 17px;
-    }
-  }
-
-  .role-card__label {
-    font-size: 10.5px;
-    font-weight: 700;
-    color: #1a3c42;
-    line-height: 1.25;
-  }
-}
-
-// ─── Role card check badge (animated, absolutely positioned) ───────────────────
-// rounded-circle, d-inline-flex, align-items-center, justify-content-center in HTML.
-
-.role-card__check {
-  top: 7px;
-  right: 7px;
-  width: 18px;
-  height: 18px;
-  background: #2dd4bf;
-  animation: check-pop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  i {
-    font-size: 10px;
-    color: #fff;
-    line-height: 1;
-  }
-}
-
-@keyframes check-pop {
-  from {
-    transform: scale(0);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-// ─── Help card background (Bootstrap bg-light is too light) ───────────────────
-
-.help-card {
-  background: #edf4f5;
-  border: 1px solid #d5e4e6;
-  border-radius: 10px;
-}
-
-// ─── Step slide animations ────────────────────────────────────────────────────
-
-.step-pane--enter-right {
-  animation: step-slide-in-right 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-.step-pane--enter-left {
-  animation: step-slide-in-left 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-@keyframes step-slide-in-right {
-  from {
-    transform: translateX(28px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-@keyframes step-slide-in-left {
-  from {
-    transform: translateX(-28px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-// ─── Onboarding section ("New here?" — 16thFC only) ────────────────────────────
-
-.onboarding-section {
-  background: #ffffff;
-}
-
-.onboarding-eyebrow {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #1f7273;
-}
-
-.onboarding-title {
-  font-size: clamp(22px, 2.4vw, 28px);
-  color: #082c35;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.onboarding-desc {
-  font-size: 15px;
-  line-height: 1.7;
-  color: #5b7278;
-}
-
-.onboarding-links a {
-  color: #1d6769;
-  text-decoration: underline;
-  &:hover {
-    color: #144f50;
-  }
-}
-
-.onboarding-step {
-  padding: 18px 0;
-  border-bottom: 1px solid #e3ecee;
-
-  &:first-child {
-    padding-top: 0;
-  }
-  &:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-  }
-}
-
-.onboarding-step__number {
   display: block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: #1f7273;
-  margin-bottom: 6px;
 }
 
-.onboarding-step__title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #082c35;
-  margin-bottom: 6px;
-}
+.lv3 {
+  background: var(--wash);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
 
-.onboarding-step__desc {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #5b7278;
-}
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 
-// ─── Explore section ("Explore the XVI FC data" — 16thFC only) ────────────────
+  p {
+    text-wrap: pretty;
+  }
 
-.explore-section {
-  background: #ffffff;
-}
-
-.explore-subtitle {
-  font-size: 16px;
-  color: #5b7278;
-}
-
-.explore-column-header {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #8b9ba0;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #e3ecee;
-}
-
-.explore-item {
-  padding: 20px 0;
-  border-bottom: 1px solid #e3ecee;
-
-  &:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
+  // Orange focus ring for links and buttons only; form fields get the navy border + blue glow
+  // (.lv3-input:focus), as in the prototype.
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--cf-orange);
+    outline-offset: 3px;
   }
 }
 
-.explore-item__title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #082c35;
-  margin-bottom: 8px;
+// ─── Ticker ──────────────────────────────────────────────────────────────────
+
+.lv3-ticker {
+  overflow: hidden;
+  background: var(--cf-navy-2);
+  border-top: 2px solid var(--cf-orange);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #c9d7e8;
+  font-size: 0.9rem;
+
+  &:hover .lv3-ticker__track,
+  &:focus-within .lv3-ticker__track {
+    animation-play-state: paused;
+  }
 }
 
-.explore-item__desc {
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: #5b7278;
+.lv3-ticker__track {
+  display: inline-flex;
+  padding: 9px 0;
+  white-space: nowrap;
+  animation: lv3-ticker-move 38s linear infinite;
+  will-change: transform;
 }
 
-.explore-item__link {
+// Two identical copies: moving by half the track lands copy 2 exactly where copy 1 began.
+@keyframes lv3-ticker-move {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.lv3-ticker__item {
   display: inline-flex;
   align-items: center;
-  color: #1d6769;
-  text-decoration: none;
+  gap: 8px;
+  padding-right: 48px;
+}
 
-  &:hover {
-    color: #144f50;
-  }
+.lv3-ticker__tag {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 
   i {
-    font-size: 13px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fff;
+    animation: lv3-ticker-blink 1.4s infinite;
   }
 }
 
-.explore-badge {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #6b7b80;
-  background: #eef2f3;
-  padding: 4px 10px;
-  border-radius: 4px;
+.lv3-ticker__tag--live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--cf-orange);
 }
 
-// ─── Grant envelope section ("Where the grant goes" — 16thFC only) ────────────
-
-.grant-envelope-section {
-  background: #f6f9fa;
-  border-top: 1px solid #e3ecee;
-  border-bottom: 1px solid #e3ecee;
-}
-
-.grant-envelope-total {
-  font-size: 14px;
-  color: #5b7278;
-  white-space: nowrap;
-}
-
-.grant-envelope-chart-wrap {
-  position: relative;
-  width: 100%;
-  height: 64px;
-  border-radius: 10px;
-  overflow: hidden;
-
-  canvas {
-    display: block;
-    width: 100% !important;
-    height: 100% !important;
+@keyframes lv3-ticker-blink {
+  50% {
+    opacity: 0.25;
   }
 }
 
-.grant-envelope-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
+.lv3-ticker__lead {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f6b47a;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-.grant-envelope-item__title {
-  font-size: 14.5px;
-  color: #082c35;
-}
+// Only the CoP lead is a link; the Data Hub lead is plain text.
+a.lv3-ticker__lead {
+  cursor: pointer;
 
-.grant-envelope-item__desc {
-  font-size: 13px;
-  line-height: 1.5;
-  color: #5b7278;
-}
+  &:hover {
+    text-decoration: underline;
+  }
 
-// ─── Responsive (role-grid breakpoints only — layout handled by Bootstrap) ─────
-
-@media (max-width: 480px) {
-  .role-grid--fc {
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 8px !important;
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 }
 
-// ─── Scroll reveal (New here? / Explore the XVI FC data) — fades + slides up once an element
-// enters the viewport; toggled via IntersectionObserver in the component (see setupScrollReveal).
-
-.scroll-reveal {
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity 0.7s ease,
-    transform 0.7s ease;
-
-  &--visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
+// The track is nowrap, so the spaces inside these separators are kept.
+.lv3-ticker__sep {
+  white-space: pre;
 }
 
-.scroll-reveal-delay-1 {
-  transition-delay: 0.12s;
+.lv3-ticker__state {
+  color: #fff;
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scroll-reveal {
-    opacity: 1;
-    transform: none;
+  .lv3-ticker__track {
+    flex-wrap: wrap;
+    padding: 9px 16px;
+    white-space: normal;
+    animation: none;
+  }
+
+  .lv3-ticker__item[aria-hidden='true'] {
+    display: none;
+  }
+
+  .lv3-ticker__tag i {
+    animation: none;
+  }
+}
+
+// ─── Hero band ───────────────────────────────────────────────────────────────
+
+.lv3-hero {
+  position: relative;
+  overflow: hidden;
+  @include cf.hero-band;
+
+  padding: 64px 24px 72px;
+}
+
+.lv3-rings {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    border-radius: 50%;
+  }
+
+  .rg-a {
+    width: 520px;
+    height: 520px;
+    left: calc(50% - 980px);
+    bottom: -320px;
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  .rg-b {
+    width: 460px;
+    height: 460px;
+    left: calc(50% + 300px);
+    top: -230px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .rg-c {
+    width: 680px;
+    height: 680px;
+    left: calc(50% + 360px);
+    bottom: -420px;
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .rg-d {
+    width: 540px;
+    height: 540px;
+    left: calc(50% + 430px);
+    bottom: -350px;
+    border: 1.5px solid rgba(255, 255, 255, 0.1);
+  }
+}
+
+.lv3-shell {
+  position: relative;
+  max-width: 1160px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 80px;
+  align-items: end;
+}
+
+.lv3-intro__title {
+  margin: 0 0 18px;
+  max-width: 18ch;
+  font-family: var(--serif);
+  font-size: clamp(2.2rem, 3.4vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.018em;
+  color: #fff;
+}
+
+.lv3-intro__lead {
+  margin: 0 0 40px;
+  max-width: 54ch;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: #cfdcec;
+}
+
+// ─── Hero module boxes ───────────────────────────────────────────────────────
+
+.lv3-mods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.lv3-mod {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 14px 16px;
+  background: #dce6f2;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 12px;
+  color: #0b3a66;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.lv3-mod__icon {
+  --ic-fill: #f7b57a;
+  --ic-line: var(--cf-navy);
+
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--cf-orange-bg);
+
+  svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .f {
+    fill: var(--ic-fill);
+  }
+
+  .l {
+    fill: none;
+    stroke: var(--ic-line);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.lv3-mod__icon--fc {
+  --ic-fill: #8fd0ae;
+  --ic-line: #1a5c5c;
+
+  background: #e1eeec;
+}
+
+.lv3-mod__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lv3-mod__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #4f5e71;
+}
+
+.lv3-mod__status--live {
+  color: #1b6b3a;
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #1b6b3a;
+  }
+}
+
+// ─── Sign-in card ────────────────────────────────────────────────────────────
+
+.lv3-card {
+  padding: 36px 32px 28px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(3, 24, 48, 0.18),
+    0 28px 56px -16px rgba(3, 24, 48, 0.55);
+}
+
+.lv3-card__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.lv3-card__sub {
+  margin: 4px 0 26px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.lv3-field {
+  margin-bottom: 16px;
+}
+
+.lv3-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.lv3-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.lv3-forgot {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--cf-navy);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.lv3-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  caret-color: var(--cf-navy);
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+
+  &::placeholder {
+    color: #7a8798;
+  }
+
+  &:hover {
+    border-color: #a9b7c8;
+  }
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--cf-navy);
+    box-shadow: 0 0 0 3px rgba(7, 82, 150, 0.16);
+  }
+}
+
+.lv3-input--invalid,
+.lv3-input--invalid:hover {
+  border-color: var(--danger);
+}
+
+.lv3-field__error {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.lv3-select {
+  position: relative;
+
+  select {
+    appearance: none;
+    padding-right: 40px;
+    cursor: pointer;
+  }
+
+  option {
+    color: var(--ink);
+  }
+
+  i {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+}
+
+.lv3-input--placeholder {
+  color: #7a8798;
+}
+
+.lv3-password {
+  position: relative;
+
+  .lv3-input {
+    padding-right: 44px;
+  }
+}
+
+.lv3-password__toggle {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--cf-navy);
+  }
+}
+
+.lv3-error {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.lv3-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--cf-navy);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 2px rgba(3, 24, 48, 0.2);
+  transition: background 0.15s;
+
+  &:hover:not(:disabled) {
+    background: var(--cf-navy-2);
+  }
+
+  &:disabled {
+    opacity: 0.75;
+    cursor: progress;
+  }
+}
+
+.lv3-captcha {
+  margin: 12px 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+
+  a {
+    color: inherit;
+  }
+}
+
+.lv3-card__note {
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid #edf1f5;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--muted);
+  text-align: center;
+
+  a {
+    color: var(--cf-navy);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// ─── FAQ + help ──────────────────────────────────────────────────────────────
+
+.lv3-faq {
+  padding: 112px 24px;
+}
+
+.lv3-faq__layout {
+  max-width: 1160px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 64px;
+  align-items: start;
+}
+
+.lv3-faq__title {
+  margin: 0 0 24px;
+  font-family: var(--serif);
+  font-size: clamp(1.6rem, 2.2vw, 2rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.lv3-faq__list {
+  border-top: 1px solid var(--line);
+}
+
+.lv3-faq__item {
+  border-bottom: 1px solid var(--line);
+
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    padding: 26px 4px;
+    list-style: none;
+    cursor: pointer;
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--ink);
+    transition: color 0.15s;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      color: var(--cf-navy);
+    }
+
+    i {
+      flex-shrink: 0;
+      font-size: 18px;
+      color: var(--cf-navy);
+      transition: transform 0.2s;
+    }
+  }
+
+  &[open] summary i {
+    transform: rotate(180deg);
+  }
+}
+
+.lv3-faq__answer {
+  max-width: 68ch;
+  padding: 0 4px 26px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+
+  p {
+    margin: 0 0 6px;
+  }
+
+  ul,
+  ol {
+    margin: 0 0 6px;
+    padding-left: 20px;
+  }
+
+  a {
+    color: var(--cf-navy);
+    font-weight: 500;
+  }
+}
+
+.lv3-help {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  > h2 {
+    margin: 0 0 4px;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+}
+
+.lv3-help__card {
+  padding: 24px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+
+  h3 {
+    margin: 14px 0 6px;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  p {
+    margin: 0 0 18px;
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+}
+
+.lv3-help__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--navy-tint);
+  color: var(--cf-navy);
+  font-size: 20px;
+}
+
+.lv3-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 22px;
+  background: #fff;
+  border: 1px solid #c9d3df;
+  border-radius: 999px;
+  color: var(--cf-navy);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+
+  &:hover {
+    background: var(--navy-tint);
+    border-color: #9fb3cb;
+  }
+}
+
+// ─── Narrow screens ──────────────────────────────────────────────────────────
+
+@media (max-width: 1180px) {
+  .lv3-shell {
+    gap: 48px;
+  }
+
+  .lv3-mods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .lv3-hero {
+    padding: 48px 16px 56px;
+  }
+
+  .lv3-shell {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 440px;
+    gap: 40px;
+  }
+
+  .lv3-intro__title {
+    font-size: 1.85rem;
+    max-width: none;
+  }
+
+  .lv3-intro__lead {
+    margin-bottom: 28px;
+  }
+
+  .lv3-mods {
+    gap: 10px;
+  }
+
+  .lv3-mod {
+    min-height: 64px;
+    padding: 12px;
+    font-size: 0.84rem;
+  }
+
+  .lv3-mod__icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .lv3-rings {
+    .rg-b,
+    .rg-c,
+    .rg-d {
+      display: none;
+    }
+  }
+
+  .lv3-card {
+    padding: 28px 22px 22px;
+  }
+
+  .lv3-faq {
+    padding: 72px 16px;
+  }
+
+  .lv3-faq__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .lv3-faq__item summary {
+    padding: 20px 2px;
+    font-size: 1rem;
+  }
+
+  .lv3-help {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv3-faq__item summary i {
     transition: none;
   }
 }

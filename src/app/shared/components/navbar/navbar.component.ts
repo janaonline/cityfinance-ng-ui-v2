@@ -156,6 +156,11 @@ export class NavbarComponent implements OnInit {
     return (onForum && this.user?.forumDisplayName) || this.user?.name || '';
   }
 
+  /** The sign-in page (/auth/login, and the old /auth/login/:type links) has its own Sign in button. */
+  get isOnLoginPage(): boolean {
+    return /^\/auth\/login(\/|\?|#|$)/.test(this._router.url);
+  }
+
   private isOcrRoute(): boolean {
     return this._router.url.startsWith('/ocr');
   }

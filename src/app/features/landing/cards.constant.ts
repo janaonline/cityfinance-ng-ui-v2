@@ -17,14 +17,15 @@ export const landingSections: HomeSection[] = [
         accent: 'teal',
         status: 'comingSoon',
         wide: true,
+        forDataSubmissionUlb: true,
       },
     ],
   },
   {
-    title: 'Municipal Data Hub',
+    title: 'ULB Data Hub',
     cards: [
       {
-        title: 'Municipal Data Hub',
+        title: 'ULB Data Hub',
         description: 'Live municipal finance data, received through APIs from State systems.',
         note: `${pilotStates}, their ULBs, and MoHUA.`,
         icon: 'storage',
@@ -34,6 +35,19 @@ export const landingSections: HomeSection[] = [
         municipalDataHubGated: true,
         route: ['/municipal-data-hub'],
         wide: true,
+      },
+      {
+        title: 'ULB Data Submission',
+        description:
+          'Upload your income and expenditure data — one Excel file per year, using the standard template.',
+        icon: 'upload_file',
+        accent: 'teal',
+        status: 'live',
+        // Year selection (and profile verification, if pending) forwards to this page instead of Overview.
+        route: ['/xvifc/year'],
+        queryParams: { next: 'data-submission' },
+        forDataSubmissionUlb: true,
+        dataSubmissionUlbOnly: true,
       },
     ],
   },
