@@ -1,6 +1,18 @@
 import { DatePipe, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -10,7 +22,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink, convertToParamMap } from '@angular/router';
 import { EMPTY, Subject, catchError, combineLatest, debounceTime, filter, map, switchMap, tap } from 'rxjs';
 import { AmountDisplayModeService } from '../../../../../core/services/amount-display-mode.service';
 import { AmountDisplayToggleComponent } from '../../../../../shared/components/amount-display-toggle/amount-display-toggle.component';
@@ -23,6 +35,7 @@ import {
   ULB_ELIGIBILITY_NO_ALLOCATION,
   ULB_ELIGIBILITY_NOT_IN_LETTER,
   ULB_ELIGIBILITY_PAGE_SIZE,
+  ClaimLettersStateRow,
   UlbEligibility,
   UlbEligibilityBatch,
   UlbEligibilityFilter,
@@ -35,6 +48,9 @@ import { ClaimsSubmissionService } from '../claims-submission.service';
 
 const LOAD_ERROR = 'Could not load the claim eligibility. Please try again.';
 const SEARCH_DEBOUNCE_MS = 300;
+/** Embedded: a new State loads only once the user stops on it, so clicking through the Overview's bubbles doesn't
+ *  start a whole-State check on the server for each (a cancelled request still runs there to the end). */
+const HOST_STATE_SWITCH_DELAY_MS = 300;
 /** Letter amounts are in lakh, so this page defaults to lakh too. */
 const AMOUNT_UNIT = 'lakh';
 
@@ -60,7 +76,7 @@ const DRAFT_ICON = 'bi-pencil-fill ue-status--draft';
 const ulbNoun = (n: number): string => (n === 1 ? 'ULB' : 'ULBs');
 const isAre = (n: number): string => (n === 1 ? 'is' : 'are');
 
-/** The page's filters, kept in the URL so a link can open it pre-filtered (e.g. `?batch=2`). */
+/** The page's filters, kept in the URL so a link can open it pre-filtered (e.g. `?batch=2`); embedded, kept here. */
 interface Filters {
   search: string;
   eligibility: UlbEligibilityFilter | null;
@@ -104,6 +120,7 @@ function readFilters(q: ParamMap): Filters {
 /**
  * Every ULB of one State, live: the claim letter's condition columns, Eligible or Ineligible, and the letter holding
  * it. Read-only, the same for MoHUA and PMU. The API caches the condition check for 15 minutes; Refresh rebuilds it.
+ * Routed (`claims-submission/:stateId/ulb-eligibility`), or embedded in the Overview with the `hostStateId` input.
  */
 @Component({
   selector: 'app-mohua-ulb-eligibility',
@@ -126,7 +143,7 @@ function readFilters(q: ParamMap): Filters {
   templateUrl: './ulb-eligibility.component.html',
   styleUrl: './ulb-eligibility.component.scss',
 })
-export class UlbEligibilityComponent {
+export class UlbEligibilityComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(ClaimsSubmissionService);
@@ -145,14 +162,34 @@ export class UlbEligibilityComponent {
   /** Read once on arrival: Back returns to the page the user came from, or to the State's letters when opened directly. */
   readonly cameFromApp = !!this.router.getCurrentNavigation()?.previousNavigation;
 
+  /** Set by a host page (the Overview): the State comes from it, the filters stay here and never reach the host's
+   *  URL, and a State picked in the menu goes back out through `stateChange`. Unset, the page is routed. */
+  readonly hostStateId = input<string | undefined>(undefined);
+  /** Embedded: the host's States list for the State menu (the Overview already has it); null shows only this State. */
+  readonly hostStates = input<readonly Pick<ClaimLettersStateRow, 'stateId' | 'name'>[] | null>(null);
+  readonly stateChange = output<string>();
+  readonly embedded = computed(() => this.hostStateId() !== undefined);
+  /** Embedded only: the filters as query params would carry them, so `readFilters` validates both alike. */
+  private localQuery: Params = {};
+
   readonly stateId = signal('');
-  readonly filters = signal<Filters>(readFilters(this.route.snapshot.queryParamMap));
+  /** Routed, read from the URL in ngOnInit; embedded, they start empty. */
+  readonly filters = signal<Filters>(readFilters(convertToParamMap({})));
   /** What the search box shows; the URL catches up after the debounce. */
-  readonly searchText = signal(this.filters().search);
+  readonly searchText = signal('');
   readonly data = signal<UlbEligibility | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
-  readonly states = signal<{ stateId: string; name: string }[]>([]);
+  /** Embedded: a newly selected State is waiting out the switch delay; the progress bar shows meanwhile. */
+  readonly switchingState = signal(false);
+  /** Routed only; embedded, the host passes its list in. */
+  private readonly fetchedStates = signal<readonly Pick<ClaimLettersStateRow, 'stateId' | 'name'>[]>([]);
+  /** A–Z here; the Claims list they come from puts States with a received letter first. */
+  readonly states = computed(() =>
+    (this.embedded() ? (this.hostStates() ?? []) : this.fetchedStates())
+      .map((s) => ({ stateId: s.stateId, name: s.name }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
 
   readonly installmentLabel = computed(() => `${formatOrdinal(this.data()?.installment ?? 1)} installment`);
   readonly hasFilters = computed(() => {
@@ -247,10 +284,44 @@ export class UlbEligibilityComponent {
     () => new Map(this.data()?.counts.letterStatuses.map((s) => [s.status, s.count]) ?? []),
   );
 
+  /** Embedded: the routed page's query params for the same view (Open full page); only the filters set. */
+  readonly fullPageQuery = computed<Params>(() => {
+    const f = this.filters();
+    const query: Params = {
+      search: f.search || null,
+      eligibility: f.eligibility,
+      exemptionStatus: f.exemptionStatus,
+      batch: f.batch,
+      condition: f.condition,
+      page: f.page > 1 ? f.page : null,
+    };
+    return Object.fromEntries(Object.entries(query).filter(([, value]) => value !== null));
+  });
+
   private readonly request$ = new Subject<boolean>();
   private readonly searchInput$ = new Subject<string>();
 
   constructor() {
+    // Embedded: each State the host passes in starts fresh. A State picked here comes back through this input too.
+    // The first loads at once; a switch waits, and a newer pick (or going back to the shown one) cancels the wait.
+    effect((onCleanup) => {
+      const stateId = this.hostStateId();
+      if (!stateId) return;
+      untracked(() => {
+        if (!this.stateId()) {
+          this.showHostState(stateId);
+          return;
+        }
+        if (stateId === this.stateId()) {
+          this.switchingState.set(false);
+          return;
+        }
+        this.switchingState.set(true);
+        const timer = setTimeout(() => this.showHostState(stateId), HOST_STATE_SWITCH_DELAY_MS);
+        onCleanup(() => clearTimeout(timer));
+      });
+    });
+
     // One request at a time: a newer one cancels an older one still in flight. `true` rebuilds the cached check.
     this.request$
       .pipe(
@@ -287,6 +358,24 @@ export class UlbEligibilityComponent {
         this.loading.set(false);
       });
 
+    // Compared with the URL, not the last value typed, so the same word works again after a Reset.
+    this.searchInput$
+      .pipe(
+        debounceTime(SEARCH_DEBOUNCE_MS),
+        map((search) => search.trim()),
+        filter((search) => search !== this.filters().search),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((search) => this.setFilter('search', search));
+  }
+
+  /** The route is read here, not in the constructor: only now is it known whether a host passed the State in (on the
+   *  host's route there is no `stateId`). */
+  ngOnInit(): void {
+    // Embedded, the host's URL may carry its own query params; none of them are this page's filters.
+    if (this.embedded()) return;
+    this.filters.set(readFilters(this.route.snapshot.queryParamMap));
+    this.searchText.set(this.filters().search);
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([params, query]) => {
@@ -301,29 +390,13 @@ export class UlbEligibilityComponent {
         this.request$.next(false);
       });
 
-    // Compared with the URL, not the last value typed, so the same word works again after a Reset.
-    this.searchInput$
-      .pipe(
-        debounceTime(SEARCH_DEBOUNCE_MS),
-        map((search) => search.trim()),
-        filter((search) => search !== this.filters().search),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((search) => this.setFilter('search', search));
-
     this.service
       .getStates(this.yearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        // A–Z here; the Claims list it comes from puts States with a received letter first.
-        next: (result) =>
-          this.states.set(
-            result.states
-              .map((s) => ({ stateId: s.stateId, name: s.name }))
-              .sort((a, b) => a.name.localeCompare(b.name)),
-          ),
+        next: (result) => this.fetchedStates.set(result.states),
         // The dropdown then shows only the current State, from the page data.
-        error: () => this.states.set([]),
+        error: () => this.fetchedStates.set([]),
       });
   }
 
@@ -334,7 +407,7 @@ export class UlbEligibilityComponent {
 
   /** Any filter change goes back to page 1. Empty values leave the URL. Leaving a bucket drops its status filter. */
   setFilter(key: FilterKey, value: string | number | null): void {
-    this.navigate({
+    this.applyQuery({
       [key]: value === '' ? null : value,
       ...(key === 'eligibility' && { exemptionStatus: null }),
       page: null,
@@ -343,7 +416,7 @@ export class UlbEligibilityComponent {
 
   resetFilters(): void {
     this.clearSearch();
-    this.navigate({
+    this.applyQuery({
       search: null,
       eligibility: null,
       exemptionStatus: null,
@@ -373,7 +446,7 @@ export class UlbEligibilityComponent {
   }
 
   goToPage(page: number): void {
-    this.navigate({ page: page > 1 ? page : null });
+    this.applyQuery({ page: page > 1 ? page : null });
   }
 
   refresh(): void {
@@ -384,9 +457,14 @@ export class UlbEligibilityComponent {
     this.request$.next(false);
   }
 
-  /** A new State starts with no filters, and replaces this history entry so Back still leaves the page. */
+  /** A new State starts with no filters, and replaces this history entry so Back still leaves the page. Embedded, the
+   *  host owns the State: it selects it and passes it back in. */
   changeState(stateId: string): void {
     if (stateId === this.stateId()) return;
+    if (this.embedded()) {
+      this.stateChange.emit(stateId);
+      return;
+    }
     this.clearSearch();
     void this.router.navigate(['claims-submission', stateId, 'ulb-eligibility'], {
       relativeTo: this.mohuaRoute,
@@ -404,9 +482,10 @@ export class UlbEligibilityComponent {
     this.location.back();
   }
 
-  /** Passed to the ULB page, so its breadcrumb can return here with the same filters. */
-  currentUrl(): string {
-    return this.router.url;
+  /** Passed to the ULB page, so its breadcrumb can return here with the same filters. Embedded, there is no such URL
+   *  (the filters aren't in it), so that page keeps its usual crumbs. */
+  currentUrl(): string | null {
+    return this.embedded() ? null : this.router.url;
   }
 
   amount(value: number | null): string {
@@ -451,12 +530,36 @@ export class UlbEligibilityComponent {
     return row.failedConditions.includes(ULB_ELIGIBILITY_NO_ALLOCATION);
   }
 
-  private navigate(queryParams: Record<string, string | number | null>): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams,
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+  /** Routed: into the URL, which reloads through the route. Embedded: kept here, since the host's URL is not ours. */
+  private applyQuery(queryParams: Record<string, string | number | null>): void {
+    if (!this.embedded()) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams,
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+      return;
+    }
+    // Merged as the router would: a null drops the key, and values are strings as in a URL.
+    const merged: Params = { ...this.localQuery, ...queryParams };
+    this.localQuery = Object.fromEntries(
+      Object.entries(merged)
+        .filter(([, value]) => value !== null)
+        .map(([key, value]) => [key, String(value)]),
+    );
+    this.filters.set(readFilters(convertToParamMap(this.localQuery)));
+    this.request$.next(false);
+  }
+
+  private showHostState(stateId: string): void {
+    this.switchingState.set(false);
+    if (stateId === this.stateId()) return;
+    this.data.set(null);
+    this.clearSearch();
+    this.localQuery = {};
+    this.filters.set(readFilters(convertToParamMap({})));
+    this.stateId.set(stateId);
+    this.request$.next(false);
   }
 }

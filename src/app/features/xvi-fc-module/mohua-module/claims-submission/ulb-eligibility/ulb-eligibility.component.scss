@@ -81,6 +81,56 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   }
 }
 
+// ── Embedded in the Overview: a section of that page, which already sets the width and padding ──────────────────
+.cs-page.ue-embedded {
+  max-width: none;
+  padding: 0;
+}
+
+// The Overview's section heading ("States at a glance"): title, orange underline, muted subtitle.
+.ue-embed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 10px;
+}
+
+.ue-embed-title {
+  position: relative;
+  margin: 0;
+  padding-bottom: 5px;
+  font-size: 1rem;
+  font-weight: 700;
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 34px;
+    height: 3px;
+    background: var(--clr-primary, #d9730d);
+    border-radius: 2px;
+  }
+}
+
+.ue-embed-sub {
+  margin: 2px 0 0;
+  font-size: 0.72rem;
+  color: #5b7083;
+}
+
+.ue-embed-loading {
+  display: grid;
+  gap: 8px;
+  padding: 24px 0;
+  font-size: 0.75rem;
+  color: #5b7083;
+  text-align: center;
+}
+
 // The Back button looks like the shared Back link.
 .ue-back {
   padding: 0;

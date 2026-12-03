@@ -643,4 +643,131 @@ describe('UlbEligibilityComponent', () => {
     expect(text(host.querySelector('.alert-warning'))).toContain('SFC Status (Returned by PMU)');
     expect(text(host.querySelector('.alert-info'))).toContain('No ULB in this State has started its forms yet.');
   });
+
+  describe('embedded in the Overview', () => {
+    const createEmbedded = (stateId = 's2'): HTMLElement => {
+      fixture = TestBed.createComponent(UlbEligibilityComponent);
+      fixture.componentRef.setInput('hostStateId', stateId);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it("loads the State the host gives, not the route's, and ignores the host URL's query params", () => {
+      routeSnapshot.queryParamMap = convertToParamMap({ batch: '3' });
+      query$.next(convertToParamMap({ batch: '3' }));
+      createEmbedded();
+
+      expect(service.getUlbEligibility).toHaveBeenCalledOnceWith(
+        's2',
+        'y1',
+        jasmine.objectContaining({ page: 1, limit: 10 }),
+      );
+      expect(lastQuery().batch).toBeUndefined();
+    });
+
+    it('keeps filters and paging here, never in the URL', () => {
+      createEmbedded();
+      const component = fixture.componentInstance;
+
+      component.setFilter('batch', '3');
+      expect(lastQuery()).toEqual(jasmine.objectContaining({ batch: '3', page: 1 }));
+      component.goToPage(2);
+      expect(lastQuery()).toEqual(jasmine.objectContaining({ batch: '3', page: 2 }));
+      component.resetFilters();
+      expect(lastQuery().batch).toBeUndefined();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('hands a State picked in its menu to the host instead of navigating', () => {
+      createEmbedded();
+      const picked: string[] = [];
+      fixture.componentInstance.stateChange.subscribe((id) => picked.push(id));
+
+      fixture.componentInstance.changeState('s3');
+      fixture.componentInstance.changeState('s2');
+
+      expect(picked).toEqual(['s3']);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('starts a new State from the host with no filters, once the switch delay has passed', fakeAsync(() => {
+      createEmbedded();
+      fixture.componentInstance.setFilter('batch', '3');
+
+      fixture.componentRef.setInput('hostStateId', 's3');
+      fixture.detectChanges();
+      tick(300);
+
+      expect(service.getUlbEligibility.calls.mostRecent().args[0]).toBe('s3');
+      expect(lastQuery().batch).toBeUndefined();
+      expect(fixture.componentInstance.filters().batch).toBeNull();
+    }));
+
+    it('loads only the State the user stops on, showing the progress bar while it waits', fakeAsync(() => {
+      const host = createEmbedded();
+      service.getUlbEligibility.calls.reset();
+
+      fixture.componentRef.setInput('hostStateId', 's3');
+      fixture.detectChanges();
+      tick(200);
+      fixture.componentRef.setInput('hostStateId', 's4');
+      fixture.detectChanges();
+      expect(host.querySelector('.ue-progress mat-progress-bar')).not.toBeNull();
+      tick(299);
+      expect(service.getUlbEligibility).not.toHaveBeenCalled();
+
+      tick(1);
+      expect(service.getUlbEligibility).toHaveBeenCalledOnceWith('s4', 'y1', jasmine.any(Object));
+    }));
+
+    it('requests nothing when the user goes back to the shown State within the delay', fakeAsync(() => {
+      const host = createEmbedded();
+      service.getUlbEligibility.calls.reset();
+
+      fixture.componentRef.setInput('hostStateId', 's3');
+      fixture.detectChanges();
+      fixture.componentRef.setInput('hostStateId', 's2');
+      fixture.detectChanges();
+      tick(300);
+      fixture.detectChanges();
+
+      expect(service.getUlbEligibility).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.switchingState()).toBeFalse();
+      expect(host.querySelector('.ue-progress mat-progress-bar')).toBeNull();
+    }));
+
+    it("uses the host's States list A to Z and fetches none of its own", () => {
+      fixture = TestBed.createComponent(UlbEligibilityComponent);
+      fixture.componentRef.setInput('hostStateId', 's2');
+      fixture.componentRef.setInput('hostStates', [
+        { stateId: 's9', name: 'Tripura' },
+        { stateId: 's2', name: 'Andhra Pradesh' },
+      ]);
+      fixture.detectChanges();
+
+      expect(service.getStates).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.stateOptions().map((s) => s.name)).toEqual(['Andhra Pradesh', 'Tripura']);
+    });
+
+    it('has a section heading and Open full page, with the filters, instead of Back', () => {
+      const host = createEmbedded();
+      expect(host.querySelector('h1')).toBeNull();
+      expect(host.querySelector('.cs-back')).toBeNull();
+      expect(text(host.querySelector('h2'))).toContain('Claim eligibility');
+
+      fixture.componentInstance.setFilter('batch', '3');
+      fixture.detectChanges();
+      const full = host.querySelector('[data-cy="ulb-eligibility-full-page"]') as HTMLAnchorElement;
+      expect(full.getAttribute('href')).toContain('claims-submission/s2/ulb-eligibility?batch=3');
+    });
+
+    it("gives the ULB page no return URL, since the host's URL has no filters", () => {
+      const host = createEmbedded();
+      const navigateByUrl = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+      (host.querySelector('.ue-name a') as HTMLAnchorElement).click();
+      expect(navigateByUrl.calls.mostRecent().args[1]).toEqual(
+        jasmine.objectContaining({ state: { ulbEligibilityUrl: null } }),
+      );
+    });
+  });
 });
