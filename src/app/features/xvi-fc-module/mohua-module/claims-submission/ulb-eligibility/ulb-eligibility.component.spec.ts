@@ -736,6 +736,24 @@ describe('UlbEligibilityComponent', () => {
       expect(host.querySelector('.ue-progress mat-progress-bar')).toBeNull();
     }));
 
+    it('hands the shown State back to the host when picked during a switch, and ticks the pick', fakeAsync(() => {
+      createEmbedded('s2');
+      const picked: string[] = [];
+      fixture.componentInstance.stateChange.subscribe((id) => picked.push(id));
+
+      // Picked B (s3) in the menu: the host now holds it, and the table still shows s2 while it waits.
+      fixture.componentRef.setInput('hostStateId', 's3');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.stateId()).toBe('s2');
+      expect(fixture.componentInstance.pickedStateId()).toBe('s3');
+
+      fixture.componentInstance.changeState('s2');
+      fixture.componentInstance.changeState('s3');
+
+      expect(picked).toEqual(['s2']);
+      tick(300);
+    }));
+
     it("uses the host's States list A to Z and fetches none of its own", () => {
       fixture = TestBed.createComponent(UlbEligibilityComponent);
       fixture.componentRef.setInput('hostStateId', 's2');

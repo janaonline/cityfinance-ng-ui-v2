@@ -233,6 +233,8 @@ export class UlbEligibilityComponent implements OnInit {
     const key = this.filters().condition;
     return key ? (this.conditionLabels().get(key) ?? key) : null;
   });
+  /** The State ticked in the menu: the host's pick when embedded, so the tick moves before a switch's wait ends. */
+  readonly pickedStateId = computed(() => this.hostStateId() ?? this.stateId());
   /** The State menu; just the current State if the list failed to load. */
   readonly stateOptions = computed(() => {
     const listed = this.states();
@@ -458,13 +460,14 @@ export class UlbEligibilityComponent implements OnInit {
   }
 
   /** A new State starts with no filters, and replaces this history entry so Back still leaves the page. Embedded, the
-   *  host owns the State: it selects it and passes it back in. */
+   *  host owns the State: it selects it and passes it back in. That is compared with the host's pick, not the State
+   *  shown: during a switch's wait, picking the shown State again must still reach the host to cancel the switch. */
   changeState(stateId: string): void {
-    if (stateId === this.stateId()) return;
     if (this.embedded()) {
-      this.stateChange.emit(stateId);
+      if (stateId !== this.hostStateId()) this.stateChange.emit(stateId);
       return;
     }
+    if (stateId === this.stateId()) return;
     this.clearSearch();
     void this.router.navigate(['claims-submission', stateId, 'ulb-eligibility'], {
       relativeTo: this.mohuaRoute,
