@@ -110,7 +110,6 @@
                       id="cop-icai"
                       formControlName="icaiMembershipNo"
                       inputmode="numeric"
-                      maxlength="6"
                       (input)="keepDigits('icaiMembershipNo', 6)"
                       autocomplete="off"
                       required
@@ -295,6 +294,7 @@
                       [formControlName]="channel.key"
                       [attr.maxlength]="channel.maxlength"
                       (input)="keepDigits(channel.key, channel.digitsOnly)"
+                      (paste)="channel.key === 'mobile' && onMobilePaste($event)"
                       required
                     />
                     <mat-hint>{{ channel.hint }}</mat-hint>

@@ -139,7 +139,9 @@ export class CopRegistrationComponent implements OnInit {
       type: 'tel',
       inputmode: 'numeric',
       autocomplete: 'tel',
-      maxlength: 10,
+      // No native maxlength: the browser would clip a pasted "98765 43210" before keepDigits strips the
+      // space. keepDigits / onDigitsPaste enforce the 10 digits instead.
+      maxlength: null,
       digitsOnly: 10,
       hint: '10 digits. We send an OTP to this number to check it.',
     },
@@ -177,6 +179,8 @@ export class CopRegistrationComponent implements OnInit {
     email: new FormControl('', { nonNullable: true }),
   };
   private readonly resendTimers: Partial<Record<CopChannel, Subscription>> = {};
+  /** Bumped by every send and reset, so a late response from an earlier request is ignored. */
+  private readonly otpGeneration: Record<CopChannel, number> = { mobile: 0, email: 0 };
 
   readonly form = this.fb.nonNullable.group({
     name: ['', [trimmedText(L.name.min, L.name.max), regexOn(NAME_REGEX)]],
@@ -220,6 +224,8 @@ export class CopRegistrationComponent implements OnInit {
       });
     }
     c.stateId.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.clearServerError('stateId'));
+    // Agreeing again (after the wording changed) clears that message.
+    c.consent.valueChanges.pipe(takeUntilDestroyed()).subscribe((agreed) => agreed && this.clearServerError('consent'));
 
     this.destroyRef.onDestroy(() => Object.values(this.resendTimers).forEach((t) => t?.unsubscribe()));
   }
@@ -239,15 +245,40 @@ export class CopRegistrationComponent implements OnInit {
     });
   }
 
+  /** Fetches the current consent wording (and version) again, keeping everything the person has entered. */
+  private reloadConsent(): void {
+    this.api.getOptions().subscribe({
+      next: (opts) => {
+        this.options.set(opts);
+        if (opts.consent?.text) this.consentText.set(opts.consent.text);
+      },
+      error: () => this.formError.set('Reload the page to see the new consent wording.'),
+    });
+  }
+
   /**
-   * Keeps only digits, at most `max`, as the person types or pastes (e.g. "98765 43210" or "+91…" becomes
-   * digits). For the mobile number (10) and the ICAI number (6).
+   * Keeps only digits, at most `max`, as the person types (so "98765 43210" becomes "9876543210"). For the
+   * mobile number (10) and the ICAI number (6). These fields have no native maxlength, which would clip
+   * formatted text before the spaces or dashes are removed.
    */
   keepDigits(name: 'mobile' | 'email' | 'icaiMembershipNo', max: number): void {
     if (!max) return;
     const ctrl = this.form.controls[name];
     const clean = ctrl.value.replace(/\D/g, '').slice(0, max);
     if (clean !== ctrl.value) ctrl.setValue(clean);
+  }
+
+  /**
+   * A paste into the mobile number replaces the field with the pasted number's digits, dropping a
+   * country code or trunk prefix first ("+91 98765 43210" or "098765 43210" becomes "9876543210"), then
+   * keeping at most 10 digits.
+   */
+  onMobilePaste(event: ClipboardEvent): void {
+    const text = event.clipboardData?.getData('text') ?? '';
+    let digits = text.replace(/\D/g, '');
+    if (digits.length > 10) digits = digits.replace(/^(91|0)/, '');
+    event.preventDefault();
+    this.form.controls.mobile.setValue(digits.slice(0, 10));
   }
 
   private toggleRequired(ctrl: FormControl<string>, applies: boolean, validators: ValidatorFn[]): void {
@@ -282,13 +313,14 @@ export class CopRegistrationComponent implements OnInit {
 
     const value = this.normalized(channel);
     const before = this.otp[channel]().status;
+    const generation = ++this.otpGeneration[channel];
     this.clearServerError(channel);
-    // A new OTP replaces any earlier pass for this contact (the API cancels it too).
+    // A new OTP replaces any earlier pass for this contact.
     this.patchOtp(channel, { status: 'sending', sentFor: value, otpError: '', token: '' });
 
     this.otpAuth.sendOtp(value, PURPOSE[channel], this.api.quiet()).subscribe({
       next: (res) => {
-        if (this.isStale(channel, value)) return;
+        if (this.isStale(channel, value, generation)) return;
         const shown = (channel === 'mobile' ? res.mobile : res.email) || value;
         this.patchOtp(channel, {
           status: 'sent',
@@ -299,19 +331,23 @@ export class CopRegistrationComponent implements OnInit {
         this.focus(`#cop-${channel}-code`);
       },
       error: (err: unknown) => {
-        if (this.isStale(channel, value)) return;
+        if (this.isStale(channel, value, generation)) return;
         this.onSendError(channel, err, before);
       },
     });
   }
 
   verifyOtp(channel: CopChannel): void {
+    // Only an OTP that was sent and is not already being checked (Enter can be pressed repeatedly, and a
+    // second check of a used OTP would fail and undo the Verified state).
+    if (this.otp[channel]().status !== 'sent') return;
     const code = this.otpCode[channel].value.trim();
     if (!new RegExp(`^\\d{${COP_OTP.length}}$`).test(code)) {
       this.patchOtp(channel, { otpError: `Enter the ${COP_OTP.length}-digit OTP.` });
       return;
     }
     const value = this.otp[channel]().sentFor;
+    const generation = this.otpGeneration[channel];
     this.patchOtp(channel, { status: 'verifying', otpError: '' });
     let otpPassed = false;
 
@@ -333,7 +369,7 @@ export class CopRegistrationComponent implements OnInit {
       )
       .subscribe({
         next: ({ token, taken }) => {
-          if (this.isStale(channel, value)) return;
+          if (this.isStale(channel, value, generation)) return;
           this.stopResendTimer(channel);
           if (taken) {
             this.resetOtp(channel);
@@ -348,7 +384,7 @@ export class CopRegistrationComponent implements OnInit {
           this.patchOtp(channel, { status: 'verified', info: '', otpError: '', resendIn: 0, token });
         },
         error: (err: HttpErrorResponse) => {
-          if (this.isStale(channel, value)) return;
+          if (this.isStale(channel, value, generation)) return;
           if (otpPassed) {
             // The OTP was used up but the follow-up check failed: start again with a new OTP.
             this.resetOtp(channel);
@@ -395,6 +431,8 @@ export class CopRegistrationComponent implements OnInit {
   }
 
   private resetOtp(channel: CopChannel): void {
+    // Any send or verify still in flight for this channel is now out of date.
+    this.otpGeneration[channel]++;
     if (this.otp[channel]().status === 'idle' && !this.otp[channel]().sentFor) return;
     this.stopResendTimer(channel);
     this.otpCode[channel].reset();
@@ -417,8 +455,16 @@ export class CopRegistrationComponent implements OnInit {
     delete this.resendTimers[channel];
   }
 
-  private isStale(channel: CopChannel, value: string): boolean {
-    return this.normalized(channel) !== value || this.otp[channel]().sentFor !== value;
+  /**
+   * True when a send/verify response no longer belongs to the current OTP: a newer send or a reset has
+   * happened since (generation), or the contact no longer matches.
+   */
+  private isStale(channel: CopChannel, value: string, generation: number): boolean {
+    return (
+      generation !== this.otpGeneration[channel] ||
+      this.normalized(channel) !== value ||
+      this.otp[channel]().sentFor !== value
+    );
   }
 
   private patchOtp(channel: CopChannel, patch: Partial<ContactOtpState>): void {
@@ -461,6 +507,11 @@ export class CopRegistrationComponent implements OnInit {
       fields.forEach((f) => (f === 'mobile' || f === 'email') && this.resetOtp(f));
     } else if (body.code === COP_ERROR_CODES.CONTACT_TAKEN || body.code === COP_ERROR_CODES.INVALID_STATE) {
       fields.forEach((f) => this.setServerError(f, message ?? ''));
+    } else if (body.code === COP_ERROR_CODES.CONSENT_CHANGED) {
+      // The wording changed while the form was open: show the new wording and ask for consent again.
+      this.form.controls.consent.setValue(false);
+      this.setServerError('consent', message ?? 'The consent wording has changed. Read it and agree again.');
+      this.reloadConsent();
     } else if (err.status === 400) {
       this.formError.set(message ? `Check your answers: ${message}` : 'Check your answers and try again.');
     } else {
@@ -488,6 +539,7 @@ export class CopRegistrationComponent implements OnInit {
       mobile: this.normalized('mobile'),
       email: this.normalized('email'),
       consent: true,
+      consentVersion: this.options()?.consent.version ?? '',
       mobileVerificationToken: this.otp.mobile().token,
       emailVerificationToken: this.otp.email().token,
     };

@@ -44,6 +44,8 @@ export interface CopRegistrationPayload {
   mobile: string;
   email: string;
   consent: true;
+  /** Version of the consent wording shown (options.consent.version); the API refuses an outdated one. */
+  consentVersion: string;
   mobileVerificationToken: string;
   emailVerificationToken: string;
 }
@@ -59,6 +61,7 @@ export const COP_ERROR_CODES = {
   CONTACT_NOT_VERIFIED: 'COP_CONTACT_NOT_VERIFIED',
   CONTACT_TAKEN: 'COP_CONTACT_TAKEN',
   INVALID_STATE: 'COP_INVALID_STATE',
+  CONSENT_CHANGED: 'COP_CONSENT_CHANGED',
 } as const;
 
 export const CHARTERED_ACCOUNTANT = 'Chartered Accountant';
