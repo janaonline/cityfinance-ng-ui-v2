@@ -1,0 +1,411 @@
+<section class="cop-banner">
+  <div class="container cop-banner-inner">
+    <div class="cop-banner-text">
+      <h1>Register for the Community of Practitioners</h1>
+      <p>
+        For Chartered Accountants, consultants and subject matter experts who wish to support and engage with ULBs on
+        municipal finance.
+      </p>
+    </div>
+
+    <!-- Decorative preview of the directory: skeleton rows only, no real names. -->
+    <div class="cop-preview" aria-hidden="true">
+      <div class="cop-preview-win">
+        <div class="cop-preview-bar"><i></i><i></i><i></i><b></b></div>
+        <div class="cop-preview-body">
+          <div class="cop-preview-head">
+            <span>Directory of municipal finance experts</span>
+            <span class="cop-preview-ok"><mat-icon>verified</mat-icon> Checked by MoHUA</span>
+          </div>
+          <div class="cop-preview-search"><mat-icon>search</mat-icon> Search by name, city or expertise</div>
+          <div class="cop-preview-grid">
+            @for (card of [1, 2, 3, 4]; track card) {
+              <div class="cop-preview-card">
+                <span class="av"></span><span class="ln"></span><span class="ln s"></span>
+                <div class="tags"><span></span><span></span></div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="cop-preview-float">
+        <mat-icon>check_circle</mat-icon>
+        <span><b>Profile approved</b><small>Now in the directory</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="container cop-body">
+  <div class="row g-4 align-items-start">
+    <div class="col-lg-8 order-2 order-lg-1">
+      <section class="cop-card" aria-labelledby="copFormTitle">
+        @if (receivedEmail(); as email) {
+          <!-- ── Success ─────────────────────────────────────────────────── -->
+          <div class="cop-done" role="status">
+            <mat-icon class="cop-done-icon">check_circle</mat-icon>
+            <h2 id="copFormTitle">Registration received</h2>
+            <p>
+              MoHUA will review your application. When MoHUA approves it, your profile becomes active and appears in the
+              directory of municipal finance experts.
+            </p>
+            <p>
+              We will email <strong>{{ email }}</strong> when your profile is active, or if anything is missing.
+            </p>
+          </div>
+        } @else if (optionsError()) {
+          <div class="cop-load-error" role="alert">
+            <p class="mb-3">{{ optionsError() }}</p>
+            <button mat-flat-button type="button" class="cop-btn-primary" (click)="loadOptions()">Try again</button>
+          </div>
+        } @else if (!options()) {
+          <p class="text-muted mb-0" role="status">Loading the form…</p>
+        } @else {
+          <!-- ── Form ────────────────────────────────────────────────────── -->
+          <h2 id="copFormTitle">Your details</h2>
+          <p class="cop-sub">Fields marked <span class="cop-req">*</span> are required.</p>
+
+          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <!-- Full name -->
+            <div class="cop-field">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                <mat-label>Full name</mat-label>
+                <input
+                  matInput
+                  id="cop-name"
+                  formControlName="name"
+                  autocomplete="name"
+                  [maxlength]="limits.name.max"
+                  required
+                />
+              </mat-form-field>
+              @if (errorFor('name'); as msg) {
+                <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+              }
+            </div>
+
+            <div class="row g-3">
+              <!-- Qualification -->
+              <div class="col-md-6 cop-field">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                  <mat-label>Qualification</mat-label>
+                  <mat-select id="cop-qualification" formControlName="qualification" required>
+                    @for (q of options()!.qualifications; track q) {
+                      <mat-option [value]="q">{{ q }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                @if (errorFor('qualification'); as msg) {
+                  <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+                }
+              </div>
+
+              <!-- ICAI membership number: only for a Chartered Accountant -->
+              @if (form.controls.qualification.value === chartered) {
+                <div class="col-md-6 cop-field">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                    <mat-label>ICAI membership number</mat-label>
+                    <input
+                      matInput
+                      id="cop-icai"
+                      formControlName="icaiMembershipNo"
+                      inputmode="numeric"
+                      maxlength="6"
+                      (input)="keepDigits('icaiMembershipNo', 6)"
+                      autocomplete="off"
+                      required
+                    />
+                    <mat-hint>6 digits.</mat-hint>
+                  </mat-form-field>
+                  @if (errorFor('icaiMembershipNo'); as msg) {
+                    <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+                  }
+                </div>
+              }
+
+              <!-- Please specify: only for Other -->
+              @if (form.controls.qualification.value === otherQualification) {
+                <div class="col-md-6 cop-field">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                    <mat-label>Please specify</mat-label>
+                    <input
+                      matInput
+                      id="cop-qualification-other"
+                      formControlName="qualificationOther"
+                      [maxlength]="limits.qualificationOther.max"
+                      autocomplete="off"
+                      required
+                    />
+                  </mat-form-field>
+                  @if (errorFor('qualificationOther'); as msg) {
+                    <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Firm or organisation -->
+            <div class="cop-field">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                <mat-label>Firm or organisation (optional)</mat-label>
+                <input
+                  matInput
+                  id="cop-firm"
+                  formControlName="firm"
+                  autocomplete="organization"
+                  [maxlength]="limits.firm.max"
+                />
+              </mat-form-field>
+              @if (errorFor('firm'); as msg) {
+                <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+              }
+            </div>
+
+            <div class="row g-3">
+              <!-- State -->
+              <div class="col-md-6 cop-field">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                  <mat-label>State</mat-label>
+                  <mat-select id="cop-state" formControlName="stateId" required>
+                    @for (s of options()!.states; track s._id) {
+                      <mat-option [value]="s._id">{{ s.name }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                @if (errorFor('stateId'); as msg) {
+                  <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+                }
+              </div>
+
+              <!-- City -->
+              <div class="col-md-6 cop-field">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                  <mat-label>City</mat-label>
+                  <input
+                    matInput
+                    id="cop-city"
+                    formControlName="city"
+                    autocomplete="address-level2"
+                    [maxlength]="limits.city.max"
+                    required
+                  />
+                </mat-form-field>
+                @if (errorFor('city'); as msg) {
+                  <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+                }
+              </div>
+            </div>
+
+            <!-- Areas of expertise -->
+            <fieldset class="cop-field cop-fieldset">
+              <legend class="cop-label">Areas of expertise<span class="cop-req">*</span></legend>
+              <div class="cop-checks">
+                @for (area of options()!.expertise; track area) {
+                  <mat-checkbox
+                    color="primary"
+                    [checked]="isExpertiseChecked(area)"
+                    (change)="toggleExpertise(area, $event.checked)"
+                    >{{ area }}</mat-checkbox
+                  >
+                }
+              </div>
+              @if (errorFor('expertise'); as msg) {
+                <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+              }
+            </fieldset>
+
+            <!-- Years of experience -->
+            <div class="row g-3">
+              <div class="col-md-6 cop-field">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                  <mat-label>Years of experience</mat-label>
+                  <input
+                    matInput
+                    id="cop-years"
+                    type="number"
+                    inputmode="numeric"
+                    formControlName="yearsOfExperience"
+                    [min]="limits.yearsOfExperience.min"
+                    [max]="limits.yearsOfExperience.max"
+                    step="1"
+                    required
+                  />
+                </mat-form-field>
+                @if (errorFor('yearsOfExperience'); as msg) {
+                  <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+                }
+              </div>
+            </div>
+
+            <!-- ULBs worked with -->
+            <div class="cop-field">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                <mat-label>ULBs you have worked with</mat-label>
+                <input
+                  matInput
+                  id="cop-ulbs"
+                  formControlName="ulbsWorkedWith"
+                  placeholder="For example: Pune MC, Pimpri-Chinchwad MC"
+                  [maxlength]="limits.ulbsWorkedWith.max"
+                  required
+                />
+                <mat-hint align="end">{{ textLength('ulbsWorkedWith') }} / {{ limits.ulbsWorkedWith.max }}</mat-hint>
+              </mat-form-field>
+              @if (errorFor('ulbsWorkedWith'); as msg) {
+                <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+              }
+            </div>
+
+            <!-- Work with ULBs -->
+            <div class="cop-field">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+                <mat-label>Your work with ULBs</mat-label>
+                <textarea
+                  matInput
+                  id="cop-work"
+                  rows="4"
+                  formControlName="workDescription"
+                  [maxlength]="limits.workDescription.max"
+                  required
+                ></textarea>
+                <mat-hint
+                  >What you did, for which ULBs, and when. At least
+                  {{ limits.workDescription.min }} characters.</mat-hint
+                >
+                <mat-hint align="end">{{ textLength('workDescription') }} / {{ limits.workDescription.max }}</mat-hint>
+              </mat-form-field>
+              @if (errorFor('workDescription'); as msg) {
+                <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+              }
+            </div>
+
+            <!-- Mobile and email, each verified by OTP -->
+            @for (channel of contactChannels; track channel.key) {
+              @let state = otp[channel.key]();
+              <div class="cop-field">
+                <div class="cop-otp-row">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cop-otp-input">
+                    <mat-label>{{ channel.label }}</mat-label>
+                    <input
+                      matInput
+                      [id]="'cop-' + channel.key"
+                      [type]="channel.type"
+                      [attr.inputmode]="channel.inputmode"
+                      [attr.autocomplete]="channel.autocomplete"
+                      [formControlName]="channel.key"
+                      [attr.maxlength]="channel.maxlength"
+                      (input)="keepDigits(channel.key, channel.digitsOnly)"
+                      required
+                    />
+                    <mat-hint>{{ channel.hint }}</mat-hint>
+                  </mat-form-field>
+
+                  @if (state.status === 'verified') {
+                    <span class="cop-verified" role="status"><mat-icon>check_circle</mat-icon> Verified</span>
+                  } @else if (state.status === 'idle' || state.status === 'sending') {
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      class="cop-btn-outline"
+                      [disabled]="state.status === 'sending'"
+                      (click)="sendOtp(channel.key)"
+                    >
+                      {{ state.status === 'sending' ? 'Sending…' : 'Send OTP' }}
+                    </button>
+                  } @else {
+                    <button mat-stroked-button type="button" class="cop-btn-outline" disabled>OTP sent</button>
+                  }
+                </div>
+
+                @if (
+                  state.status === 'sent' || state.status === 'verifying' || (state.status === 'sending' && state.info)
+                ) {
+                  <div class="cop-otp-box">
+                    <p class="cop-otp-info mb-2">{{ state.info }}</p>
+                    <div class="cop-otp-row">
+                      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cop-otp-code">
+                        <mat-label>{{ otpLength }}-digit OTP</mat-label>
+                        <input
+                          matInput
+                          [id]="'cop-' + channel.key + '-code'"
+                          [formControl]="otpCode[channel.key]"
+                          inputmode="numeric"
+                          autocomplete="one-time-code"
+                          [maxlength]="otpLength"
+                          (keydown.enter)="$event.preventDefault(); verifyOtp(channel.key)"
+                        />
+                      </mat-form-field>
+                      <button
+                        mat-flat-button
+                        type="button"
+                        class="cop-btn-primary"
+                        [disabled]="state.status !== 'sent'"
+                        (click)="verifyOtp(channel.key)"
+                      >
+                        {{ state.status === 'verifying' ? 'Checking…' : 'Verify' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="cop-resend"
+                        [disabled]="state.resendIn > 0 || state.status !== 'sent'"
+                        (click)="sendOtp(channel.key)"
+                      >
+                        {{ state.resendIn > 0 ? 'Resend OTP in ' + state.resendIn + 's' : 'Resend OTP' }}
+                      </button>
+                    </div>
+                    @if (state.otpError) {
+                      <p class="text-danger small fw-semibold mt-2 mb-0" role="alert">{{ state.otpError }}</p>
+                    }
+                  </div>
+                }
+
+                @if (errorFor(channel.key); as msg) {
+                  <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+                }
+              </div>
+            }
+
+            <!-- Consent -->
+            <div class="cop-field cop-consent">
+              <mat-checkbox color="primary" formControlName="consent" id="cop-consent">{{
+                consentText()
+              }}</mat-checkbox>
+              @if (errorFor('consent'); as msg) {
+                <p class="cop-error text-danger small fw-semibold mt-1 mb-0">{{ msg }}</p>
+              }
+            </div>
+
+            @if (formError()) {
+              <div class="cop-form-error alert alert-danger small mb-3" role="alert">{{ formError() }}</div>
+            }
+
+            <button mat-flat-button type="submit" class="cop-btn-primary cop-submit" [disabled]="submitting()">
+              {{ submitting() ? 'Submitting…' : 'Submit registration' }}
+            </button>
+          </form>
+        }
+      </section>
+    </div>
+
+    <!-- How it works -->
+    <aside class="col-lg-4 order-1 order-lg-2" aria-labelledby="copHowTitle">
+      <div class="cop-how">
+        <h2 id="copHowTitle">How it works</h2>
+        <ol class="cop-path">
+          <li>
+            <span class="cop-n">1</span><b>Fill in this form</b>
+            <p>Verify your mobile number and email address with an OTP.</p>
+          </li>
+          <li>
+            <span class="cop-n">2</span><b>MoHUA reviews it</b>
+            <p>We email you if anything is missing.</p>
+          </li>
+          <li>
+            <span class="cop-n">3</span><b>Your profile goes live</b>
+            <p>It appears in the directory. ULB and State officials can contact you by email.</p>
+          </li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+</main>
