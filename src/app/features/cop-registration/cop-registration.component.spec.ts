@@ -81,6 +81,29 @@ describe('CopRegistrationComponent', () => {
     expect(text()).toContain(OPTIONS.consent.text);
   });
 
+  it('keeps the mobile number to 10 digits as it is typed or pasted', () => {
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#cop-mobile')!;
+
+    input.value = '898888888888';
+    input.dispatchEvent(new Event('input'));
+    expect(component.form.controls.mobile.value).toBe('8988888888');
+
+    input.value = '+91 98765-43210';
+    input.dispatchEvent(new Event('input'));
+    expect(component.form.controls.mobile.value).toBe('9198765432');
+    expect(input.getAttribute('maxlength')).toBe('10');
+  });
+
+  it('keeps the ICAI number to 6 digits', () => {
+    component.form.controls.qualification.setValue('Chartered Accountant');
+    fixture.detectChanges();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#cop-icai')!;
+
+    input.value = '01a23456789';
+    input.dispatchEvent(new Event('input'));
+    expect(component.form.controls.icaiMembershipNo.value).toBe('012345');
+  });
+
   it('shows the ICAI field only for a Chartered Accountant, and then requires 6 digits', () => {
     const icai = () => (fixture.nativeElement as HTMLElement).querySelector('#cop-icai');
     expect(icai()).toBeNull();
