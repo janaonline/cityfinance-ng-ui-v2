@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
 import { OtpAuthService } from '../../core/auth/auth.service';
+import { SendOtpResponse } from '../../core/auth/otp.models';
 import { CopRegistrationComponent } from './cop-registration.component';
 import { CopOptions } from './cop-registration.models';
 import { CopRegistrationService } from './cop-registration.service';
@@ -81,17 +82,62 @@ describe('CopRegistrationComponent', () => {
     expect(text()).toContain(OPTIONS.consent.text);
   });
 
-  it('keeps the mobile number to 10 digits as it is typed or pasted', () => {
+  it('keeps the mobile number to 10 digits as it is typed', () => {
     const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#cop-mobile')!;
 
     input.value = '898888888888';
     input.dispatchEvent(new Event('input'));
     expect(component.form.controls.mobile.value).toBe('8988888888');
+    // No native maxlength, which would clip formatted text before the spaces are removed.
+    expect(input.hasAttribute('maxlength')).toBeFalse();
+  });
 
-    input.value = '+91 98765-43210';
-    input.dispatchEvent(new Event('input'));
-    expect(component.form.controls.mobile.value).toBe('9198765432');
-    expect(input.getAttribute('maxlength')).toBe('10');
+  it('turns a pasted formatted number into its 10 digits, dropping +91 or a leading 0', () => {
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#cop-mobile')!;
+    const paste = (text: string) => {
+      const event = new ClipboardEvent('paste', { clipboardData: new DataTransfer(), cancelable: true });
+      event.clipboardData!.setData('text', text);
+      input.dispatchEvent(event);
+      return event;
+    };
+
+    expect(paste('98765 43210').defaultPrevented).toBeTrue();
+    expect(component.form.controls.mobile.value).toBe('9876543210');
+    paste('+91 98765-43210');
+    expect(component.form.controls.mobile.value).toBe('9876543210');
+    paste('098765 43210');
+    expect(component.form.controls.mobile.value).toBe('9876543210');
+  });
+
+  it('ignores Verify while a check is running or after the contact is verified', fakeAsync(() => {
+    fillValid();
+    verify('mobile');
+    expect(component.otp.mobile().status).toBe('verified');
+    otpAuth.verifyContactOtp.calls.reset();
+
+    component.verifyOtp('mobile'); // e.g. Enter pressed again
+    expect(otpAuth.verifyContactOtp).not.toHaveBeenCalled();
+    expect(component.otp.mobile().status).toBe('verified');
+    flush();
+  }));
+
+  it('ignores a late reply from an earlier send once the contact has changed and been sent again', () => {
+    fillValid();
+    const first = new Subject<SendOtpResponse>();
+    const second = new Subject<SendOtpResponse>();
+    otpAuth.sendOtp.and.returnValues(first, second);
+
+    component.sendOtp('mobile'); // send for A
+    component.form.controls.mobile.setValue('9876543211'); // change to B …
+    component.form.controls.mobile.setValue('9876543210'); // … and back to A
+    component.sendOtp('mobile'); // send again for A
+    second.next({ success: true, message: 'OTP sent successfully' });
+    expect(component.otp.mobile().status).toBe('sent');
+
+    // The first send now fails late: it must not wipe the OTP that was just sent.
+    first.error(new HttpErrorResponse({ status: 500, error: { message: 'boom' } }));
+    expect(component.otp.mobile().status).toBe('sent');
+    expect(component.errorFor('mobile')).toBe('');
   });
 
   it('keeps the ICAI number to 6 digits', () => {
@@ -252,6 +298,7 @@ describe('CopRegistrationComponent', () => {
         mobile: '9876543210',
         email: 'asha@example.com',
         consent: true,
+        consentVersion: OPTIONS.consent.version,
         mobileVerificationToken: MOBILE_TOKEN,
         emailVerificationToken: EMAIL_TOKEN,
       }),
@@ -260,6 +307,38 @@ describe('CopRegistrationComponent', () => {
     expect(api.register.calls.mostRecent().args[0].qualificationOther).toBeUndefined();
     expect(text()).toContain('Registration received');
     expect(text()).toContain('asha@example.com');
+  }));
+
+  it('when the consent wording changed, unticks consent, shows why and loads the new wording', fakeAsync(() => {
+    fillValid();
+    verify('mobile');
+    verify('email');
+    api.register.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              code: 'COP_CONSENT_CHANGED',
+              message: 'The consent wording has changed. Reload the page, read it and agree again.',
+              data: { fields: ['consent'] },
+            },
+          }),
+      ),
+    );
+    api.getOptions.and.returnValue(of({ ...OPTIONS, consent: { version: 'v2', text: 'New wording.' } }));
+
+    component.submit();
+    fixture.detectChanges();
+    flush();
+
+    expect(component.form.controls.consent.value).toBeFalse();
+    expect(component.errorFor('consent')).toContain('consent wording has changed');
+    expect(text()).toContain('New wording.');
+    expect(component.otp.mobile().status).toBe('verified'); // nothing else is lost
+
+    component.form.controls.consent.setValue(true);
+    expect(component.errorFor('consent')).toBe('');
   }));
 
   it('shows the API\'s "already registered" error under the field on submit', fakeAsync(() => {
