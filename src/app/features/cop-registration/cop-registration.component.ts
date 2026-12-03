@@ -139,7 +139,8 @@ export class CopRegistrationComponent implements OnInit {
       type: 'tel',
       inputmode: 'numeric',
       autocomplete: 'tel',
-      maxlength: 12,
+      maxlength: 10,
+      digitsOnly: 10,
       hint: '10 digits. We send an OTP to this number to check it.',
     },
     {
@@ -149,6 +150,7 @@ export class CopRegistrationComponent implements OnInit {
       inputmode: 'email',
       autocomplete: 'email',
       maxlength: L.email.max,
+      digitsOnly: 0,
       hint: 'We send an OTP to this address to check it.',
     },
   ] as const;
@@ -235,6 +237,17 @@ export class CopRegistrationComponent implements OnInit {
       },
       error: () => this.optionsError.set('The form could not load. Check your connection and try again.'),
     });
+  }
+
+  /**
+   * Keeps only digits, at most `max`, as the person types or pastes (e.g. "98765 43210" or "+91…" becomes
+   * digits). For the mobile number (10) and the ICAI number (6).
+   */
+  keepDigits(name: 'mobile' | 'email' | 'icaiMembershipNo', max: number): void {
+    if (!max) return;
+    const ctrl = this.form.controls[name];
+    const clean = ctrl.value.replace(/\D/g, '').slice(0, max);
+    if (clean !== ctrl.value) ctrl.setValue(clean);
   }
 
   private toggleRequired(ctrl: FormControl<string>, applies: boolean, validators: ValidatorFn[]): void {

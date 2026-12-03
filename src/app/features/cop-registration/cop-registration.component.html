@@ -111,6 +111,7 @@
                       formControlName="icaiMembershipNo"
                       inputmode="numeric"
                       maxlength="6"
+                      (input)="keepDigits('icaiMembershipNo', 6)"
                       autocomplete="off"
                       required
                     />
@@ -293,6 +294,7 @@
                       [attr.autocomplete]="channel.autocomplete"
                       [formControlName]="channel.key"
                       [attr.maxlength]="channel.maxlength"
+                      (input)="keepDigits(channel.key, channel.digitsOnly)"
                       required
                     />
                     <mat-hint>{{ channel.hint }}</mat-hint>
