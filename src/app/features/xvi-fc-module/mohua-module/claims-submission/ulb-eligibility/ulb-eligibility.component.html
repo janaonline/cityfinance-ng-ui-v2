@@ -133,6 +133,7 @@
         >
           Batch: <strong>{{ batchLabel() }}</strong> <i class="bi bi-chevron-down" aria-hidden="true"></i>
         </button>
+        <!-- Letter status filter hidden 2026-12-03; restore it with its menu below and readFilters' letterStatus.
         <button
           mat-stroked-button
           type="button"
@@ -143,6 +144,7 @@
           Letter status: <strong>{{ letterStatusLabel() }}</strong>
           <i class="bi bi-chevron-down" aria-hidden="true"></i>
         </button>
+        -->
         <button
           mat-stroked-button
           type="button"
@@ -150,7 +152,11 @@
           [class.ue-pill--on]="filters().condition"
           [matMenuTriggerFor]="conditionMenu"
         >
-          Failed condition: <strong>{{ conditionLabel() }}</strong>
+          @if (conditionLabel(); as label) {
+            Failed condition: <strong>{{ label }}</strong>
+          } @else {
+            Failed condition
+          }
           <i class="bi bi-chevron-down" aria-hidden="true"></i>
         </button>
         @if (hasFilters()) {
@@ -222,6 +228,7 @@
         }
       </div>
     </mat-menu>
+    <!-- Letter status filter hidden 2026-12-03 (see its pill above).
     <mat-menu #letterStatusMenu="matMenu">
       <div class="ue-menu-list">
         <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('letterStatus', null)">
@@ -245,11 +252,12 @@
         }
       </div>
     </mat-menu>
+    -->
     <mat-menu #conditionMenu="matMenu">
       <div class="ue-menu-list">
         <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('condition', null)">
           <span class="ue-opt">
-            <span>All</span>
+            <span>All ULBs</span>
             @if (!filters().condition) {
               <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
             }

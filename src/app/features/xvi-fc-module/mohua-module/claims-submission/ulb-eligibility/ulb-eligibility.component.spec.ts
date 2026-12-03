@@ -284,10 +284,28 @@ describe('UlbEligibilityComponent', () => {
 
   it('requests again with the filters in the URL', () => {
     create();
-    query$.next(convertToParamMap({ batch: 'NONE', eligibility: 'INELIGIBLE', letterStatus: '2', page: '2' }));
-    expect(lastQuery()).toEqual(
-      jasmine.objectContaining({ batch: 'NONE', eligibility: 'INELIGIBLE', letterStatus: 2, page: 2 }),
-    );
+    query$.next(convertToParamMap({ batch: 'NONE', eligibility: 'INELIGIBLE', page: '2' }));
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ batch: 'NONE', eligibility: 'INELIGIBLE', page: 2 }));
+  });
+
+  it('has no Letter status filter, and ignores one in an old link', () => {
+    const host = create();
+    query$.next(convertToParamMap({ letterStatus: '2' }));
+    fixture.detectChanges();
+    expect(lastQuery().letterStatus).toBeUndefined();
+    expect(Array.from(host.querySelectorAll('.ue-pill')).some((b) => text(b).startsWith('Letter status'))).toBeFalse();
+    expect(host.querySelector('.ue-reset')).toBeNull();
+  });
+
+  it('names the Failed condition pill alone until a condition is picked', () => {
+    const host = create();
+    const pill = () =>
+      Array.from(host.querySelectorAll('.ue-pill')).find((b) => text(b).startsWith('Failed condition'))!;
+    expect(text(pill())).toBe('Failed condition');
+
+    query$.next(convertToParamMap({ condition: 'AUDITED' }));
+    fixture.detectChanges();
+    expect(text(pill())).toBe('Failed condition: Audited accounts');
   });
 
   describe('exemption bucket', () => {

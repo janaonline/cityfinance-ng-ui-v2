@@ -82,7 +82,8 @@ const CONDITION_MAX_LENGTH = 64;
 function readFilters(q: ParamMap): Filters {
   const eligibility = ULB_ELIGIBILITY_FILTERS.find((f) => f === q.get('eligibility')) ?? null;
   const exemptionStatus = Number(q.get('exemptionStatus'));
-  const letterStatus = Number(q.get('letterStatus'));
+  // Letter status filter hidden 2026-12-03, so an old link can't filter with no pill to show it:
+  // const letterStatus = Number(q.get('letterStatus'));
   const page = Number(q.get('page'));
   const batch = q.get('batch');
   return {
@@ -93,7 +94,8 @@ function readFilters(q: ParamMap): Filters {
         ? exemptionStatus
         : null,
     batch: batch && BATCH_PATTERN.test(batch) ? batch : null,
-    letterStatus: ULB_ELIGIBILITY_LETTER_STATUSES.some((s) => s.status === letterStatus) ? letterStatus : null,
+    // letterStatus: ULB_ELIGIBILITY_LETTER_STATUSES.some((s) => s.status === letterStatus) ? letterStatus : null,
+    letterStatus: null,
     condition: q.get('condition')?.slice(0, CONDITION_MAX_LENGTH) || null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
@@ -135,6 +137,7 @@ export class UlbEligibilityComponent {
   /** Parent (MoHUA or PMU module) route; links are built from it. */
   readonly mohuaRoute = this.route.parent;
   readonly yearId = findRouteParam(this.route.snapshot, 'yearId');
+  /** Its filter is commented out in the template (2026-12-03); kept with its label and counts for restoring. */
   readonly letterStatuses = ULB_ELIGIBILITY_LETTER_STATUSES;
   readonly exemptionStatuses = ULB_ELIGIBILITY_EXEMPTION_STATUSES;
   readonly badgeLabels = BADGE_LABELS;
@@ -188,9 +191,10 @@ export class UlbEligibilityComponent {
   readonly letterStatusLabel = computed(
     () => this.letterStatuses.find((s) => s.status === this.filters().letterStatus)?.label ?? 'All',
   );
+  /** Null when no condition is picked: the pill then shows just its name, since "All" read as "failed all". */
   readonly conditionLabel = computed(() => {
     const key = this.filters().condition;
-    return key ? (this.conditionLabels().get(key) ?? key) : 'All';
+    return key ? (this.conditionLabels().get(key) ?? key) : null;
   });
   /** The State menu; just the current State if the list failed to load. */
   readonly stateOptions = computed(() => {
