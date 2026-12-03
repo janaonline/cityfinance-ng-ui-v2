@@ -273,7 +273,7 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
           // The canvas only exists once the data block renders, so draw after change detection.
           setTimeout(() => this.drawChart());
         },
-        error: () => this.error.set('Could not load digitization progress.'),
+        error: () => this.error.set('Could not load the digitization dashboard.'),
       });
   }
 
