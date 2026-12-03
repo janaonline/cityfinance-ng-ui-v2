@@ -1,157 +1,223 @@
-<div class="container-fluid py-4 de-page">
-  <header class="de-header mb-4">
-    <span class="de-header__icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
-    <div>
-      <h3 class="fw-bold mb-1">Document Exemptions</h3>
-      <p class="text-muted small mb-0">
-        Exempt a State's ULBs from one document, for example under a written MoHUA exemption. Those ULBs see the
-        document as "Exempted by request" and can submit without it. ULBs of other States must still upload it.
-      </p>
-    </div>
+<div class="de-page">
+  <header class="de-header">
+    <h1 class="de-title">Document Exemptions</h1>
+    @if (yearLabel) {
+      <span class="de-year">{{ yearLabel }}</span>
+    }
+    <p class="de-subtitle">
+      Exempt a State's ULBs from one Audited / Provisional document under a written MoHUA approval. Those ULBs see it as
+      "Exempted by request" and can submit without it.
+    </p>
   </header>
 
-  <!-- Add an exemption: Form first, then its Year, State and Document -->
-  <mat-card appearance="outlined" class="de-card de-add mb-4">
-    <mat-card-content>
-      <h4 class="de-section-title mb-3"><i class="bi bi-plus-circle-fill" aria-hidden="true"></i> Add an exemption</h4>
-      <div class="row g-3 align-items-start">
-        <div class="col-12 col-md-6 col-xl-3">
-          <span id="de-form-label" class="de-label">1 · Form</span>
-          <mat-button-toggle-group
-            class="de-toggle w-100"
-            name="form"
-            aria-labelledby="de-form-label"
-            [value]="formId()"
-            (change)="selectForm($event.value)"
-          >
-            @for (form of forms; track form.id) {
-              <mat-button-toggle class="flex-fill" [value]="form.id">{{ form.label }}</mat-button-toggle>
-            }
-          </mat-button-toggle-group>
-        </div>
-
-        <div class="col-12 col-md-6 col-xl-2">
-          <span class="de-label">2 · Year</span>
-          <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
-            <mat-select [value]="formId()" [disabled]="!formId()" placeholder="Pick a form first" aria-label="Year">
-              @for (year of yearOptions(); track year.formId) {
-                <mat-option [value]="year.formId" [disabled]="!year.enabled">FY {{ year.label }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        </div>
-
-        <div class="col-12 col-md-6 col-xl-3">
-          <span class="de-label">3 · State</span>
-          <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
-            <mat-select
-              [value]="stateId()"
-              (selectionChange)="stateId.set($event.value)"
-              placeholder="Select a State"
-              aria-label="State"
-            >
-              @for (state of states(); track state._id) {
-                <mat-option [value]="state._id">{{ state.name }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-        </div>
-
-        <div class="col-12 col-md-6 col-xl-3">
-          <span class="de-label">4 · Document</span>
-          <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
-            <mat-select
-              [value]="docKey()"
-              (selectionChange)="docKey.set($event.value)"
-              [disabled]="!formId() || loading() || !docOptions().length"
-              placeholder="Select a document"
-              aria-label="Document"
-            >
-              @for (doc of docOptions(); track doc.key) {
-                <mat-option [value]="doc.key">{{ doc.label }}</mat-option>
-              }
-            </mat-select>
-            @if (alreadyExempt()) {
-              <mat-hint>{{ stateName(stateId()) }} is already exempt from this document</mat-hint>
-            }
-          </mat-form-field>
-        </div>
-
-        <div class="col-12 col-xl-1 d-grid">
-          <span class="de-label d-none d-xl-block" aria-hidden="true">&nbsp;</span>
-          <button mat-flat-button type="button" class="de-add__btn" (click)="add()" [disabled]="!canAdd()">
-            {{ saving() ? 'Saving…' : 'Add' }}
-          </button>
-        </div>
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-  <!-- Current exemptions, one card per State -->
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="de-section-title mb-0">
-      Current exemptions <span class="de-count">{{ entries().length }}</span>
-    </h4>
-    <button mat-stroked-button type="button" (click)="load()" [disabled]="loading()">
-      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Reload
-    </button>
-  </div>
-
-  @if (loading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Loading exemptions" />
-  } @else if (error()) {
-    <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
-      <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-      <span>{{ error() }}</span>
-      <button mat-button type="button" class="ms-auto" (click)="load()">Retry</button>
+  <!-- Summary band, in the style of the MoHUA Overview briefing -->
+  <mat-card appearance="filled" class="de-band" appReveal [revealDelay]="60" aria-label="Exemptions summary">
+    <div class="de-band__stat">
+      <span class="de-eyebrow">States exempted</span>
+      <span class="de-big" [appCountUp]="String(groups().length)"></span>
     </div>
-  } @else {
-    <div class="row g-3">
-      @for (group of groups(); track group.stateId) {
-        <div class="col-12 col-lg-6">
-          <mat-card
-            appearance="outlined"
-            class="de-card de-state h-100"
-            [attr.aria-label]="group.stateName + ' exemptions'"
-          >
-            <mat-card-content>
-              <div class="d-flex align-items-center gap-2 mb-2">
-                <span class="de-avatar" aria-hidden="true">{{ group.stateName.charAt(0) }}</span>
-                <span class="fw-bold">{{ group.stateName }}</span>
-                <span class="de-pill ms-auto"
-                  >{{ group.count }} {{ group.count === 1 ? 'exemption' : 'exemptions' }}</span
-                >
-              </div>
-              @for (form of group.forms; track form.formId) {
-                <div class="de-form-row">
-                  <span class="de-label mb-1">{{ form.formLabel }}</span>
-                  <mat-chip-set [attr.aria-label]="group.stateName + ' ' + form.formLabel + ' exempt documents'">
-                    @for (entry of form.entries; track entry.docKey) {
-                      <mat-chip class="de-chip" [disabled]="saving()" (removed)="remove(entry)">
-                        <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>{{ entry.docLabel }}
-                        <button
-                          matChipRemove
-                          [attr.aria-label]="'Remove exemption of ' + entry.stateName + ' from ' + entry.docLabel"
-                        >
-                          <i class="bi bi-x-lg" aria-hidden="true"></i>
-                        </button>
-                      </mat-chip>
-                    }
-                  </mat-chip-set>
-                </div>
-              }
-            </mat-card-content>
-          </mat-card>
-        </div>
-      } @empty {
-        <div class="col-12">
-          <div class="de-empty">
-            <i class="bi bi-shield-check" aria-hidden="true"></i>
-            <p class="fw-semibold mb-1">No exemptions yet</p>
-            <p class="text-muted small mb-0">Every State must upload every required document. Add one above.</p>
-          </div>
-        </div>
+    <div class="de-band__stat">
+      <span class="de-eyebrow">Exemptions</span>
+      <span class="de-big" [appCountUp]="String(entries().length)"></span>
+    </div>
+    <div class="de-band__stat">
+      <span class="de-eyebrow">Approval letters on file</span>
+      <span class="de-big">
+        <span [appCountUp]="String(lettersOnFile())"></span>
+        <small>of {{ entries().length }}</small>
+      </span>
+      @if (lettersMissing()) {
+        <span class="de-band__warn">
+          <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+          {{ lettersMissing() }} {{ lettersMissing() === 1 ? 'exemption has' : 'exemptions have' }} no letter
+        </span>
       }
     </div>
-  }
+  </mat-card>
+
+  <!-- Add an exemption: Form first, then its Year, State, Document and the approval letter -->
+  <section appReveal [revealDelay]="120">
+    <h2 class="de-section">Add an exemption</h2>
+    <mat-card appearance="outlined" class="de-card de-add">
+      <mat-card-content>
+        <div class="row g-3 align-items-start">
+          <div class="col-12 col-md-6 col-xl-3">
+            <span id="de-form-label" class="de-label">1 · Form</span>
+            <mat-button-toggle-group
+              class="de-toggle w-100"
+              name="form"
+              aria-labelledby="de-form-label"
+              hideSingleSelectionIndicator
+              [value]="formId()"
+              (change)="selectForm($event.value)"
+            >
+              @for (form of forms; track form.id) {
+                <mat-button-toggle class="flex-fill" [value]="form.id">{{ form.label }}</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </div>
+
+          <div class="col-12 col-md-6 col-xl-2">
+            <span class="de-label">2 · Year</span>
+            <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+              <mat-select [value]="formId()" [disabled]="!formId()" placeholder="Pick a form first" aria-label="Year">
+                @for (year of yearOptions(); track year.formId) {
+                  <mat-option [value]="year.formId" [disabled]="!year.enabled">FY {{ year.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-6 col-xl-3">
+            <span class="de-label">3 · State</span>
+            <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+              <mat-select
+                [value]="stateId()"
+                (selectionChange)="stateId.set($event.value)"
+                placeholder="Select a State"
+                aria-label="State"
+              >
+                @for (state of states(); track state._id) {
+                  <mat-option [value]="state._id">{{ state.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-6 col-xl-4">
+            <span class="de-label">4 · Document</span>
+            <mat-form-field appearance="outline" class="w-100" subscriptSizing="dynamic">
+              <mat-select
+                [value]="docKey()"
+                (selectionChange)="docKey.set($event.value)"
+                [disabled]="!formId() || loading() || !docOptions().length"
+                placeholder="Select a document"
+                aria-label="Document"
+              >
+                @for (doc of docOptions(); track doc.key) {
+                  <mat-option [value]="doc.key">{{ doc.label }}</mat-option>
+                }
+              </mat-select>
+              @if (alreadyExempt()) {
+                <mat-hint>{{ stateName(stateId()) }} is already exempt from this document</mat-hint>
+              }
+            </mat-form-field>
+          </div>
+
+          <div class="col-12 col-md-8 col-xl-9">
+            <app-file [field]="letterField" [group]="letterForm" />
+          </div>
+
+          <div class="col-12 col-md-4 col-xl-3 d-grid">
+            <span class="de-label d-none d-md-block" aria-hidden="true">&nbsp;</span>
+            <button mat-flat-button type="button" class="de-add__btn" (click)="add()" [disabled]="!canAdd()">
+              <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{{ saving() ? 'Saving…' : 'Add exemption' }}
+            </button>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  </section>
+
+  <!-- Exemptions by State -->
+  <section class="d-flex flex-column gap-3" appReveal [revealDelay]="180">
+    <div class="de-list-head">
+      <h2 class="de-section mb-0">Exemptions by State</h2>
+      <div class="d-flex align-items-center gap-2">
+        <mat-form-field class="de-search" appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            type="search"
+            placeholder="Search by State"
+            aria-label="Search by State"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)"
+          />
+          <i matSuffix class="bi bi-search me-3" aria-hidden="true"></i>
+        </mat-form-field>
+        <button mat-stroked-button type="button" class="de-reload" (click)="load()" [disabled]="loading()">
+          <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Reload
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading exemptions" />
+    } @else if (error()) {
+      <div class="alert alert-danger d-flex align-items-center gap-2 mb-0" role="alert">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <span>{{ error() }}</span>
+        <button mat-button type="button" class="ms-auto" (click)="load()">Retry</button>
+      </div>
+    } @else {
+      <div class="row g-3">
+        @for (group of filteredGroups(); track group.stateId; let i = $index) {
+          <div class="col-12 col-lg-6" appReveal [revealDelay]="i * 70">
+            <mat-card
+              appearance="outlined"
+              class="de-card de-state h-100"
+              [attr.aria-label]="group.stateName + ' exemptions'"
+            >
+              <mat-card-content>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <span class="de-avatar" aria-hidden="true">{{ group.stateName.charAt(0) }}</span>
+                  <span class="fw-bold">{{ group.stateName }}</span>
+                  <span class="de-pill ms-auto"
+                    >{{ group.count }} {{ group.count === 1 ? 'exemption' : 'exemptions' }}</span
+                  >
+                </div>
+                @for (form of group.forms; track form.formId) {
+                  <div class="de-form-row">
+                    <span class="de-label mb-1">{{ form.formLabel }}</span>
+                    <mat-chip-set [attr.aria-label]="group.stateName + ' ' + form.formLabel + ' exempt documents'">
+                      @for (entry of form.entries; track entry.docKey) {
+                        <mat-chip class="de-chip" [disabled]="saving()" (removed)="remove(entry)">
+                          <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>{{ entry.docLabel }}
+                          @if (entry.letter) {
+                            <a
+                              class="de-chip__letter ms-2"
+                              [href]="entry.letter.url"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              [title]="'View approval letter: ' + entry.letter.name"
+                              [attr.aria-label]="'View approval letter for ' + entry.stateName + ', ' + entry.docLabel"
+                            >
+                              <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                            </a>
+                          } @else {
+                            <span class="de-chip__no-letter ms-2" title="No letter on file">
+                              <i class="bi bi-file-earmark-x" aria-hidden="true"></i>
+                              <span class="visually-hidden">No letter on file</span>
+                            </span>
+                          }
+                          <button
+                            matChipRemove
+                            [attr.aria-label]="'Remove exemption of ' + entry.stateName + ' from ' + entry.docLabel"
+                          >
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
+                          </button>
+                        </mat-chip>
+                      }
+                    </mat-chip-set>
+                  </div>
+                }
+              </mat-card-content>
+            </mat-card>
+          </div>
+        } @empty {
+          <div class="col-12">
+            <div class="de-empty">
+              <i class="bi bi-shield-check" aria-hidden="true"></i>
+              @if (search() && groups().length) {
+                <p class="fw-semibold mb-1">No State matches "{{ search() }}"</p>
+              } @else {
+                <p class="fw-semibold mb-1">No exemptions yet</p>
+                <p class="text-muted small mb-0">Every State must upload every required document. Add one above.</p>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
 </div>

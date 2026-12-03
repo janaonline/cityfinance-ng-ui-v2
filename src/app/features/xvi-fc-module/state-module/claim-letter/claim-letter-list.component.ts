@@ -227,6 +227,9 @@ export class ClaimLetterListComponent implements OnInit {
     ];
   });
 
+  /** The tiles' percentage base: the same total the "Total Allocation" tile shows. */
+  readonly summaryAllocation = computed(() => this.eligibility()?.financialOverview.totalInstallmentAllocation);
+
   readonly formatAmount = (value: number | null | undefined) => this.amountDisplay.format(value, 'auto');
   readonly installment = CLAIM_LETTER_INSTALLMENT;
 

@@ -112,9 +112,17 @@
               <span class="small">
                 <b>{{ eligibilitySummary.expectedUlbCount - eligibilitySummary.remainingUlbCount }}</b> of
                 <b>{{ eligibilitySummary.expectedUlbCount }}</b> ULBs claimed so far. The remaining
-                <b>{{ eligibilitySummary.remainingUlbCount }}</b> ULB(s) must all be in a claim letter before the last
-                of your {{ eligibilitySummary.batchSlotsMax }} claim letters can be submitted - any ULB left out cannot
-                be claimed after that.
+                @if (eligibilitySummary.lastLetterNeedsAllUlbs !== false) {
+                  <b>{{ eligibilitySummary.remainingUlbCount }}</b> ULB(s) must all be in a claim letter before the last
+                  of your {{ eligibilitySummary.batchSlotsMax }} claim letters can be submitted - any ULB left out
+                  cannot be claimed after that.
+                } @else {
+                  <b>{{ eligibilitySummary.remainingUlbCount }}</b>
+                  {{ eligibilitySummary.remainingUlbCount === 1 ? 'ULB is' : 'ULBs are' }} in no claim letter yet. The
+                  last of your {{ eligibilitySummary.batchSlotsMax }} claim letters can be submitted without
+                  {{ eligibilitySummary.remainingUlbCount === 1 ? 'it' : 'them' }}, but any ULB left out then has no
+                  place for this installment unless a letter is returned.
+                }
               </span>
             </div>
           }
@@ -172,7 +180,7 @@
       @if (summaryTiles().length) {
         <div>
           <app-amount-display-toggle class="mb-2 text-end" />
-          <app-claim-letter-summary-tiles [tiles]="summaryTiles()" />
+          <app-claim-letter-summary-tiles [tiles]="summaryTiles()" [allocation]="summaryAllocation()" />
         </div>
       }
 
