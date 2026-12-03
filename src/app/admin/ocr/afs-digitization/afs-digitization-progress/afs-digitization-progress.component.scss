@@ -42,3 +42,16 @@
 .progress-table {
   font-variant-numeric: tabular-nums;
 }
+
+.detail-scroll {
+  max-height: 480px;
+  overflow: auto;
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #fff;
+    white-space: nowrap;
+  }
+}
