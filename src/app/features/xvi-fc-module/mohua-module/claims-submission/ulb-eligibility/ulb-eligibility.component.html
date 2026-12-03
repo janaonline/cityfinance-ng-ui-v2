@@ -201,7 +201,7 @@
           <button mat-menu-item type="button" class="ue-menu-item" (click)="changeState(s.stateId)">
             <span class="ue-opt">
               <span>{{ s.name }}</span>
-              @if (s.stateId === stateId()) {
+              @if (s.stateId === pickedStateId()) {
                 <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
               }
             </span>
