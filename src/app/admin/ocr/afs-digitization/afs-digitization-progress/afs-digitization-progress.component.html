@@ -45,7 +45,7 @@
       }
       @for (t of d.docTypes; track t.key) {
       <div class="metric">
-        <span>{{ t.label }}</span>
+        <span>{{ docTypeLabel(t.key) }}</span>
         <b>{{ d.totals.counts[t.key] | number }}</b>
       </div>
       }
@@ -54,11 +54,59 @@
     <section class="bg-white border rounded-3 p-3 p-md-4">
       <div class="d-flex align-items-center justify-content-between mb-2">
         <h2 class="h5 mb-0">By year</h2>
-        <button type="button" class="btn btn-sm btn-outline-primary" (click)="toggleNormalized()">
-          {{ normalized() ? 'Show counts' : 'Show share of year' }}
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+          @if (yearOverview()) {
+          <div class="btn-group btn-group-sm" role="group" aria-label="Chart view">
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              [class.active]="effectiveView() === 'overview'"
+              (click)="setChartView('overview')"
+            >
+              Total · Digitized · Failed
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              [class.active]="effectiveView() === 'statement'"
+              (click)="setChartView('statement')"
+            >
+              By statement
+            </button>
+          </div>
+          }
+          @if (effectiveView() === 'overview') {
+          <select class="form-select form-select-sm w-auto" aria-label="Group chart by" (change)="onChartGroupBy($event)">
+            <option value="yearDoc" [selected]="chartGroupBy() === 'yearDoc'">Year, bar per statement</option>
+            <option value="year" [selected]="chartGroupBy() === 'year'">Year, statements combined</option>
+          </select>
+          <select class="form-select form-select-sm w-auto" aria-label="Chart audit type" (change)="onChartAudit($event)">
+            <option value="audited" [selected]="chartAudit() === 'audited'">Audited</option>
+            <option value="unAudited" [selected]="chartAudit() === 'unAudited'">Un-audited</option>
+            <option value="" [selected]="!chartAudit()">All audit types</option>
+          </select>
+          <select class="form-select form-select-sm w-auto" aria-label="Chart year" (change)="onChartYear($event)">
+            <option value="" [selected]="!chartYear()">All years</option>
+            @for (y of chartYears(); track y) {
+            <option [value]="y" [selected]="chartYear() === y">{{ y }}</option>
+            }
+          </select>
+          }
+          @if (effectiveView() === 'statement') {
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="toggleNormalized()">
+            {{ normalized() ? 'Show counts' : 'Show share of year' }}
+          </button>
+          }
+        </div>
       </div>
-      <div class="chart-box"><canvas #chartCanvas aria-label="Digitized files by year and statement type"></canvas></div>
+      <div class="chart-scroll"><div class="chart-box" [style.min-width.px]="chartMinWidth()"><canvas
+          #chartCanvas
+          [attr.aria-label]="
+            effectiveView() === 'overview'
+              ? 'Total, digitized and failed files by year and statement'
+              : 'Digitized files by year and statement type'
+          "
+        ></canvas></div></div>
     </section>
 
     <section class="bg-white border rounded-3 p-3 p-md-4">
@@ -69,7 +117,7 @@
             <tr>
               <th>Year</th>
               @for (t of d.docTypes; track t.key) {
-              <th class="text-end">{{ t.label }}</th>
+              <th class="text-end">{{ docTypeLabel(t.key) }}</th>
               }
               <th class="text-end">Total</th>
             </tr>
@@ -156,7 +204,7 @@
           <select class="form-select form-select-sm w-auto" aria-label="Statement" (change)="onFilter(docTypeFilter, $event)">
             <option value="" [selected]="!docTypeFilter()">All statements</option>
             @for (t of detailDocTypes(); track t.key) {
-            <option [value]="t.key" [selected]="docTypeFilter() === t.key">{{ t.label }}</option>
+            <option [value]="t.key" [selected]="docTypeFilter() === t.key">{{ docTypeLabel(t.key) }}</option>
             }
           </select>
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="resetFilters()">Reset</button>
