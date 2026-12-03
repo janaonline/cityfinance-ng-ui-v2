@@ -824,13 +824,16 @@ describe('ClaimUlbTableComponent', () => {
       expect(component.displayIndexes()).toBe(order);
     });
 
-    it('tells the picker when this is the final batch', () => {
+    it('tells the picker when this is the final batch, and whether the last-letter rule is on', () => {
       fixture.componentRef.setInput('isFinalBatch', true);
+      fixture.componentRef.setInput('lastLetterNeedsAllUlbs', false);
       dialog.open.and.returnValue(dialogRefReturning(undefined));
       component.addRow();
       expect(dialog.open).toHaveBeenCalledWith(
         ClaimLetterUlbPickerDialogComponent,
-        jasmine.objectContaining({ data: jasmine.objectContaining({ isFinalBatch: true }) }),
+        jasmine.objectContaining({
+          data: jasmine.objectContaining({ isFinalBatch: true, lastLetterNeedsAllUlbs: false }),
+        }),
       );
     });
   });

@@ -304,6 +304,14 @@ describe('ClaimLetterService', () => {
 
       expect(result).toEqual({ ...sampleSummary, currentFormStatus: 5 });
     });
+
+    it('sends the count of ULBs left out the State confirmed, only when there is one', () => {
+      service.submit(claimLetterId, 'key-1', 3).subscribe();
+
+      const req = httpMock.expectOne(url);
+      expect(req.request.body).toEqual({ finalPdfSourceKey: 'key-1', confirmedUlbsLeftOut: 3 });
+      req.flush({ success: true, message: 'Submitted.', data: sampleSummary });
+    });
   });
 
   describe('listHistory', () => {

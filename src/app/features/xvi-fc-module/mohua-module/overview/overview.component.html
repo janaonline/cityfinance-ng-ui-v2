@@ -14,7 +14,27 @@
       [claims]="claims()?.overview ?? null"
       (statusPick)="showStatus($event)"
     />
-    <app-ov-states-glance #states [rows]="rows()" [claims]="claims()?.states ?? null" [(filter)]="stateFilter" />
+    <app-ov-states-glance
+      #states
+      [rows]="rows()"
+      [claims]="claims()?.states ?? null"
+      [(filter)]="stateFilter"
+      [(selectedCode)]="selectedCode"
+    />
+    @if (canOpenClaims && eligibilityStateId(); as stateId) {
+      <!-- Checking every ULB is heavy, so it waits until the user scrolls to it. -->
+      @defer (on viewport) {
+        <app-mohua-ulb-eligibility
+          [hostStateId]="stateId"
+          [hostStates]="claims()?.states ?? null"
+          (stateChange)="pickState($event)"
+        />
+      } @placeholder {
+        <section class="ov-eligibility-placeholder" aria-label="Claim eligibility">
+          <h2>Claim eligibility</h2>
+        </section>
+      }
+    }
   } @else if (loading()) {
     <app-mohua-page-loader label="Loading the overview" />
   } @else {

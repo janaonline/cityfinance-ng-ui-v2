@@ -476,6 +476,16 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     );
   });
 
+  it('with the last-letter rule switched off, says the ULBs left out lose their place instead', async () => {
+    await setup(options, { ...baseData, isFinalBatch: true, lastLetterNeedsAllUlbs: false });
+
+    expect(byCy('claim-letter-ulb-picker-final-batch-note')?.textContent?.trim()).toBe(
+      'This is the last place for this installment. ULBs you leave out will have no claim letter for this ' +
+        'installment unless a letter is returned: 1 eligible ULB is not yet added, and 1 ineligible ULB is in no ' +
+        'claim letter.',
+    );
+  });
+
   it('counts a ULB ticked here as added in the final batch note', async () => {
     await setup(options, { ...baseData, isFinalBatch: true });
 

@@ -70,6 +70,19 @@ describe('OverviewStatesGlanceComponent default selection', () => {
   it('has nothing selected when there are no states', () => {
     expect(setup([]).selected()).toBeNull();
   });
+
+  it('selects a state the Overview picks, through the two-way selectedCode', () => {
+    TestBed.configureTestingModule({
+      imports: [OverviewStatesGlanceComponent],
+      providers: [provideRouter([]), provideNoopAnimations()],
+    });
+    const fixture = TestBed.createComponent(OverviewStatesGlanceComponent);
+    fixture.componentRef.setInput('rows', [row('AA', 'notStarted'), row('KA', 'review')]);
+    fixture.componentRef.setInput('selectedCode', 'AA');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selected()?.code).toBe('AA');
+  });
 });
 
 describe('OverviewStatesGlanceComponent claim letter chips', () => {
