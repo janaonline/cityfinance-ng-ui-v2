@@ -90,16 +90,40 @@
           >
           <mat-button-toggle value="ELIGIBLE"
             ><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Eligible
-            <span class="badge rounded-pill cs-tint ms-1 ue-count">{{ d.counts.eligible }}</span></mat-button-toggle
+            <span class="badge rounded-pill cs-tint ms-1 ue-count">{{
+              d.counts.buckets.eligible
+            }}</span></mat-button-toggle
+          >
+          <mat-button-toggle
+            value="EXEMPTION"
+            matTooltip="ULBs with an exemption request (requested, approved or returned), counted here only"
+            ><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Exemption
+            <span class="badge rounded-pill cs-tint ms-1 ue-count">{{
+              d.counts.buckets.exemption
+            }}</span></mat-button-toggle
           >
           <mat-button-toggle value="INELIGIBLE"
             ><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Ineligible
-            <span class="badge rounded-pill cs-tint ms-1 ue-count">{{ d.counts.ineligible }}</span></mat-button-toggle
+            <span class="badge rounded-pill cs-tint ms-1 ue-count">{{
+              d.counts.buckets.ineligible
+            }}</span></mat-button-toggle
           >
         </mat-button-toggle-group>
       </div>
 
       <div class="ue-bar__row">
+        @if (filters().eligibility === 'EXEMPTION') {
+          <button
+            mat-stroked-button
+            type="button"
+            class="ue-pill"
+            [class.ue-pill--on]="filters().exemptionStatus !== null"
+            [matMenuTriggerFor]="exemptionStatusMenu"
+          >
+            Exemption status: <strong>{{ exemptionStatusLabel() }}</strong>
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          </button>
+        }
         <button
           mat-stroked-button
           type="button"
@@ -168,6 +192,29 @@
               <span>{{ o.label }}</span
               ><span class="ue-opt__count">{{ o.count }}</span>
               @if (filters().batch === o.value) {
+                <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
+              }
+            </span>
+          </button>
+        }
+      </div>
+    </mat-menu>
+    <mat-menu #exemptionStatusMenu="matMenu">
+      <div class="ue-menu-list">
+        <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('exemptionStatus', null)">
+          <span class="ue-opt">
+            <span>All</span><span class="ue-opt__count">{{ d.counts.buckets.exemption }}</span>
+            @if (filters().exemptionStatus === null) {
+              <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
+            }
+          </span>
+        </button>
+        @for (s of exemptionStatuses; track s.status) {
+          <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('exemptionStatus', s.status)">
+            <span class="ue-opt">
+              <span>{{ s.label }}</span
+              ><span class="ue-opt__count">{{ exemptionStatusCounts().get(s.status) ?? 0 }}</span>
+              @if (filters().exemptionStatus === s.status) {
                 <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
               }
             </span>
@@ -277,21 +324,33 @@
                   {{ row.censusCode || row.sbCode || '-' }}
                 </td>
                 <td>
+                  @let badge = eligibilityBadge(row);
                   <span
                     class="cs-badge"
-                    [class.cs-badge--good]="row.eligible"
-                    [class.cs-badge--bad]="!row.eligible"
+                    [class.cs-badge--good]="badge === 'ELIGIBLE'"
+                    [class.cs-badge--review]="badge === 'UNDER_REVIEW'"
+                    [class.cs-badge--info]="badge === 'EXEMPTED'"
+                    [class.cs-badge--bad]="badge === 'INELIGIBLE'"
                     [matTooltip]="failedText(row)"
                     [matTooltipDisabled]="row.eligible"
                   >
                     <i
                       class="bi"
-                      [class.bi-check-circle-fill]="row.eligible"
-                      [class.bi-x-circle-fill]="!row.eligible"
+                      [class.bi-check-circle-fill]="badge === 'ELIGIBLE'"
+                      [class.bi-hourglass-split]="badge === 'UNDER_REVIEW'"
+                      [class.bi-shield-check]="badge === 'EXEMPTED'"
+                      [class.bi-x-circle-fill]="badge === 'INELIGIBLE'"
                       aria-hidden="true"
                     ></i>
-                    {{ row.eligible ? 'Eligible' : 'Ineligible' }}
+                    {{ badgeLabels[badge] }}
                   </span>
+                  <!-- A request on an eligible ULB is always its pill; an Ineligible one still says why it is in
+                       the Exemption bucket. -->
+                  @if (badge === 'INELIGIBLE') {
+                    @if (exemptionText(row); as exemption) {
+                      <div class="small text-body-secondary mt-1">{{ exemption }}</div>
+                    }
+                  }
                   @if (hasNoAllocation(row)) {
                     <div class="small text-body-secondary mt-1">No ULB-wise allocation</div>
                   }

@@ -17,6 +17,8 @@ import { AmountDisplayToggleComponent } from '../../../../../shared/components/a
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { findRouteParam } from '../../route-params.util';
 import {
+  ULB_ELIGIBILITY_EXEMPTION_STATUSES,
+  ULB_ELIGIBILITY_FILTERS,
   ULB_ELIGIBILITY_LETTER_STATUSES,
   ULB_ELIGIBILITY_NO_ALLOCATION,
   ULB_ELIGIBILITY_NOT_IN_LETTER,
@@ -43,6 +45,15 @@ const STATUS_ICON: Readonly<Record<string, string>> = {
   'cs-badge--review': 'bi-hourglass-split ue-status--review',
 };
 const DRAFT_STATUS = 2;
+const EXEMPTION_UNDER_REVIEW = 5;
+const EXEMPTION_APPROVED = 7;
+type EligibilityBadge = 'ELIGIBLE' | 'UNDER_REVIEW' | 'EXEMPTED' | 'INELIGIBLE';
+const BADGE_LABELS: Record<EligibilityBadge, string> = {
+  ELIGIBLE: 'Eligible',
+  UNDER_REVIEW: 'Exemption under review',
+  EXEMPTED: 'Exempted',
+  INELIGIBLE: 'Ineligible',
+};
 const DRAFT_ICON = 'bi-pencil-fill ue-status--draft';
 
 /** Singular or plural for the summary: "1 ULB is" / "4 ULBs are". */
@@ -53,6 +64,8 @@ const isAre = (n: number): string => (n === 1 ? 'is' : 'are');
 interface Filters {
   search: string;
   eligibility: UlbEligibilityFilter | null;
+  /** Only inside the Exemption bucket. */
+  exemptionStatus: number | null;
   batch: string | null;
   letterStatus: number | null;
   condition: string | null;
@@ -67,13 +80,18 @@ const SEARCH_MAX_LENGTH = 100;
 const CONDITION_MAX_LENGTH = 64;
 
 function readFilters(q: ParamMap): Filters {
-  const eligibility = q.get('eligibility');
+  const eligibility = ULB_ELIGIBILITY_FILTERS.find((f) => f === q.get('eligibility')) ?? null;
+  const exemptionStatus = Number(q.get('exemptionStatus'));
   const letterStatus = Number(q.get('letterStatus'));
   const page = Number(q.get('page'));
   const batch = q.get('batch');
   return {
     search: (q.get('search') ?? '').slice(0, SEARCH_MAX_LENGTH),
-    eligibility: eligibility === 'ELIGIBLE' || eligibility === 'INELIGIBLE' ? eligibility : null,
+    eligibility,
+    exemptionStatus:
+      eligibility === 'EXEMPTION' && ULB_ELIGIBILITY_EXEMPTION_STATUSES.some((s) => s.status === exemptionStatus)
+        ? exemptionStatus
+        : null,
     batch: batch && BATCH_PATTERN.test(batch) ? batch : null,
     letterStatus: ULB_ELIGIBILITY_LETTER_STATUSES.some((s) => s.status === letterStatus) ? letterStatus : null,
     condition: q.get('condition')?.slice(0, CONDITION_MAX_LENGTH) || null,
@@ -118,6 +136,8 @@ export class UlbEligibilityComponent {
   readonly mohuaRoute = this.route.parent;
   readonly yearId = findRouteParam(this.route.snapshot, 'yearId');
   readonly letterStatuses = ULB_ELIGIBILITY_LETTER_STATUSES;
+  readonly exemptionStatuses = ULB_ELIGIBILITY_EXEMPTION_STATUSES;
+  readonly badgeLabels = BADGE_LABELS;
   readonly notInLetter = ULB_ELIGIBILITY_NOT_IN_LETTER;
   /** Read once on arrival: Back returns to the page the user came from, or to the State's letters when opened directly. */
   readonly cameFromApp = !!this.router.getCurrentNavigation()?.previousNavigation;
@@ -136,6 +156,12 @@ export class UlbEligibilityComponent {
     const f = this.filters();
     return !!(f.search || f.eligibility || f.batch || f.letterStatus !== null || f.condition);
   });
+  readonly exemptionStatusLabel = computed(
+    () => this.exemptionStatuses.find((s) => s.status === this.filters().exemptionStatus)?.label ?? 'All',
+  );
+  readonly exemptionStatusCounts = computed(
+    () => new Map(this.data()?.counts.exemptionStatuses.map((s) => [s.status, s.count]) ?? []),
+  );
   /** The year after the design year starts: ULBs formed after 31 March of it are not part of XVI FC. */
   readonly cutoffYear = computed(() => Number(this.data()?.designYearLabel.split('-')[0]) + 1 || null);
   readonly conditionLabels = computed(() => new Map(this.data()?.conditions.map((c) => [c.key, c.label]) ?? []));
@@ -196,6 +222,20 @@ export class UlbEligibilityComponent {
           : 'Every eligible ULB is in a claim letter.',
       );
     }
+    const exempt = c.buckets.exemption;
+    if (exempt) {
+      const byStatus = this.exemptionStatusCounts();
+      let counted = 0;
+      const parts = this.exemptionStatuses.flatMap((s) => {
+        const n = byStatus.get(s.status) ?? 0;
+        counted += n;
+        return n ? [`${n} ${s.label.toLowerCase()}`] : [];
+      });
+      // Per status, a ULB counts once (the same rows that status filter shows), so the parts can sum past `exempt`.
+      const more = counted > exempt ? ' (a ULB can have more than one)' : '';
+      const requests = `${exempt} ${ulbNoun(exempt)} ${exempt === 1 ? 'has' : 'have'} an exemption request${more}`;
+      bullets.push(`${requests}: ${parts.join(', ')}.`);
+    }
     return { lead, bullets };
   });
 
@@ -220,6 +260,7 @@ export class UlbEligibilityComponent {
             .getUlbEligibility(this.stateId(), this.yearId, {
               search: f.search.trim() || undefined,
               eligibility: f.eligibility ?? undefined,
+              exemptionStatus: f.exemptionStatus ?? undefined,
               batch: f.batch ?? undefined,
               letterStatus: f.letterStatus ?? undefined,
               condition: f.condition ?? undefined,
@@ -270,7 +311,13 @@ export class UlbEligibilityComponent {
       .getStates(this.yearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (result) => this.states.set(result.states.map((s) => ({ stateId: s.stateId, name: s.name }))),
+        // A–Z here; the Claims list it comes from puts States with a received letter first.
+        next: (result) =>
+          this.states.set(
+            result.states
+              .map((s) => ({ stateId: s.stateId, name: s.name }))
+              .sort((a, b) => a.name.localeCompare(b.name)),
+          ),
         // The dropdown then shows only the current State, from the page data.
         error: () => this.states.set([]),
       });
@@ -281,14 +328,44 @@ export class UlbEligibilityComponent {
     this.searchInput$.next(value);
   }
 
-  /** Any filter change goes back to page 1. Empty values leave the URL. */
+  /** Any filter change goes back to page 1. Empty values leave the URL. Leaving a bucket drops its status filter. */
   setFilter(key: FilterKey, value: string | number | null): void {
-    this.navigate({ [key]: value === '' ? null : value, page: null });
+    this.navigate({
+      [key]: value === '' ? null : value,
+      ...(key === 'eligibility' && { exemptionStatus: null }),
+      page: null,
+    });
   }
 
   resetFilters(): void {
     this.clearSearch();
-    this.navigate({ search: null, eligibility: null, batch: null, letterStatus: null, condition: null, page: null });
+    this.navigate({
+      search: null,
+      eligibility: null,
+      exemptionStatus: null,
+      batch: null,
+      letterStatus: null,
+      condition: null,
+      page: null,
+    });
+  }
+
+  /**
+   * As the State's claim letter shows it: "Exemption under review" while any request is with MoHUA, "Exempted" once
+   * approved. A returned request exempts nothing, so its ULB stays Ineligible.
+   */
+  eligibilityBadge(row: UlbEligibilityRow): EligibilityBadge {
+    if (!row.eligible) return 'INELIGIBLE';
+    if (row.exemptionStatuses.includes(EXEMPTION_UNDER_REVIEW)) return 'UNDER_REVIEW';
+    return row.exemptionStatuses.includes(EXEMPTION_APPROVED) ? 'EXEMPTED' : 'ELIGIBLE';
+  }
+
+  /** "Exemption requested", "Exemption approved, returned" (a ULB can have requests for more than one form). */
+  exemptionText(row: UlbEligibilityRow): string | null {
+    const labels = this.exemptionStatuses
+      .filter((s) => row.exemptionStatuses.includes(s.status))
+      .map((s) => s.label.toLowerCase());
+    return labels.length ? `Exemption ${labels.join(', ')}` : null;
   }
 
   goToPage(page: number): void {
