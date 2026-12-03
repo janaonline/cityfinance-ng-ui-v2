@@ -1,15 +1,17 @@
 <section class="landing">
-  <div class="landing__column">
-    <header class="landing__greeting">
+  <header class="landing__greeting">
+    <div class="landing__greeting-in">
+      @if (role()) {
+        <span class="landing__role">{{ role() }}</span>
+      }
       <h1 class="landing__title">Welcome{{ user()?.name ? ', ' + user()?.name : '' }}</h1>
       <p class="landing__subtitle">
         Your account gives you access to all modules below. Each module opens in its own workspace.
       </p>
-      @if (role()) {
-        <span class="landing__role">{{ role() }}</span>
-      }
-    </header>
+    </div>
+  </header>
 
+  <div class="landing__column">
     @for (section of sections(); track $index) {
       <section class="bucket">
         @if (section.title) {
@@ -30,6 +32,7 @@
                 class="card card--{{ card.accent }} card--{{ card.status }}"
                 [class.card--wide]="card.wide"
                 [routerLink]="card.route"
+                [queryParams]="card.queryParams"
               >
                 <ng-container *ngTemplateOutlet="cardBody; context: { $implicit: card }" />
               </a>

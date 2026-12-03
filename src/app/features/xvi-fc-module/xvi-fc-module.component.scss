@@ -1,3 +1,5 @@
+@use '../../../styles/cf-theme' as cf;
+
 :host {
   display: block;
   flex: 1 1 auto;
@@ -43,4 +45,75 @@
   color: var(--color-primary);
 
   position: relative;
+}
+// ─── ULB Data Hub: sign-in page theme ────────────────────────────────────────
+// Only while the ULB Data Hub upload page is open (`cfThemed` in the component): navy menu with
+// the orange accent, roomier aligned rows, and the cool grey wash behind the content.
+:host(.xvifc-shell--cf) {
+  .component-shell,
+  .component-content {
+    background: cf.$wash;
+  }
+
+  .component-menu {
+    // The menu reads all its colours from these variables (styles/_xvi-fc-theme.scss).
+    --nav-surface: #{cf.$navy-2};
+    --nav-on-surface: #fff;
+    --nav-item-color: #e3ecf7;
+    --nav-item-hover-bg: rgba(255, 255, 255, 0.08);
+    --nav-item-active-bg: rgba(255, 255, 255, 0.14);
+    --nav-item-active-border: #{cf.$orange};
+    --nav-bottom-bg: #{cf.$navy-2};
+    --nav-scrollbar-thumb: rgba(255, 255, 255, 0.3);
+    --nav-pattern-dot-color: rgba(255, 255, 255, 0.06);
+    --nav-pattern-ring-color-strong: rgba(255, 255, 255, 0.1);
+    --nav-pattern-ring-color-soft: rgba(255, 255, 255, 0.07);
+    --nav-pattern-sheen-color: rgba(255, 255, 255, 0.04);
+    --nav-pattern-glow-primary: rgba(64, 150, 235, 0.35);
+    --nav-pattern-glow-secondary: rgba(18, 110, 205, 0.3);
+    // The collapse tab uses the primary pair.
+    --color-primary: #{cf.$navy-2};
+    --color-primary-accent: #fff;
+
+    font-family: cf.$sans;
+
+    // Item rows: even padding, a real gap between icon and label, icon and text on one line.
+    ::ng-deep a.menu-item {
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 4px;
+      border-left: 3px solid transparent;
+      font-size: 0.9rem;
+      font-weight: 500;
+      line-height: 1.3;
+
+      i {
+        flex-shrink: 0;
+        width: 18px;
+        font-size: 1rem;
+        line-height: 1;
+        text-align: center;
+      }
+
+      &.active {
+        border-left-color: cf.$orange;
+        font-weight: 600;
+        color: #fff;
+      }
+
+      &.icon-only {
+        justify-content: center;
+        padding: 10px 0;
+      }
+    }
+
+    ::ng-deep .menu-icon-wrap {
+      align-items: center;
+    }
+
+    ::ng-deep .menu-header {
+      padding: 14px 12px 6px;
+      color: #a9bfd9;
+    }
+  }
 }

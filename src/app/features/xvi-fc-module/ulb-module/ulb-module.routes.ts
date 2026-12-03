@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { uploadDocumentsDeactivateGuard } from './ulb-forms/upload-documents/upload-documents-deactivate.guard';
 import { durDeactivateGuard } from './ulb-forms/dur/dur-deactivate.guard';
+import { dataSubmissionGuard } from './data-submission/data-submission.guard';
 
 export const ULB_ROUTES: Routes = [
   {
@@ -21,6 +22,12 @@ export const ULB_ROUTES: Routes = [
         loadComponent: () => import('../../dalgo/dalgo.component').then((m) => m.DalgoComponent),
       },
       {
+        path: 'data-submission',
+        canActivate: [dataSubmissionGuard],
+        loadComponent: () =>
+          import('./data-submission/data-submission.component').then((m) => m.DataSubmissionComponent),
+      },
+      {
         path: 'support-hours',
         loadComponent: () => import('./support-hours/support-hours.component').then((m) => m.SupportHoursComponent),
       },
@@ -31,9 +38,7 @@ export const ULB_ROUTES: Routes = [
       {
         path: 'document-upload-guide',
         loadComponent: () =>
-          import('./document-upload-guide/document-upload-guide.component').then(
-            (m) => m.DocumentUploadGuideComponent,
-          ),
+          import('./document-upload-guide/document-upload-guide.component').then((m) => m.DocumentUploadGuideComponent),
       },
       {
         path: 'ulb-forms',
@@ -77,9 +82,7 @@ export const ULB_ROUTES: Routes = [
       {
         path: 'roles-teams-unified-view',
         loadComponent: () =>
-          import('./roles-teams-overview/roles-teams-overview.component').then(
-            (m) => m.UlbRolesTeamsOverviewComponent,
-          ),
+          import('./roles-teams-overview/roles-teams-overview.component').then((m) => m.UlbRolesTeamsOverviewComponent),
       },
       {
         path: '**',

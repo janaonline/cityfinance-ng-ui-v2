@@ -158,8 +158,9 @@
         @if (!isAuthResolved) {
           <button class="btn btn-cfPrimary fw-bold" type="button" disabled>Checking session...</button>
         }
-        @if (isAuthResolved && !isLoggedIn) {
-          <!-- TS-1262: one unified sign-in page, no more per-portal menu. -->
+        <!-- TS-1262: one unified sign-in page, no more per-portal menu. Not on that page itself,
+             which has its own Sign in button. -->
+        @if (isAuthResolved && !isLoggedIn && !isOnLoginPage) {
           <a class="btn btn-cfPrimary fw-bold" routerLink="/auth/login"> Sign In </a>
         }
         @if (isAuthResolved && isLoggedIn) {

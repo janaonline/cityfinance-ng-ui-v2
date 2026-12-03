@@ -12,7 +12,7 @@ import { RouterLink } from '@angular/router';
   imports: [RouterLink],
   template: `
     <section class="stub">
-      <h1>Municipal Data Hub</h1>
+      <h1>ULB Data Hub</h1>
       <p>This module is being built. State and ULB-level municipal finance data will appear here.</p>
       <a routerLink="/">&larr; Back to home</a>
     </section>

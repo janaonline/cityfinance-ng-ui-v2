@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Login_Logout } from '../../core/util/logout.util';
 import { SideBarModel } from '../../shared/components/side-menu';
 import { filterDataHubItem } from '../dalgo/dalgo-menu.util';
+import { withDataSubmissionItem } from './ulb-module/data-submission/data-submission-menu.util';
 import { XviFcSideMenuApiService } from './xvi-fc-side-menu.service';
 import { ROLES, Roles, XVIFC_LANDING_ROUTE, XvifcYearId } from './xvi-fc-side-menu.config';
 
@@ -202,9 +203,11 @@ export class XvifcModuleService {
     this.isSideMenuLoading.set(true);
 
     try {
-      const menu = filterDataHubItem(
-        await this.buildSideMenuItems(context),
-        this.authService.getCurrentUserSnapshot(),
+      const user = this.authService.getCurrentUserSnapshot();
+      const menu = withDataSubmissionItem(
+        filterDataHubItem(await this.buildSideMenuItems(context), user),
+        user,
+        context.yearId,
       );
       this.sideMenuModel.set({
         ...menu,
@@ -220,7 +223,10 @@ export class XvifcModuleService {
       });
     } catch (error) {
       console.error('Failed to load side menu', error);
-      this.sideMenuModel.set(EMPTY_SIDE_MENU_MODEL);
+      // The ULB Data Hub item is added here, not by the API, so a data-submission ULB keeps it.
+      this.sideMenuModel.set(
+        withDataSubmissionItem(EMPTY_SIDE_MENU_MODEL, this.authService.getCurrentUserSnapshot(), context.yearId),
+      );
     } finally {
       this.isSideMenuLoading.set(false);
     }

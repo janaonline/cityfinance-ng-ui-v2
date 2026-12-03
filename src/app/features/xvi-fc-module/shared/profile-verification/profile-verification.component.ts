@@ -11,7 +11,14 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { EMPTY, Subscription, filter, fromEvent, switchMap } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, Validators, FormControlStatus, AbstractControl, ValidationErrors } from '@angular/forms';
+import {
+  ReactiveFormsModule,
+  FormBuilder,
+  Validators,
+  FormControlStatus,
+  AbstractControl,
+  ValidationErrors,
+} from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -27,6 +34,7 @@ import {
   noMongoOperators,
 } from '../../../../auth/validators/auth-security.validators';
 import { buildXvifcFeatureLink, Roles } from '../../xvi-fc-side-menu.config';
+import { resolveXvifcLandingPage, XVIFC_NEXT_PARAM } from '../xvifc-next-page';
 import { PageErrorStateComponent } from '../page-error-state/page-error-state.component';
 
 /** 'mohua' is the flow for every national role (no state or ULB of its own): MoHUA, PMU and DoE. */
@@ -101,32 +109,36 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
   private static readonly PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@#$%^&*!])/;
 
   readonly commissionerForm = this.fb.nonNullable.group({
-    commissionerName: ['', [
-      Validators.required,
-      Validators.maxLength(100),
-      Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
-      noHtmlOrScript,
-      noMongoOperators,
-    ]],
+    commissionerName: [
+      '',
+      [
+        Validators.required,
+        Validators.maxLength(100),
+        Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
+        noHtmlOrScript,
+        noMongoOperators,
+      ],
+    ],
     commissionerEmail: ['', [Validators.required, Validators.email, ...IDENTIFIER_SECURITY_VALIDATORS]],
     commissionerConatactNumber: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]],
   });
 
   readonly accountantForm = this.fb.nonNullable.group({
-    accountantName: ['', [
-      Validators.required,
-      Validators.minLength(2),
-      Validators.maxLength(100),
-      Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
-      noHtmlOrScript,
-      noMongoOperators,
-    ]],
-    accountantEmail: ['', [
-      Validators.required,
-      Validators.email,
-      Validators.maxLength(254),
-      ...IDENTIFIER_SECURITY_VALIDATORS,
-    ]],
+    accountantName: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(100),
+        Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
+        noHtmlOrScript,
+        noMongoOperators,
+      ],
+    ],
+    accountantEmail: [
+      '',
+      [Validators.required, Validators.email, Validators.maxLength(254), ...IDENTIFIER_SECURITY_VALIDATORS],
+    ],
     accountantConatactNumber: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]],
   });
 
@@ -171,11 +183,14 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
 
   readonly passwordForm = this.fb.nonNullable.group(
     {
-      newPassword: ['', [
-        Validators.required,
-        Validators.minLength(8),
-        Validators.pattern(ProfileVerificationComponent.PASSWORD_PATTERN),
-      ]],
+      newPassword: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(8),
+          Validators.pattern(ProfileVerificationComponent.PASSWORD_PATTERN),
+        ],
+      ],
       confirmPassword: ['', [Validators.required]],
     },
     { validators: this.passwordsMatch },
@@ -185,41 +200,48 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
     initialValue: this.passwordForm.status as FormControlStatus,
   });
 
-  readonly canSetNewPassword = computed(
-    () => this._passwordFormStatus() === 'VALID' && !this.isSaving(),
-  );
+  readonly canSetNewPassword = computed(() => this._passwordFormStatus() === 'VALID' && !this.isSaving());
 
   readonly stateForm = this.fb.nonNullable.group({
-    firstName: ['', [
-      Validators.required,
-      Validators.minLength(2),
-      Validators.maxLength(50),
-      Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
-      noHtmlOrScript,
-      noMongoOperators,
-    ]],
-    lastName: ['', [
-      Validators.required,
-      Validators.minLength(2),
-      Validators.maxLength(50),
-      Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
-      noHtmlOrScript,
-      noMongoOperators,
-    ]],
+    firstName: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(50),
+        Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
+        noHtmlOrScript,
+        noMongoOperators,
+      ],
+    ],
+    lastName: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(2),
+        Validators.maxLength(50),
+        Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
+        noHtmlOrScript,
+        noMongoOperators,
+      ],
+    ],
     email: [{ value: '', disabled: true }],
     mobile: ['', [Validators.pattern(/^[6-9]\d{9}$/), noHtmlOrScript, noMongoOperators]],
-    designation: ['', [
-      Validators.maxLength(100),
-      Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
-      noHtmlOrScript,
-      noMongoOperators,
-    ]],
+    designation: [
+      '',
+      [
+        Validators.maxLength(100),
+        Validators.pattern(ProfileVerificationComponent.NAME_PATTERN),
+        noHtmlOrScript,
+        noMongoOperators,
+      ],
+    ],
   });
 
   get fullName(): string {
     const f = this.stateForm.value.firstName ?? '';
     const l = this.stateForm.value.lastName ?? '';
-    return (f + (f && l ? ' ' : '') + l) || '—';
+    return f + (f && l ? ' ' : '') + l || '—';
   }
 
   private readonly _stateFormStatus = toSignal(this.stateForm.statusChanges, {
@@ -290,7 +312,8 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
   private loadUlbContacts(): void {
     this.isLoading.set(true);
     this.loadError.set('');
-    this.profileService.getProfileContacts(this.userId)
+    this.profileService
+      .getProfileContacts(this.userId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (contacts) => {
@@ -360,7 +383,8 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
     this.sendingOtp.set(true);
     this.errorMsg.set('');
 
-    this.profileService.sendProfileOtp(email)
+    this.profileService
+      .sendProfileOtp(email)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ sent }) => {
@@ -437,7 +461,9 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
           }
           this.markVerifiedInStorage();
           this.snackBar.open('Profile saved successfully!', 'Close', {
-            duration: 3000, horizontalPosition: 'center', verticalPosition: 'top',
+            duration: 3000,
+            horizontalPosition: 'center',
+            verticalPosition: 'top',
             panelClass: ['snack-success'],
           });
           void this.navigateToHome();
@@ -457,11 +483,17 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
       firstName,
       lastName,
       email: (user['email'] as string) ?? '',
-      mobile: ((user['mobile'] as string) ?? ''),
+      mobile: (user['mobile'] as string) ?? '',
       designation: (user['designation'] as string) ?? '',
     };
     this.stateProfile.set(profile);
-    this.stateForm.patchValue({ firstName, lastName, email: profile.email, mobile: profile.mobile, designation: profile.designation });
+    this.stateForm.patchValue({
+      firstName,
+      lastName,
+      email: profile.email,
+      mobile: profile.mobile,
+      designation: profile.designation,
+    });
     this.stateForm.markAllAsTouched();
     this.isLoading.set(false);
   }
@@ -499,16 +531,20 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
       // the form — the form is locked during this step, but this stays correct even if that ever
       // regresses, and avoids checking the code against a different email than it was issued for.
       const nodalOfficerEmail = this.otpEmail();
-      if (!this.userId) { this.errorMsg.set('Session expired. Please log in again.'); return; }
+      if (!this.userId) {
+        this.errorMsg.set('Session expired. Please log in again.');
+        return;
+      }
       this.isSaving.set(true);
       this.errorMsg.set('');
 
-      this.profileService.verifyProfileOtp(nodalOfficerEmail, otp)
+      this.profileService
+        .verifyProfileOtp(nodalOfficerEmail, otp)
         .pipe(
           switchMap(({ verified }) => {
             if (!verified) {
               this.isSaving.set(false);
-              this.errorMsg.set('Invalid or expired OTP. Please check the Nodal Officer\'s email and try again.');
+              this.errorMsg.set("Invalid or expired OTP. Please check the Nodal Officer's email and try again.");
               return EMPTY;
             }
             // The backend requires this save token as proof OTP verification actually happened —
@@ -532,8 +568,14 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
     }
 
     const email = this.stateProfile()?.email ?? '';
-    if (!email) { this.errorMsg.set('No email address found. Please log in again.'); return; }
-    if (!this.userId) { this.errorMsg.set('Session expired. Please log in again.'); return; }
+    if (!email) {
+      this.errorMsg.set('No email address found. Please log in again.');
+      return;
+    }
+    if (!this.userId) {
+      this.errorMsg.set('Session expired. Please log in again.');
+      return;
+    }
 
     const { firstName, lastName, mobile, designation } = this.stateForm.getRawValue();
     const name = [firstName, lastName].filter(Boolean).join(' ');
@@ -544,7 +586,13 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
       // MOHUA: verified but doesn't redisplay the profile or restore name/mobile/designation into
       // localStorage afterward — only STATE does that (preserved as-is, not unified).
       this.verifyOtpThenSaveProfile({
-        email, otp, name, firstName, lastName, mobile, designation,
+        email,
+        otp,
+        name,
+        firstName,
+        lastName,
+        mobile,
+        designation,
         extraSaveFields: { isXviFcdeleted: false },
         successMessage: 'Email verified successfully!',
         updateStateProfileAfterSave: false,
@@ -554,7 +602,13 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
 
     // STATE
     this.verifyOtpThenSaveProfile({
-      email, otp, name, firstName, lastName, mobile, designation,
+      email,
+      otp,
+      name,
+      firstName,
+      lastName,
+      mobile,
+      designation,
       successMessage: 'Profile verified successfully!',
       updateStateProfileAfterSave: true,
     });
@@ -578,61 +632,81 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
     successMessage: string;
     updateStateProfileAfterSave: boolean;
   }): void {
-    const { email, otp, name, firstName, lastName, mobile, designation, extraSaveFields, successMessage, updateStateProfileAfterSave } = options;
+    const {
+      email,
+      otp,
+      name,
+      firstName,
+      lastName,
+      mobile,
+      designation,
+      extraSaveFields,
+      successMessage,
+      updateStateProfileAfterSave,
+    } = options;
 
-    this.profileService.verifyProfileOtp(email, otp).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      filter(({ verified }) => {
-        if (!verified) {
-          this.isSaving.set(false);
-          this.errorMsg.set('Invalid or expired OTP. Please check your email and try again.');
-        }
-        return verified;
-      }),
-      switchMap(() => this.profileService.issueProfileSaveToken(this.userId)),
-      filter(({ token }) => {
-        if (!token) {
-          this.isSaving.set(false);
-          this.errorMsg.set('Could not secure save session. Please verify your email again.');
-        }
-        return token.length > 0;
-      }),
-    ).subscribe({
-      next: ({ token }) => {
-        if (this.isNewUser()) {
-          this.isSaving.set(false);
-          this.profileSaveToken = token;
-          this.passwordStep.set(true);
-          return;
-        }
-        this.profileService.saveStateProfile(this.userId, { name, mobile, designation }, token, extraSaveFields)
-          .pipe(takeUntilDestroyed(this.destroyRef))
-          .subscribe({
-            next: ({ ok }) => {
-              if (!ok) {
-                this.isSaving.set(false);
-                this.errorMsg.set('Profile save failed. Please try again.');
-                return;
-              }
-              if (updateStateProfileAfterSave) {
-                this.stateProfile.set({ name, firstName, lastName, mobile, designation, email });
-                this.markVerifiedInStorage({ name, mobile, designation });
-              } else {
-                this.markVerifiedInStorage();
-              }
-              this.snackBar.open(successMessage, 'Close', {
-                duration: 3000, horizontalPosition: 'center', verticalPosition: 'top',
-                panelClass: ['snack-success'],
-              });
-              void this.navigateToHome();
-            },
-          });
-      },
-    });
+    this.profileService
+      .verifyProfileOtp(email, otp)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        filter(({ verified }) => {
+          if (!verified) {
+            this.isSaving.set(false);
+            this.errorMsg.set('Invalid or expired OTP. Please check your email and try again.');
+          }
+          return verified;
+        }),
+        switchMap(() => this.profileService.issueProfileSaveToken(this.userId)),
+        filter(({ token }) => {
+          if (!token) {
+            this.isSaving.set(false);
+            this.errorMsg.set('Could not secure save session. Please verify your email again.');
+          }
+          return token.length > 0;
+        }),
+      )
+      .subscribe({
+        next: ({ token }) => {
+          if (this.isNewUser()) {
+            this.isSaving.set(false);
+            this.profileSaveToken = token;
+            this.passwordStep.set(true);
+            return;
+          }
+          this.profileService
+            .saveStateProfile(this.userId, { name, mobile, designation }, token, extraSaveFields)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              next: ({ ok }) => {
+                if (!ok) {
+                  this.isSaving.set(false);
+                  this.errorMsg.set('Profile save failed. Please try again.');
+                  return;
+                }
+                if (updateStateProfileAfterSave) {
+                  this.stateProfile.set({ name, firstName, lastName, mobile, designation, email });
+                  this.markVerifiedInStorage({ name, mobile, designation });
+                } else {
+                  this.markVerifiedInStorage();
+                }
+                this.snackBar.open(successMessage, 'Close', {
+                  duration: 3000,
+                  horizontalPosition: 'center',
+                  verticalPosition: 'top',
+                  panelClass: ['snack-success'],
+                });
+                void this.navigateToHome();
+              },
+            });
+        },
+      });
   }
 
   onSetNewPassword(): void {
-    if (this.passwordForm.invalid) { this.passwordForm.markAllAsTouched(); return; }
+    if (this.passwordForm.invalid) {
+      this.passwordForm.markAllAsTouched();
+      return;
+    }
     const { newPassword } = this.passwordForm.getRawValue();
     const { firstName, lastName, mobile, designation } = this.stateForm.getRawValue();
     const name = [firstName, lastName].filter(Boolean).join(' ');
@@ -643,14 +717,21 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
     const token = this.profileSaveToken;
 
     if (this.role === 'mohua') {
-      this.profileService.setNewPassword(newPassword, token, { name, mobile, designation })
+      this.profileService
+        .setNewPassword(newPassword, token, { name, mobile, designation })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: ({ ok }) => {
-            if (!ok) { this.isSaving.set(false); this.errorMsg.set('Failed to set password. Please try again.'); return; }
+            if (!ok) {
+              this.isSaving.set(false);
+              this.errorMsg.set('Failed to set password. Please try again.');
+              return;
+            }
             this.markVerifiedInStorage({ name, mobile, designation });
             this.snackBar.open('Password set! Welcome to CityFinance.', 'Close', {
-              duration: 3000, horizontalPosition: 'center', verticalPosition: 'top',
+              duration: 3000,
+              horizontalPosition: 'center',
+              verticalPosition: 'top',
               panelClass: ['snack-success'],
             });
             void this.navigateToHome();
@@ -660,15 +741,22 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
     }
 
     // STATE: set password + save profile fields in one call (single-use token)
-    this.profileService.setNewPassword(newPassword, token, { name, mobile, designation })
+    this.profileService
+      .setNewPassword(newPassword, token, { name, mobile, designation })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ ok }) => {
-          if (!ok) { this.isSaving.set(false); this.errorMsg.set('Failed to set password. Please try again.'); return; }
+          if (!ok) {
+            this.isSaving.set(false);
+            this.errorMsg.set('Failed to set password. Please try again.');
+            return;
+          }
           this.stateProfile.set({ name, firstName, lastName, mobile, designation, email });
           this.markVerifiedInStorage({ name, mobile, designation });
           this.snackBar.open('Profile verified successfully!', 'Close', {
-            duration: 3000, horizontalPosition: 'center', verticalPosition: 'top',
+            duration: 3000,
+            horizontalPosition: 'center',
+            verticalPosition: 'top',
             panelClass: ['snack-success'],
           });
           void this.navigateToHome();
@@ -715,7 +803,9 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
         const user = JSON.parse(raw) as { isXVIFCProfileVerified?: boolean };
         return user.isXVIFCProfileVerified === true;
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return false;
   }
 
@@ -734,15 +824,18 @@ export class ProfileVerificationComponent implements OnInit, OnDestroy {
         }
         localStorage.setItem('userData', JSON.stringify(user));
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   private navigateToHome(): Promise<boolean> {
     if (this.role === 'mohua') {
       return this.router.navigate(['/xvifc', this.year], { replaceUrl: true });
     }
+    const next = this.route.snapshot.queryParamMap.get(XVIFC_NEXT_PARAM);
     return this.router.navigate(
-      buildXvifcFeatureLink(this.routeRole, this.entityId, this.year, 'overview'),
+      buildXvifcFeatureLink(this.routeRole, this.entityId, this.year, resolveXvifcLandingPage(next)),
       { replaceUrl: true },
     );
   }

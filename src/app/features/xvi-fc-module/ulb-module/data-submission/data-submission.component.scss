@@ -1,0 +1,402 @@
+@use '../../styles/shared-layout' as layout;
+@use '../../../../../styles/cf-theme' as cf;
+
+:host {
+  @include layout.form-layout;
+
+  display: block;
+  min-height: 100%;
+  background: cf.$wash;
+  font-family: cf.$sans;
+}
+
+// Sign-in page theme (navy + one orange accent); see src/styles/_cf-theme.scss.
+$ink: cf.$ink;
+$muted: cf.$muted;
+$line: cf.$line;
+$navy: cf.$navy;
+$orange: #b85a0b;
+
+.hub {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-block: 16px;
+}
+
+.hub__header {
+  @include cf.hero-band;
+
+  padding: 28px 32px;
+  border-radius: 14px;
+}
+
+.hub__title {
+  margin: 0 0 6px;
+  font-family: cf.$serif;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #fff;
+}
+
+.hub__subtitle {
+  margin: 0;
+  font-size: 15px;
+  color: #cfdcec;
+}
+
+.hub__dot {
+  margin: 0 8px;
+}
+
+.hub__note {
+  margin: 0;
+  font-size: 14px;
+  color: $muted;
+}
+
+.deadline {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 24px;
+  background: cf.$orange-bg;
+  border: 1px solid #f3c9a0;
+  border-radius: 12px;
+}
+
+.deadline__icon {
+  font-size: 26px;
+  color: $orange;
+}
+
+.deadline__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.deadline__label {
+  font-size: 14px;
+  color: $ink;
+}
+
+.deadline__date {
+  font-size: 26px;
+  font-weight: 700;
+  color: $ink;
+}
+
+.deadline__left {
+  font-size: 15px;
+  font-weight: 700;
+  color: $orange;
+  white-space: nowrap;
+}
+
+.periods {
+  background: #fff;
+  border: 1px solid $line;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(15, 27, 45, 0.06),
+    0 8px 24px -12px rgba(15, 27, 45, 0.12);
+}
+
+.periods__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid $line;
+}
+
+.periods__title {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 700;
+  color: $ink;
+}
+
+.periods__count {
+  margin: 0;
+  font-size: 14px;
+  color: $muted;
+}
+
+.period {
+  padding: 16px 24px;
+
+  & + & {
+    border-top: 1px solid $line;
+  }
+}
+
+.period__main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.period__info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 180px;
+}
+
+.period__label {
+  font-size: 16px;
+  font-weight: 700;
+  color: $ink;
+}
+
+.period__sub {
+  font-size: 14px;
+  color: $muted;
+}
+
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 5px 12px;
+
+  &--NOT_UPLOADED {
+    color: #5b6b7f;
+    background: cf.$wash;
+  }
+
+  &--UPLOADED {
+    color: #1f6b3f;
+    background: #e5f1e8;
+  }
+
+  &--ISSUES_FOUND {
+    color: #b42318;
+    background: #fdecea;
+  }
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: $ink;
+  background: #fff;
+  border: 1px solid #c9d3df;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+
+  &:hover:not([disabled]):not(.is-busy) {
+    background: cf.$navy-tint;
+    border-color: #9fb3cb;
+    color: $navy;
+  }
+
+  &:focus-within,
+  &:focus-visible {
+    @include cf.focus-ring;
+  }
+
+  &[disabled],
+  &.is-busy {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}
+
+.period__upload {
+  min-width: 150px;
+  justify-content: center;
+  // The main action on each row: solid navy, like the sign-in button.
+  color: #fff;
+  background: $navy;
+  border-color: $navy;
+
+  &:hover:not([disabled]):not(.is-busy) {
+    color: #fff;
+    background: cf.$navy-2;
+    border-color: cf.$navy-2;
+  }
+
+}
+
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: $navy;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.alert-line {
+  margin: 0;
+  padding: 10px 24px;
+  font-size: 14px;
+
+  &--error {
+    color: #b42318;
+  }
+}
+
+.hub__loading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// Full-screen block while an upload is checked/validated: no other year can be touched meanwhile.
+.page-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(244, 246, 249, 0.72);
+  backdrop-filter: blur(2px);
+  cursor: progress;
+  animation: page-blocker-in 150ms ease-out;
+}
+
+.page-blocker__card {
+  max-width: 420px;
+  padding: 28px 32px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid $line;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(3, 24, 48, 0.18), 0 28px 56px -16px rgba(3, 24, 48, 0.4);
+}
+
+.page-blocker__spinner {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: $navy;
+}
+
+.page-blocker__title {
+  margin: 16px 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: $ink;
+  overflow-wrap: anywhere;
+}
+
+.page-blocker__detail {
+  margin: 0;
+  font-size: 14px;
+  color: $muted;
+}
+
+@keyframes page-blocker-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.result {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &--success {
+    background: #e5f1e8;
+    color: #1f4d33;
+  }
+
+  &--warning {
+    background: cf.$orange-bg;
+    color: #7a3a10;
+  }
+
+  &--error {
+    background: #fdecea;
+    color: #7a1d14;
+  }
+}
+
+.result__message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.result__issues {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.result__report {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.result__hint {
+  font-size: 13px;
+}
+
+.btn-report {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: $navy;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+
+  &:hover {
+    background: cf.$navy-2;
+  }
+
+  &:focus-visible {
+    @include cf.focus-ring;
+  }
+}
+
+.result__rule,
+.result__cell {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.07);
+}

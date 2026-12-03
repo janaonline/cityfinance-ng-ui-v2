@@ -1,415 +1,295 @@
-<div class="bg-white xvifc-theme">
-  <div class="row g-0">
-    <!-- ═══ LEFT: Info Panel ════════════════════════════════════════════════════ -->
-    <div class="col-12 col-lg-6 d-none d-lg-block">
-      <div class="login-left position-relative d-flex align-items-stretch" [class.h-100]="!showOnboardingSection()"
-        [class.overflow-hidden]="!showOnboardingSection()" [class.login-left--light]="showOnboardingSection()">
-        <!-- z-index: 1 keeps content above the decorative layer -->
-        @if (showOnboardingSection()) {
-        <!-- ═══ 16thFC hero panel ══════════════════════════════════════════════════ -->
-        <div class="d-flex flex-column position-relative w-100 p-5" style="z-index: 1">
-          <p class="hero-eyebrow-light fw-bold mb-2">16th Finance Commission Grant Management System</p>
-          <h1 class="hero-title-light fw-bold m-0">
-            &#8377;{{ heroAmount }} crore is on its way to {{ heroUlbCount }} Indian cities.
-          </h1>
-          <p class="hero-desc-light mt-2 mb-0">
-            This is the portal that moves it, checks it and publishes it. cityfinance.in is MoHUA's grant
-            management system for the XVI-FC award &mdash; the single place where ULBs, State Urban Development
-            Departments and the Ministry exchange claims, approvals and utilisation data.
+<div class="lv3">
+  <!-- ═══ Ticker: right-to-left, pauses on hover/focus ════════════════════════ -->
+  <div class="lv3-ticker" role="region" aria-label="Highlights">
+    <div class="lv3-ticker__track">
+      @for (copy of tickerCopies; track $index) {
+        <span class="lv3-ticker__item" [attr.aria-hidden]="copy || null">
+          <span class="lv3-ticker__tag lv3-ticker__tag--live"><i></i>LIVE</span>
+          <span class="lv3-ticker__lead">States with Real-Time Data on the Municipal Finance Data Hub:</span>
+          <span>
+            @for (state of tickerStates; track state) {
+              <b class="lv3-ticker__state">{{ state }}</b>
+              <span class="lv3-ticker__sep">{{ $last ? '.' : $index === $count - 2 ? ' and ' : ', ' }}</span>
+            }
+          </span>
+        </span>
+        <span class="lv3-ticker__item" [attr.aria-hidden]="copy || null">
+          <span class="lv3-ticker__tag">CoP</span>
+          <a
+            class="lv3-ticker__lead"
+            [href]="copRegisterUrl"
+            [attr.tabindex]="copy ? -1 : null"
+            (click)="onLink($event, copRegisterUrl)"
+            >CoP – Community of Practitioners:</a
+          >
+          Community of Practitioners of Municipal Finance for capacity support to ULBs.
+        </span>
+      }
+    </div>
+  </div>
+
+  <!-- ═══ Hero: platform intro + sign-in card, on the navy band ═══════════════ -->
+  <div class="lv3-hero">
+    <div class="lv3-rings" aria-hidden="true">
+      <span class="rg-a"></span><span class="rg-b"></span><span class="rg-c"></span><span class="rg-d"></span>
+    </div>
+
+    <div class="lv3-shell">
+      <section class="lv3-intro">
+        <h1 class="lv3-intro__title">Interactive Municipal Finance Data Hub</h1>
+        <p class="lv3-intro__lead">
+          One stop destination for ULBs, States, MoHUA and the Municipal Finance Community of Practitioners to share
+          &amp; publish data, share experiences and develop Municipal Finance capacities together.
+        </p>
+
+        <div class="lv3-mods" aria-label="Modules">
+          @for (module of heroModules; track module.title) {
+            <div class="lv3-mod">
+              <ng-container [ngTemplateOutlet]="moduleBody" [ngTemplateOutletContext]="{ $implicit: module }" />
+            </div>
+          }
+        </div>
+      </section>
+
+      <div class="lv3-card">
+        <h2 class="lv3-card__title">Sign in</h2>
+        <p class="lv3-card__sub">{{ cardSubtitle() }}</p>
+
+        <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+          <div class="lv3-field">
+            <label class="lv3-label" for="loginRole">Your role</label>
+            <div class="lv3-select">
+              <select
+                id="loginRole"
+                class="lv3-input"
+                formControlName="role"
+                [class.lv3-input--placeholder]="!selectedRole()"
+                [class.lv3-input--invalid]="hasControlError('role')"
+                (change)="onRoleChange()"
+              >
+                <option value="" disabled>Select role</option>
+                @for (role of roleOptions; track role.label) {
+                  <option [value]="role.id" [disabled]="role.disabled">{{ role.label }}</option>
+                }
+              </select>
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </div>
+            @if (hasControlError('role', 'required')) {
+              <p class="lv3-field__error">Select your role.</p>
+            }
+          </div>
+
+          <div class="lv3-field">
+            <label class="lv3-label" for="loginIdentifier">{{ identifierLabel() }}</label>
+            <input
+              id="loginIdentifier"
+              class="lv3-input"
+              formControlName="identifier"
+              [type]="identifierType()"
+              [placeholder]="identifierPlaceholder()"
+              [attr.inputmode]="identifierInputMode()"
+              [attr.autocomplete]="identifierAutocomplete()"
+              [class.lv3-input--invalid]="!!identifierError()"
+            />
+            @if (identifierError(); as message) {
+              <p class="lv3-field__error">{{ message }}</p>
+            }
+          </div>
+
+          <div class="lv3-field">
+            <div class="lv3-label-row">
+              <label class="lv3-label" for="loginPassword">Password</label>
+              <a class="lv3-forgot" href="/auth/reset-password" (click)="onForgotPassword($event)">Forgot password?</a>
+            </div>
+            <div class="lv3-password">
+              <input
+                id="loginPassword"
+                class="lv3-input"
+                formControlName="password"
+                placeholder="••••••••"
+                autocomplete="current-password"
+                [type]="isPasswordVisible ? 'text' : 'password'"
+                [class.lv3-input--invalid]="!!passwordError()"
+              />
+              <button
+                type="button"
+                class="lv3-password__toggle"
+                (click)="togglePasswordVisibility()"
+                [attr.aria-label]="isPasswordVisible ? 'Hide password' : 'Show password'"
+              >
+                <i class="bi" [class.bi-eye]="!isPasswordVisible" [class.bi-eye-slash]="isPasswordVisible"></i>
+              </button>
+            </div>
+            @if (passwordError(); as message) {
+              <p class="lv3-field__error">{{ message }}</p>
+            }
+          </div>
+
+          @if (errorMessage()) {
+            <div class="lv3-error" role="alert">
+              <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+
+          <button type="submit" class="lv3-btn" [disabled]="isSubmitting()">
+            @if (isSubmitting()) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Signing in…
+            } @else {
+              <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Sign in
+            }
+          </button>
+        </form>
+
+        @if (captchaEnabled) {
+          <p class="lv3-captcha">
+            Protected by reCAPTCHA —
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy</a> &amp;
+            <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms</a>
           </p>
-
-          <div class="d-flex flex-column align-items-start gap-2 mt-4">
-            <a href="#explore-xvifc-data" class="hero-action-btn d-flex align-items-center gap-2 text-decoration-none"
-              (click)="scrollToExplore($event)">
-              <i class="bi bi-bar-chart-fill"></i>
-              Explore the XVI FC Data
-            </a>
-            <button type="button" class="hero-action-btn d-flex align-items-center gap-2"
-              (click)="openReferenceDocuments()">
-              <i class="bi bi-file-earmark-text"></i>
-              Reference Documents
-            </button>
-            <a [href]="heroGuidelinesUrl" target="_blank" rel="noopener"
-              class="hero-action-btn d-flex align-items-center gap-2 text-decoration-none">
-              <i class="bi bi-journal-bookmark-fill"></i>
-              Guidelines
-            </a>
-          </div>
-        </div>
-        } @else {
-        <div class="d-flex flex-column position-relative w-100 p-5" style="z-index: 1">
-          <!-- <div class="d-flex align-items-center gap-3 mb-5">
-            <div class="brand-logo rounded-circle flex-shrink-0 d-inline-flex align-items-center justify-content-center">
-              <i class="bi bi-bank2"></i>
-            </div>
-            <span class="fw-bold small text-uppercase" style="letter-spacing: 0.15em; color: rgba(255, 255, 255, 0.6)">
-              CITY FINANCE
-            </span>
-          </div> -->
-
-          <h1 class="hero-title text-white m-0">{{ panelContent().titleLine1 }}<br />{{ panelContent().titleLine2 }}
-          </h1>
-
-          @for (desc of panelContent().descriptions; track $index) {
-          <p class="hero-desc mb-0 mt-3" [class.hero-desc--dim]="desc.secondary" [innerHTML]="desc.html"></p>
-          }
-
-          @if (panelContent().showStats) {
-          <div class="row g-3 mt-3 stats-grid">
-            @for (stat of stats; track stat.label) {
-            <div class="col-6">
-              <div class="stat-card d-flex align-items-center gap-2 p-3 h-100">
-                <div class="stat-card__icon flex-shrink-0 d-flex align-items-center justify-content-center">
-                  <i class="bi {{ stat.icon }}"></i>
-                </div>
-                <div>
-                  <div class="stat-card__value text-white mb-1">{{ stat.value }}</div>
-                  <div class="stat-card__label text-uppercase fw-semibold">{{ stat.label }}</div>
-                </div>
-              </div>
-            </div>
-            }
-          </div>
-          }
-
-          @if (panelContent().showResourceActions) {
-          <div class="d-flex align-items-start gap-2 mt-4">
-            <button mat-stroked-button type="button" class="res-btn fw-semibold" (click)="openReferenceDocuments()">
-              <i class="bi bi-file-earmark-text me-2"></i>Reference Documents
-            </button>
-          </div>
-          }
-
-          @if (panelContent().showDocuments) {
-          <div class="mt-4">
-            <h5 class="fw-bold small text-uppercase mb-3"
-              style="color: rgba(255, 255, 255, 0.7); letter-spacing: 0.05em">
-              Reference Documents
-            </h5>
-            @for (doc of documents(); track doc.title) {
-            <a [href]="doc.file" target="_blank" rel="noopener"
-              class="doc-item rounded-3 d-flex align-items-center gap-2 text-decoration-none mb-2">
-              <div class="doc-icon rounded-3 d-flex align-items-center justify-content-center flex-shrink-0">
-                <i class="bi bi-file-earmark-pdf-fill"></i>
-              </div>
-              <span class="fw-semibold small text-truncate" style="color: rgba(255, 255, 255, 0.75)">
-                {{ doc.title }}
-              </span>
-            </a>
-            }
-          </div>
-          }
-        </div>
         }
-      </div>
-    </div>
 
-    <!-- ═══ RIGHT: Login Form ════════════════════════════════════════════════════ -->
-    <div class="col-12 col-lg-6 bg-light login-right">
-      <div class="d-flex justify-content-center align-items-center p-4 p-md-5" style="min-height: 100%">
-        <div class="w-100" style="max-width: 440px">
-          <div class="login-card bg-white rounded-4 shadow p-4">
-            <div class="mb-4">
-              <h2 class="fw-bold mb-1" style="font-size: 1.5rem; color: #082c35; letter-spacing: -0.03em">Sign In</h2>
-              @if (loginSubtitle()) {
-              <p class="text-muted mb-0 small">{{ loginSubtitle() }}</p>
-              }
-            </div>
-
-            <!-- ── Step 1: Role selection (16thFC and 15thFC only) ── -->
-            @if (showRoleStep()) {
-            <div class="step-pane" [class.step-pane--enter-left]="slideDirection() === 'back'">
-              <div class="role-grid d-grid gap-2 mb-3" [class.role-grid--fc]="isMultiStep()" role="radiogroup"
-                aria-label="User role">
-                @for (role of roleOptions(); track trackByRole($index, role)) {
-                <button type="button"
-                  class="role-card position-relative overflow-hidden d-flex flex-column align-items-center justify-content-center gap-2 bg-white"
-                  [attr.data-role]="role.icon" [class.role-card--active]="isRoleSelected(role.id)"
-                  [class.role-card--disabled]="role.disabled" [disabled]="role.disabled || null" role="radio"
-                  [attr.aria-checked]="isRoleSelected(role.id)" (click)="selectRole(role)">
-                  @if (role.badge) {
-                  <span class="role-card__badge">{{ role.badge }}</span>
-                  }
-                  @if (isRoleSelected(role.id)) {
-                  <span
-                    class="role-card__check position-absolute d-inline-flex align-items-center justify-content-center rounded-circle"
-                    aria-hidden="true">
-                    <i class="bi bi-check-lg"></i>
-                  </span>
-                  }
-                  <span class="role-card__icon d-flex align-items-center justify-content-center flex-shrink-0"
-                    [class.role-card__icon--ulb]="role.icon === 'ulb'"
-                    [class.role-card__icon--state]="role.icon === 'state'"
-                    [class.role-card__icon--mohua]="role.icon === 'mohua'"
-                    [class.role-card__icon--doe]="role.icon === 'doe'"
-                    [class.role-card__icon--inst]="role.icon === 'institutional'">
-                    <i class="bi {{ role.biIcon }} d-block lh-1"></i>
-                  </span>
-                  <span class="role-card__label text-center">{{ role.label }}</span>
-                </button>
-                }
-              </div>
-            </div>
-            } @else {
-            <!-- ── Step 2 / Simple credentials (all types) ── -->
-            <div class="step-pane" [class.step-pane--enter-right]="slideDirection() === 'forward'">
-              @if (isMultiStep()) {
-              <div class="d-flex align-items-center gap-2 mb-3 bg-light border rounded-2 p-2 small">
-                <span class="text-muted fw-semibold flex-shrink-0">Role :</span>
-                <span class="role-card__icon d-flex align-items-center justify-content-center flex-shrink-0"
-                  style="width: 24px; height: 24px; border-radius: 6px"
-                  [class.role-card__icon--ulb]="selectedRole()?.icon === 'ulb'"
-                  [class.role-card__icon--state]="selectedRole()?.icon === 'state'"
-                  [class.role-card__icon--mohua]="selectedRole()?.icon === 'mohua'"
-                  [class.role-card__icon--doe]="selectedRole()?.icon === 'doe'"
-                  [class.role-card__icon--inst]="selectedRole()?.icon === 'institutional'">
-                  <i class="bi {{ selectedRole()?.biIcon }} d-block lh-1" style="font-size: 12px"></i>
-                </span>
-                <span class="flex-fill fw-semibold">{{ selectedRole()?.label }}</span>
-                <button type="button" class="btn btn-link p-0 small fw-semibold text-secondary text-decoration-none"
-                  (click)="onBackToRole()" style="font-size: 13px">
-                  Change
-                </button>
-              </div>
-              }
-
-              <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
-                <mat-form-field subscriptSizing="dynamic" appearance="outline" class="w-100">
-                  <mat-label>{{ identifierLabel() }}</mat-label>
-                  <input matInput [type]="identifierType()" formControlName="identifier"
-                    [attr.autocomplete]="identifierAutocomplete()" [attr.inputmode]="identifierInputMode()"
-                    [placeholder]="identifierPlaceholder()" />
-                </mat-form-field>
-                @if (hasControlError('identifier', 'required')) {
-                <p class="text-danger small fw-semibold mt-1 mb-0">{{ identifierRequiredMessage() }}</p>
-                }
-                @if (!hasControlError('identifier', 'required') && hasControlError('identifier', 'maxlength')) {
-                <p class="text-danger small fw-semibold mt-1 mb-0">Input is too long.</p>
-                }
-                @if (
-                !hasControlError('identifier', 'required') &&
-                !hasControlError('identifier', 'maxlength') &&
-                hasControlError('identifier', 'minlength')
-                ) {
-                <p class="text-danger small fw-semibold mt-1 mb-0">Invalid format for the selected role.</p>
-                }
-                @if (
-                !hasControlError('identifier', 'required') &&
-                !hasControlError('identifier', 'maxlength') &&
-                !hasControlError('identifier', 'minlength') &&
-                hasControlError('identifier', 'unsafeInput')
-                ) {
-                <p class="text-danger small fw-semibold mt-1 mb-0">Input contains invalid characters.</p>
-                }
-                @if (
-                !hasControlError('identifier', 'required') &&
-                !hasControlError('identifier', 'maxlength') &&
-                !hasControlError('identifier', 'minlength') &&
-                !hasControlError('identifier', 'unsafeInput') &&
-                hasControlError('identifier', 'invalidIdentifier')
-                ) {
-                <p class="text-danger small fw-semibold mt-1 mb-0">
-                  Enter a valid email address or numeric census code.
-                </p>
-                }
-                @if (
-                !hasControlError('identifier', 'required') &&
-                !hasControlError('identifier', 'maxlength') &&
-                !hasControlError('identifier', 'minlength') &&
-                !hasControlError('identifier', 'unsafeInput') &&
-                (hasControlError('identifier', 'emailNotAllowed') || hasControlError('identifier', 'email'))
-                ) {
-                <p class="text-danger small fw-semibold mt-1 mb-0">Invalid format for the selected role.</p>
-                }
-
-                <div class="mt-2">
-                  <mat-form-field subscriptSizing="dynamic" appearance="outline" class="w-100">
-                    <mat-label>Password</mat-label>
-                    <input matInput [type]="isPasswordVisible ? 'text' : 'password'" formControlName="password"
-                      autocomplete="current-password" />
-                    <button mat-icon-button matSuffix type="button" (click)="togglePasswordVisibility()"
-                      [attr.aria-label]="isPasswordVisible ? 'Hide password' : 'Show password'">
-                      <i class="bi" [class.bi-eye]="!isPasswordVisible" [class.bi-eye-slash]="isPasswordVisible"></i>
-                    </button>
-                  </mat-form-field>
-                  @if (hasControlError('password', 'required')) {
-                  <p class="text-danger small fw-semibold mt-1 mb-0">Password is required.</p>
-                  }
-                  @if (!hasControlError('password', 'required') && hasControlError('password', 'minlength')) {
-                  <p class="text-danger small fw-semibold mt-1 mb-0">Password must be at least 6 characters.</p>
-                  }
-                  @if (!hasControlError('password', 'required') && hasControlError('password', 'maxlength')) {
-                  <p class="text-danger small fw-semibold mt-1 mb-0">Password is too long.</p>
-                  }
-                  @if (
-                  !hasControlError('password', 'required') &&
-                  !hasControlError('password', 'minlength') &&
-                  !hasControlError('password', 'maxlength') &&
-                  hasControlError('password', 'unsafeInput')
-                  ) {
-                  <p class="text-danger small fw-semibold mt-1 mb-0">Password contains invalid characters.</p>
-                  }
-                </div>
-
-                @if (errorMessage()) {
-                <div class="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 mt-3 mb-0 small fw-medium"
-                  role="alert">
-                  <i class="bi bi-exclamation-circle-fill flex-shrink-0"></i>
-                  {{ errorMessage() }}
-                </div>
-                }
-
-                <div class="d-flex justify-content-end mt-1 mb-2">
-                  <button type="button" class="btn btn-link p-0 small fw-semibold text-secondary text-decoration-none"
-                    (click)="onForgotPassword()" style="font-size: 13px">
-                    Reset password?
-                  </button>
-                </div>
-
-                <button type="submit" class="btn w-100 fw-bold py-2 rounded-3 text-white" style="background: #1f7273"
-                  [disabled]="isSubmitting()">
-                  @if (isSubmitting()) {
-                  Signing in...
-                  } @else {
-                  Sign In
-                  }
-                </button>
-              </form>
-
-              @if (captchaEnabled) {
-              <p class="text-muted text-center mt-3 mb-0 small">
-                Protected by reCAPTCHA —
-                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener"
-                  class="text-muted">Privacy</a>
-                &amp;
-                <a href="https://policies.google.com/terms" target="_blank" rel="noopener" class="text-muted">Terms</a>
-              </p>
-              }
-            </div>
-            }
-          </div>
-
-          <div class="help-card mt-3 p-3">
-            <h3 class="fw-bold mb-1 small" style="color: #24464c">Need Help?</h3>
-            <p class="text-muted mb-0" style="font-size: 0.8rem">
-              Email
-              <a [href]="'mailto:' + supportEmail()" class="fw-semibold" style="color: #1d6769">
-                {{ supportEmail() }}
-              </a>
-              - we respond within 24 hours.
-            </p>
-          </div>
-        </div>
+        <p class="lv3-card__note">
+          Municipal finance practitioner?
+          <a [href]="copRegisterUrl" (click)="onLink($event, copRegisterUrl)"
+            >Register for the Community of Practitioners</a
+          >
+        </p>
       </div>
     </div>
   </div>
-  <!-- ═══ New here? — 16thFC onboarding panel ══════════════════════════════════ -->
-  @if (showOnboardingSection()) {
-  <div class="onboarding-section py-5 px-3 px-lg-5">
-    <div class="row g-4 g-lg-5">
-      <div class="col-12 col-lg-6 scroll-reveal">
-        <p class="onboarding-eyebrow fw-bold mb-2">New here?</p>
-        <h2 class="onboarding-title fw-bold mb-3">The XVI-FC urban grant, in sixty seconds</h2>
-        <p class="onboarding-desc mb-3">
-          Every five years the Finance Commission decides how central tax revenue is shared with states and local
-          governments. The Sixteenth Commission's award covers FY 2026&ndash;31 and earmarks grants for urban local
-          bodies &mdash; tied to conditions on accounts, property tax and service delivery.
-        </p>
-        <p class="onboarding-desc mb-4">
-          cityfinance.in is where those conditions are evidenced and those grants are administered. If you run a
-          municipality, this is where your claim lives. If you study Indian cities, this is where the numbers are.
-        </p>
-        <div class="d-flex align-items-center gap-2 onboarding-links">
-          <a [href]="onboardingLinks.guidelines" target="_blank" rel="noopener" class="fw-semibold">
-            Read the guidelines
-          </a>
-          <span class="text-muted">&middot;</span>
-          <a [href]="onboardingLinks.walkthrough" target="_blank" rel="noopener" class="fw-semibold">
-            Watch 3-min walkthrough
-          </a>
-        </div>
-      </div>
 
-      <div class="col-12 col-lg-6 scroll-reveal scroll-reveal-delay-1">
-        <div class="onboarding-steps">
-          @for (step of onboardingSteps; track step.number) {
-          <div class="onboarding-step">
-            <span class="onboarding-step__number">{{ step.number }}</span>
-            <h3 class="onboarding-step__title">{{ step.title }}</h3>
-            <p class="onboarding-step__desc mb-0">{{ step.description }}</p>
-          </div>
-          }
-        </div>
-      </div>
-    </div>
-  </div>
-  <!-- ═══ Where the grant goes — grant envelope breakdown chart ══════════════════ -->
-  <div class="grant-envelope-section py-5 px-3 px-lg-5">
-    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-3">
+  <!-- ═══ FAQ + help ═══════════════════════════════════════════════════════════ -->
+  <section class="lv3-faq" aria-labelledby="faqTitle">
+    <div class="lv3-faq__layout">
       <div>
-        <p class="onboarding-eyebrow fw-bold mb-2">The grant envelope</p>
-        <h2 class="onboarding-title fw-bold mb-2">Where the grant goes</h2>
-        <p class="explore-subtitle mb-0">
-          Four components, one envelope. Most of it is basic grants that reach every city.
-        </p>
-      </div>
-      <p class="grant-envelope-total mb-0">Total {{ grantEnvelopeTotalLabel }}</p>
-    </div>
-
-    <div class="grant-envelope-chart-wrap mb-4">
-      <canvas id="grant-envelope-chart"></canvas>
-    </div>
-
-    <div class="row g-3 g-lg-4">
-      @for (component of grantEnvelopeComponents; track component.label) {
-      <div class="col-6 col-lg-3">
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="grant-envelope-dot" [style.background]="component.color"></span>
-          <span class="grant-envelope-item__title fw-bold">{{ component.label }}</span>
-        </div>
-        <p class="grant-envelope-item__desc mb-0">
-          {{ component.amountLabel }} &middot; {{ component.description }}
-        </p>
-      </div>
-      }
-    </div>
-  </div>
-  <!-- ═══ Explore the XVI FC data — public dashboards panel ══════════════════════ -->
-  <div id="explore-xvifc-data" class="explore-section py-5 px-3 px-lg-5">
-    <div class="row g-4 g-lg-5 mb-2">
-      <div class="col-12 col-lg-6 scroll-reveal">
-        <p class="onboarding-eyebrow fw-bold mb-2">Open to everyone</p>
-        <h2 class="onboarding-title fw-bold mb-2">Explore the XVI FC data</h2>
-        <p class="explore-subtitle mb-0">No sign-in needed.</p>
-      </div>
-      <div class="col-12 col-lg-6 d-none d-lg-block"></div>
-    </div>
-
-    <div class="row g-4 g-lg-5 scroll-reveal scroll-reveal-delay-1">
-      @for (column of exploreColumns; track column.header) {
-      <div class="col-12 col-lg-6">
-        <p class="explore-column-header fw-bold mb-0">{{ column.header }}</p>
-        <div class="explore-items">
-          @for (item of column.items; track item.title) {
-          <div class="explore-item">
-            <h3 class="explore-item__title">{{ item.title }}</h3>
-            <p class="explore-item__desc mb-2">{{ item.description }}</p>
-            @if (item.link) {
-            <a [href]="item.link.url" target="_blank" rel="noopener" class="explore-item__link fw-semibold">
-              {{ item.link.label }}
-              <i class="bi bi-arrow-right ms-1"></i>
-            </a>
-            } @else {
-            <span class="explore-badge">Coming soon</span>
-            }
-          </div>
+        <h2 class="lv3-faq__title" id="faqTitle">Frequently asked questions</h2>
+        <div class="lv3-faq__list">
+          @for (faq of faqs; track faq.question) {
+            <details class="lv3-faq__item">
+              <summary>
+                {{ faq.question }}
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+              </summary>
+              <div class="lv3-faq__answer">
+                @for (block of faq.answer; track $index) {
+                  @switch (block.kind) {
+                    @case ('p') {
+                      <p>
+                        <ng-container
+                          [ngTemplateOutlet]="richText"
+                          [ngTemplateOutletContext]="{ $implicit: block.parts }"
+                        />
+                      </p>
+                    }
+                    @case ('ul') {
+                      <ul>
+                        @for (item of block.items; track $index) {
+                          <li>
+                            <ng-container
+                              [ngTemplateOutlet]="richText"
+                              [ngTemplateOutletContext]="{ $implicit: item }"
+                            />
+                          </li>
+                        }
+                      </ul>
+                    }
+                    @case ('ol') {
+                      <ol>
+                        @for (item of block.items; track $index) {
+                          <li>
+                            <ng-container
+                              [ngTemplateOutlet]="richText"
+                              [ngTemplateOutletContext]="{ $implicit: item }"
+                            />
+                          </li>
+                        }
+                      </ol>
+                    }
+                  }
+                }
+              </div>
+            </details>
           }
         </div>
       </div>
-      }
+
+      <aside class="lv3-help" aria-labelledby="helpTitle">
+        <h2 id="helpTitle">Need help with the Grants Platform?</h2>
+        @for (card of helpCards; track card.title) {
+          <div class="lv3-help__card">
+            <span class="lv3-help__icon"><i class="bi {{ card.icon }}" aria-hidden="true"></i></span>
+            <h3>{{ card.title }}</h3>
+            <p>{{ card.text }}</p>
+            <a class="lv3-pill" [href]="card.href">{{ card.action }}</a>
+          </div>
+        }
+      </aside>
     </div>
-  </div>
-
-
-  }
+  </section>
 </div>
+
+<!-- One module box's icon, name and status. -->
+<ng-template #moduleBody let-module>
+  <span class="lv3-mod__icon" [class.lv3-mod__icon--fc]="module.fc">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      @switch (module.icon) {
+        @case ('data') {
+          <ellipse class="f" cx="16" cy="8" rx="10" ry="4" />
+          <ellipse class="l" cx="16" cy="8" rx="10" ry="4" />
+          <path class="l" d="M6 8v16c0 2.2 4.5 4 10 4s10-1.8 10-4V8M6 16c0 2.2 4.5 4 10 4s10-1.8 10-4" />
+        }
+        @case ('grants') {
+          <path class="f" d="M4 12 16 5l12 7z" />
+          <path class="l" d="M4 12 16 5l12 7M7 15v9M12.5 15v9M19.5 15v9M25 15v9M4 27h24" />
+        }
+        @case ('people') {
+          <circle class="f" cx="12" cy="11" r="5" />
+          <circle class="l" cx="12" cy="11" r="5" />
+          <path class="l" d="M3 26c0-5 4-8 9-8s9 3 9 8M21 6.5a5 5 0 0 1 0 9M24 18.5c3 1 5 3.5 5 7.5" />
+        }
+        @case ('announce') {
+          <path class="f" d="M6 12h6l12-6v20l-12-6H6z" />
+          <path class="l" d="M6 12h6l12-6v20l-12-6H6zM10 20l2 7h3l-1.5-7M28 13v6" />
+        }
+        @case ('chat') {
+          <path class="f" d="M4 6h17v12H10l-6 5z" />
+          <path class="l" d="M4 6h17v12H10l-6 5zM21 11h7v12l-5-4h-9v-1" />
+        }
+        @case ('medal') {
+          <circle class="f" cx="16" cy="19" r="8" />
+          <path class="l" d="M11 4l5 8 5-8" />
+          <circle class="l" cx="16" cy="19" r="8" />
+          <path class="l" d="M16 15.5l1.1 2.3 2.4.3-1.8 1.6.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.6 2.4-.3z" />
+        }
+      }
+    </svg>
+  </span>
+  <span class="lv3-mod__text">
+    {{ module.title }}
+    @if (module.live) {
+      <small class="lv3-mod__status lv3-mod__status--live">Live</small>
+    } @else {
+      <small class="lv3-mod__status">Coming soon</small>
+    }
+  </span>
+</ng-template>
+
+<!-- A run of FAQ text with its links and bold parts. -->
+<ng-template #richText let-parts>
+  @for (part of parts; track $index) {
+    @if (part.href) {
+      <a
+        [href]="part.href"
+        [attr.target]="part.href.startsWith('http') ? '_blank' : null"
+        [attr.rel]="part.href.startsWith('http') ? 'noopener' : null"
+        (click)="onLink($event, part.href)"
+        >{{ part.text }}</a
+      >
+    } @else if (part.bold) {
+      <b>{{ part.text }}</b>
+    } @else {
+      {{ part.text }}
+    }
+  }
+</ng-template>

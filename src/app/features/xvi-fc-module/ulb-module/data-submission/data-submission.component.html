@@ -1,0 +1,197 @@
+<div class="component-shell">
+  <div class="form-container">
+    <div class="content-wrap p-3 p-md-4">
+      <div class="hub" [attr.inert]="busy() ? '' : null" [attr.aria-busy]="busy()">
+        <header class="hub__header">
+          <h1 class="hub__title">ULB Data Hub</h1>
+          <p class="hub__subtitle">
+            @if (overview()?.ulbName) {
+              <span>{{ overview()?.ulbName }}</span>
+              <span class="hub__dot" aria-hidden="true">·</span>
+            }
+            Upload your income and expenditure data
+          </p>
+        </header>
+
+        @if (!overview() && !loadError()) {
+          <div class="hub__loading" role="status" aria-label="Loading your upload status">
+            <app-pre-loader></app-pre-loader>
+            <app-pre-loader></app-pre-loader>
+          </div>
+        }
+
+        @if (loadError()) {
+          <div class="result result--error" role="alert">
+            <p class="result__message">Your upload status could not be loaded.</p>
+            <button type="button" class="btn-link" (click)="load()">Try again</button>
+          </div>
+        }
+
+        @if (overview(); as data) {
+          @if (data.deadline) {
+            <section class="deadline" aria-label="Submission deadline">
+              <i class="bi bi-calendar-event deadline__icon" aria-hidden="true"></i>
+              <div class="deadline__text">
+                <span class="deadline__label">Last date for submissions</span>
+                <span class="deadline__date">{{ data.deadline | date: 'd MMMM y' }}</span>
+              </div>
+              @if (daysLeft(); as days) {
+                <span class="deadline__left">
+                  {{ days > 0 ? days + (days === 1 ? ' day left' : ' days left') : 'Deadline passed' }}
+                </span>
+              } @else {
+                <span class="deadline__left">Last day today</span>
+              }
+            </section>
+          }
+
+          <section class="periods">
+            <div class="periods__head">
+              <div>
+                <h2 class="periods__title">Upload one Excel file for each year</h2>
+                <p class="periods__count">
+                  {{ uploadedCount() }} of {{ data.years.length }} years have data · each file covers the full year
+                  (April to March)
+                </p>
+              </div>
+              <button type="button" class="btn-outline" [disabled]="templateBusy()" (click)="downloadTemplate()">
+                @if (templateBusy()) {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  Downloading…
+                } @else {
+                  <i class="bi bi-download" aria-hidden="true"></i>
+                  Download Excel template
+                }
+              </button>
+            </div>
+            @if (templateError(); as error) {
+              <p class="alert-line alert-line--error" role="alert">{{ error }}</p>
+            }
+
+            @for (year of data.years; track year.yearCode) {
+              @let state = row(year);
+              <div class="period">
+                <div class="period__main">
+                  <div class="period__info">
+                    <span class="period__label">{{ year.label }}</span>
+                    <span class="period__sub">
+                      @if (year.status === 'UPLOADED') {
+                        Data on file
+                        @if (year.uploadedAt) {
+                          · updated {{ year.uploadedAt | date: 'd MMM y' }}
+                          @if (year.uploadedBy) {
+                            by {{ year.uploadedBy }}
+                          }
+                        }
+                      } @else {
+                        No data yet
+                      }
+                    </span>
+                  </div>
+                  <span class="badge badge--{{ year.status }}">
+                    @switch (year.status) {
+                      @case ('UPLOADED') {
+                        Uploaded
+                      }
+                      @case ('ISSUES_FOUND') {
+                        Issues found
+                      }
+                      @default {
+                        Not uploaded
+                      }
+                    }
+                  </span>
+                  <label class="btn-outline period__upload" [class.is-busy]="state.phase !== 'idle'">
+                    <input
+                      type="file"
+                      accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                      class="visually-hidden"
+                      [disabled]="state.phase !== 'idle'"
+                      (change)="onFileSelected(year, fileInput)"
+                      #fileInput
+                    />
+                    @if (state.phase === 'idle') {
+                      <i class="bi bi-upload" aria-hidden="true"></i>
+                    } @else {
+                      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    }
+                    @switch (state.phase) {
+                      @case ('checking') {
+                        Checking file…
+                      }
+                      @case ('uploading') {
+                        Uploading…
+                      }
+                      @default {
+                        {{ year.status === 'NOT_UPLOADED' ? 'Upload Excel' : 'Upload again' }}
+                      }
+                    }
+                  </label>
+                </div>
+
+                @if (state.phase === 'idle' && state.message) {
+                  <div class="result result--{{ state.tone }}" role="status">
+                    <p class="result__message">
+                      @if (state.fileName) {
+                        <strong>{{ state.fileName }}:</strong>
+                      }
+                      {{ state.message }}
+                    </p>
+                    @if (state.issues.length) {
+                      <ul class="result__issues">
+                        @for (issue of state.issues; track $index) {
+                          <li>
+                            @if (issue.ruleId) {
+                              <span class="result__rule">{{ issue.ruleId }}</span>
+                            }
+                            @if (issue.cell) {
+                              <span class="result__cell">Cell {{ issue.cell }}</span>
+                            }
+                            {{ issue.message }}
+                          </li>
+                        }
+                      </ul>
+                    }
+                    @if (state.errorReport; as report) {
+                      <div class="result__report">
+                        @if (state.errorCount && state.errorCount > state.issues.length) {
+                          <span class="result__hint">
+                            Showing {{ state.issues.length }} of {{ state.errorCount }} errors. Download the full report
+                            to see all of them.
+                          </span>
+                        }
+                        <button type="button" class="btn-report" (click)="saveErrorReport(report)">
+                          <i class="bi bi-file-earmark-excel" aria-hidden="true"></i>
+                          Download full error report (Excel)
+                        </button>
+                        <span class="result__hint">
+                          Every error with its row, cell, line item, rule and how to fix it.
+                        </span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p class="period period__sub">No period is open for submission right now.</p>
+            }
+          </section>
+
+          <p class="hub__note">Use the same template for every year. Excel files only (.xlsx), up to 10 MB.</p>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+@if (busy()) {
+  <div class="page-blocker" role="alertdialog" aria-modal="true" aria-live="assertive" [attr.aria-label]="busyMessage().title">
+    <div class="page-blocker__card">
+      <span class="spinner-border page-blocker__spinner" aria-hidden="true"></span>
+      <p class="page-blocker__title">{{ busyMessage().title }}</p>
+      @if (busyMessage().detail) {
+        <p class="page-blocker__detail">{{ busyMessage().detail }}</p>
+      }
+    </div>
+  </div>
+}

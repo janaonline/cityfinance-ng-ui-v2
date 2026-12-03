@@ -1,13 +1,14 @@
 import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { Subscription, fromEvent } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { environment } from '../../../../../environments/environment';
 import { buildXvifcFeatureLink, Roles } from '../../xvi-fc-side-menu.config';
+import { resolveXvifcLandingPage, skipsYearPicker, XVIFC_NEXT_PARAM, xvifcNextQueryParams } from '../xvifc-next-page';
 
 type ProfileRole = 'state' | 'ulb' | 'mohua';
 
@@ -81,6 +82,7 @@ function resolveRouteRole(userRole: string): Roles {
 })
 export class YearsSelectionComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly http = inject(HttpClient);
   private popstateSub?: Subscription;
 
@@ -93,6 +95,12 @@ export class YearsSelectionComponent implements OnInit, OnDestroy {
   readonly disabledYears = signal<string[]>([]);
 
   selectedYear = signal<string>('');
+
+  /**
+   * True while this screen picks the year by itself and forwards (skipsYearPicker), so the
+   * picker is never drawn. Falls back to the picker if no year is open.
+   */
+  readonly forwarding = signal(skipsYearPicker(this.route.snapshot.queryParamMap.get(XVIFC_NEXT_PARAM)));
 
   ngOnDestroy(): void {
     this.popstateSub?.unsubscribe();
@@ -108,11 +116,15 @@ export class YearsSelectionComponent implements OnInit, OnDestroy {
     //   return;
     // }
 
-    // Block back navigation — years selection is the entry point; only logout exits
-    history.pushState(null, '', window.location.href);
-    this.popstateSub = fromEvent<PopStateEvent>(window, 'popstate').subscribe(() => {
+    // Block back navigation — years selection is the entry point; only logout exits. Not when
+    // this screen forwards straight on (skipsYearPicker): there the extra history entry would make
+    // Back from the next page land here and bounce forward again, so Home could never be reached.
+    if (!this.forwarding()) {
       history.pushState(null, '', window.location.href);
-    });
+      this.popstateSub = fromEvent<PopStateEvent>(window, 'popstate').subscribe(() => {
+        history.pushState(null, '', window.location.href);
+      });
+    }
 
     this.http.get<any>(`${environment.api.url2}xvi-fc/years`).subscribe({
       next: (response) => {
@@ -124,9 +136,18 @@ export class YearsSelectionComponent implements OnInit, OnDestroy {
           this.disabledYears.set(items.filter((y) => !y.isEnabled).map((y) => y.year));
           if (enabled.length > 0) this.selectedYear.set(enabled[0]);
         }
+        // A page that doesn't need the year (e.g. ULB Data Hub upload): take the current year and
+        // go on, keeping the skeleton up so the picker never flashes. With no open year, the
+        // picker is shown as usual.
+        if (this.forwarding() && this.selectedYear()) {
+          this.continue();
+          return;
+        }
+        this.forwarding.set(false);
         this.isLoading.set(false);
       },
       error: () => {
+        this.forwarding.set(false);
         this.isLoading.set(false);
       },
     });
@@ -158,6 +179,7 @@ export class YearsSelectionComponent implements OnInit, OnDestroy {
     }
 
     const isVerified = standaloneKey === 'true' || userDataVerified;
+    const next = this.route.snapshot.queryParamMap.get(XVIFC_NEXT_PARAM);
 
     // Persist year context so child components can read it without walking the route tree
     localStorage.setItem(XVIFC_LS_KEYS.selectedYearString, `FY-${yearString}`);
@@ -167,7 +189,7 @@ export class YearsSelectionComponent implements OnInit, OnDestroy {
     // New users and unverified users must go through profile-verify, regardless of role
     if (isNewUser || !isVerified) {
       this.router.navigate(['/xvifc', 'profile-verify'], {
-        queryParams: { year: yearId },
+        queryParams: { year: yearId, ...xvifcNextQueryParams(next) },
         replaceUrl: true,
       });
       return;
@@ -179,7 +201,7 @@ export class YearsSelectionComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.router.navigate(buildXvifcFeatureLink(routeRole, entityId, yearId, 'overview'), {
+    this.router.navigate(buildXvifcFeatureLink(routeRole, entityId, yearId, resolveXvifcLandingPage(next)), {
       replaceUrl: true,
     });
   }

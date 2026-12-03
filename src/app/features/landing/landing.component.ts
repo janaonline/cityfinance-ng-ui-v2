@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthPermissionService } from '../../core/auth/auth-permission.service';
+import { isDataSubmissionUlb } from '../../core/auth/data-submission-access';
 import { isEligibleForMunicipalDataHub } from './municipal-data-hub.eligibility';
 import { landingSections } from './cards.constant';
 
@@ -20,12 +21,17 @@ export interface HomeCard {
   /** Allow-list of `IUserLoggedInDetails.role` values. Omitted = every role (used by "coming soon" cards). */
   roles?: string[];
   route?: string[];
+  queryParams?: Record<string, string>;
   /** External href (opens a separate deployed app — see cards.constant.ts for which ones). */
   link?: string;
   /** Municipal Data Hub only: ULB/State additionally need a pilot-state match, MoHUA doesn't. */
   municipalDataHubGated?: boolean;
   /** Spans the full column as a horizontal row instead of one grid cell. */
   wide?: boolean;
+  /** A data-submission ULB (see data-submission-access.ts) sees only the cards that set this. */
+  forDataSubmissionUlb?: boolean;
+  /** Hidden from everyone except data-submission ULBs. */
+  dataSubmissionUlbOnly?: boolean;
 }
 
 export interface HomeSection {
@@ -49,11 +55,14 @@ export class LandingComponent {
   protected readonly sections = computed<HomeSection[]>(() => {
     const role = this.role();
     const user = this.user();
+    const dataSubmissionUlb = isDataSubmissionUlb(user);
 
     return landingSections
       .map((section) => ({
         ...section,
         cards: section.cards.filter((card) => {
+          if (dataSubmissionUlb) return !!card.forDataSubmissionUlb;
+          if (card.dataSubmissionUlbOnly) return false;
           if (card.roles && (!role || !card.roles.includes(role))) return false;
           if (card.municipalDataHubGated && !isEligibleForMunicipalDataHub(role, user)) return false;
           return true;
