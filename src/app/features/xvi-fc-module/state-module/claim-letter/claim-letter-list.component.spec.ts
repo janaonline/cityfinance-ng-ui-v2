@@ -71,6 +71,7 @@ function buildEligibility(overrides: Partial<ClaimLetterEligibilitySummary> = {}
     remainingUlbCount: 0,
     // Switch on keeps the claim-amount tests below on the editable mode; off is tested on its own.
     claimAmountEditable: true,
+    lastLetterNeedsAllUlbs: true,
     ...overrides,
   };
 }
@@ -169,6 +170,56 @@ describe('ClaimLetterListComponent', () => {
     expect(banner.nativeElement.textContent).toContain('28');
     expect(banner.nativeElement.textContent).toContain('33');
     expect(banner.nativeElement.textContent).toContain('5');
+    expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
+      'must all be in a claim letter before the last of your 3 claim letters can be submitted',
+    );
+  });
+
+  it('words the final-batch warning as a cost, not a block, with the last-letter rule switched off', () => {
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
+      of(
+        buildEligibility({ batchSlotsUsed: 2, batchSlotsMax: 3, remainingUlbCount: 5, lastLetterNeedsAllUlbs: false }),
+      ),
+    );
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    const text = (banner.nativeElement.textContent as string).replace(/\s+/g, ' ');
+    expect(text).toContain(
+      '5 ULBs are in no claim letter yet. The last of your 3 claim letters can be submitted without them, but ' +
+        'any ULB left out then has no place for this installment unless a letter is returned.',
+    );
+    expect(text).not.toContain('must all be in a claim letter');
+  });
+
+  it('words the switched-off warning for a single ULB', () => {
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
+      of(
+        buildEligibility({ batchSlotsUsed: 2, batchSlotsMax: 3, remainingUlbCount: 1, lastLetterNeedsAllUlbs: false }),
+      ),
+    );
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
+      '1 ULB is in no claim letter yet. The last of your 3 claim letters can be submitted without it, but',
+    );
+  });
+
+  it('keeps the rule-on wording when the summary does not carry the switch (ADR 0010: on unless false)', () => {
+    const summary: Partial<ClaimLetterEligibilitySummary> = buildEligibility({
+      batchSlotsUsed: 2,
+      batchSlotsMax: 3,
+      remainingUlbCount: 5,
+    });
+    delete summary.lastLetterNeedsAllUlbs;
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(of(summary));
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
       'must all be in a claim letter before the last of your 3 claim letters can be submitted',
     );

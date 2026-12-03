@@ -109,6 +109,7 @@ function buildClaimContext(overrides: Partial<ClaimLetterClaimContext> = {}): Cl
     },
     remainingUlbCount: 0,
     claimAmountEditable: true,
+    lastLetterNeedsAllUlbs: true,
     varianceLowerPercent: 90,
     varianceUpperPercent: 110,
     // Create-mode's canEdit() reads this — default to creatable for the same reason as above.
@@ -1371,7 +1372,7 @@ describe('ClaimLetterDetailComponent', () => {
           }),
         }),
       );
-      expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1');
+      expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1', 0);
       expect(utilityService.triggerSnackbar).toHaveBeenCalledWith(jasmine.any(String), 'snackbar-success');
       expect(claimLetterService.getDetail).toHaveBeenCalledWith('claim-1');
     });
@@ -1416,6 +1417,105 @@ describe('ClaimLetterDetailComponent', () => {
           }),
         }),
       );
+    });
+
+    describe('the last draft with the last-letter rule switched off (ADR 0010)', () => {
+      const lastDraft = { isLastPlace: true, remainingUlbCount: 2, lastLetterNeedsAllUlbs: false };
+      const warning =
+        '2 ULBs are in no claim letter. Every place for this installment is in use, so if you submit without them, ' +
+        'they will have no place for this installment unless a letter is returned.';
+
+      it('warns instead of blocking, and keeps Submit on', async () => {
+        await setupSigned(lastDraft);
+
+        expect(component.finalBatchIncomplete()).toBeFalse();
+        expect(fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-blocked"]'))).toBeNull();
+        const note = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'));
+        expect((note.nativeElement.textContent as string).replace(/\s+/g, ' ').trim()).toBe(warning);
+        expect(submitButton().disabled).toBeFalse();
+      });
+
+      it('words the warning for a single ULB', async () => {
+        await setupSigned({ ...lastDraft, remainingUlbCount: 1 });
+
+        const note = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'));
+        expect((note.nativeElement.textContent as string).replace(/\s+/g, ' ').trim()).toBe(
+          '1 ULB is in no claim letter. Every place for this installment is in use, so if you submit without it, it ' +
+            'will have no place for this installment unless a letter is returned.',
+        );
+      });
+
+      it('repeats the warning in the submit dialog and sends the count it showed', async () => {
+        await setupSigned(lastDraft);
+        spyOn(claimLetterService, 'submit').and.returnValue(of(buildClaim({ currentFormStatus: 15 })));
+        dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+        component.submitToMohua();
+
+        expect(dialogOpenSpy).toHaveBeenCalledOnceWith(
+          ConfirmDialogComponent,
+          jasmine.objectContaining({
+            data: jasmine.objectContaining({
+              message:
+                'Submit the final claim letter (4 pages) to MoHUA? You cannot edit it after submission unless MoHUA ' +
+                `returns it. ${warning}`,
+            }),
+          }),
+        );
+        expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1', 2);
+      });
+
+      it('sends no confirmation when nothing is left out', async () => {
+        await setupSigned({ ...lastDraft, remainingUlbCount: 0 });
+        spyOn(claimLetterService, 'submit').and.returnValue(of(buildClaim({ currentFormStatus: 15 })));
+        dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+        component.submitToMohua();
+
+        expect(fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'))).toBeNull();
+        expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1', 0);
+      });
+
+      it('when more ULBs are left out than it showed, keeps the server message naming them and reloads', async () => {
+        await setupSigned();
+        (claimLetterService.getDetail as jasmine.Spy).calls.reset();
+        const message = '2 ULBs are in no claim letter: Alpha, Beta. Confirm to submit.';
+        spyOn(claimLetterService, 'submit').and.returnValue(
+          throwError(() => ({ error: { message, code: 'ULBS_LEFT_OUT_NOT_CONFIRMED' } })),
+        );
+        dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+        component.submitToMohua();
+        fixture.detectChanges();
+
+        expect(utilityService.triggerSnackbar).toHaveBeenCalledOnceWith(
+          'Some ULBs are now in no claim letter. Check them and submit again.',
+          'snackbar-warn',
+        );
+        expect(component.formLevelErrors()).toEqual([message]);
+        expect(claimLetterService.getDetail).toHaveBeenCalledWith('claim-1');
+        expect(component.isSubmitting()).toBeFalse();
+      });
+    });
+
+    it('reloads after any other refused submit, e.g. the last-letter rule switched back on', async () => {
+      await setupSigned({ isLastPlace: true, remainingUlbCount: 2, lastLetterNeedsAllUlbs: false });
+      (claimLetterService.getDetail as jasmine.Spy).calls.reset();
+      (claimLetterService.getDetail as jasmine.Spy).and.returnValue(
+        of(buildClaim({ hasSignedFile: true, isLastPlace: true, remainingUlbCount: 2, lastLetterNeedsAllUlbs: true })),
+      );
+      spyOn(claimLetterService, 'submit').and.returnValue(
+        throwError(() => ({ error: { message: 'Every ULB must be in a claim letter.' } })),
+      );
+      dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+      component.submitToMohua();
+      fixture.detectChanges();
+
+      expect(component.formLevelErrors()).toEqual(['Every ULB must be in a claim letter.']);
+      expect(claimLetterService.getDetail).toHaveBeenCalledWith('claim-1');
+      expect(component.finalBatchIncomplete()).toBeTrue();
+      expect(component.finalBatchLeavesUlbsOutWarning()).toBeNull();
     });
 
     it('does not submit when the confirm is cancelled', async () => {
