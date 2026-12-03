@@ -4,6 +4,7 @@ import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { SlbService } from '../../ulb-module/ulb-forms/slb/slb.service';
 import { UploadDocumentsService } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.service';
+import { XviFcBankAccountService } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/xvi-fc-bank-account.service';
 import { ApiEnvelope, unwrapNullableResponse } from '../api-response.util';
 import {
   AnnualSectionResponse,
@@ -32,6 +33,7 @@ export class MohuaUlbFormsService {
   private readonly http = inject(HttpClient);
   private readonly slbService = inject(SlbService);
   private readonly uploadDocuments = inject(UploadDocumentsService);
+  private readonly bankAccount = inject(XviFcBankAccountService);
   private readonly api = `${environment.api.url2}xvi-fc/`;
 
   /** The ULB's own name. The forms can't supply it for a ULB that has not started any (no record to read it from). */
@@ -65,6 +67,7 @@ export class MohuaUlbFormsService {
           >(`${this.api}bank-account`, { params: { ulbId, yearId } })
           .pipe(map((response) => unwrapNullableResponse<BankAccountRecord>(response))),
       ),
+      bankConfig: safely(this.bankAccount.getFormConfig(yearId)),
       slb: safely(this.slbService.getSlbForm(ulbId, yearId)),
       statuses: safely(
         this.http
