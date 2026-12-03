@@ -53,6 +53,18 @@ const AUDIT_LABELS: Record<string, string> = { audited: 'Audited', unAudited: 'U
 /** Display order of the statements. */
 const DOC_ORDER = ['bal_sheet', 'bal_sheet_schedules', 'inc_exp', 'inc_exp_schedules', 'cash_flow', 'auditor_report'];
 
+/** A digitized count with the total PDFs it is out of (null where the total is not known yet). */
+interface GridCell {
+  digitized: number;
+  total: number | null;
+}
+
+interface GridRow {
+  label: string;
+  cells: Record<string, GridCell | undefined>;
+  sum: GridCell;
+}
+
 interface OverviewGroup {
   year: string;
   docType: string;
@@ -89,6 +101,47 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
 
   /** Audit type shown in the chart ('' = both). Audited by default. */
   readonly chartAudit = signal('audited');
+
+  /** Audit type of the year x statement table ('' = both). Audited by default. */
+  readonly gridAudit = signal('audited');
+
+  /** Show each cell as digitized / total, or just digitized. */
+  readonly gridShowTotal = signal(false);
+
+  /**
+   * Year x statement table as digitized / total, for the chosen audit type; null until the detailed metrics are
+   * computed (the table then shows the plain digitized counts).
+   */
+  readonly statementGrid = computed<{ rows: GridRow[]; totals: GridRow } | null>(() => {
+    const cells = this.data()?.auditYearDocTypeMetrics;
+    if (!cells) return null;
+    const add = (a: GridCell | undefined, digitized: number, total: number | null): GridCell => ({
+      digitized: (a?.digitized ?? 0) + digitized,
+      total: a ? (a.total === null || total === null ? null : a.total + total) : total,
+    });
+    const byYear = new Map<string, GridRow>();
+    const totals: GridRow = { label: 'Total', cells: {}, sum: { digitized: 0, total: 0 } };
+    for (const c of cells) {
+      if (this.gridAudit() && c.auditType !== this.gridAudit()) continue;
+      const row = byYear.get(c.year) ?? { label: c.year, cells: {}, sum: { digitized: 0, total: 0 } };
+      row.cells[c.docType] = add(row.cells[c.docType], c.digitized, c.total);
+      row.sum = add(row.sum, c.digitized, c.total);
+      totals.cells[c.docType] = add(totals.cells[c.docType], c.digitized, c.total);
+      totals.sum = add(totals.sum, c.digitized, c.total);
+      byYear.set(c.year, row);
+    }
+    return { rows: [...byYear.values()].sort((a, b) => a.label.localeCompare(b.label)), totals };
+  });
+
+  /** "59 / 70", or just "59" where the total is not known or hidden. */
+  gridText(c: GridCell | undefined): string {
+    if (!c) return '—';
+    return c.total === null || !this.gridShowTotal() ? this.show(c.digitized) : `${this.show(c.digitized)} / ${this.show(c.total)}`;
+  }
+
+  onGridAudit(event: Event): void {
+    this.gridAudit.set((event.target as HTMLSelectElement).value);
+  }
 
   /** 'yearDoc': per year, one stacked bar per statement. 'year': per year, one stacked bar (statements combined). */
   readonly chartGroupBy = signal<'year' | 'yearDoc'>('yearDoc');
