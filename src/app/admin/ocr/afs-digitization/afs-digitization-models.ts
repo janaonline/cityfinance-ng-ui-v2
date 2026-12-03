@@ -338,3 +338,20 @@ export interface DigitizationJobTracker {
   notes: string | null;
   showResult: boolean;
 }
+
+/** One year of the progress table (Nest GET afs-digitization/metrics-progress). */
+export interface AfsProgressRow {
+  year: string;
+  counts: Record<string, number>;
+  total: number;
+  pages: number;
+}
+
+export interface AfsProgress {
+  docTypes: { key: string; label: string }[];
+  rows: AfsProgressRow[];
+  totals: { counts: Record<string, number>; total: number; pages: number };
+  updatedAt: string | null;
+  /** True until afs_metrics has a breakdown: refresh once to compute it. */
+  needsRefresh: boolean;
+}
