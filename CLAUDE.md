@@ -28,6 +28,7 @@ npm run sm           # source-map-explorer
 ```
 
 To run a single test file, use the `--include` flag:
+
 ```bash
 npx ng test --include='src/app/path/to/file.spec.ts'
 ```
@@ -79,6 +80,7 @@ All environments (`src/environments/`) derive `baseUrl` from `window.location.or
 - **XVI FC** (`features/xvi-fc-module/`) — 16th Finance Commission data entry split into mohua/state/ulb/pmu/doe/admin sub-modules (role-gated via `canMatch` in `xvi-fc-module.routes.ts`) — `pmu-module/` is the MOHUA_PMU reviewer role's placeholder Overview + People and Roles + worklist + form/row review detail pages, sitting between state submission and MoHUA's own review; `doe-module/` is the XVIFC_DOE role's view-only copy of the MoHUA dashboard (it reuses `MOHUA_DASHBOARD_ROUTES` from `mohua-module.routes.ts` — overview, state view, ULB view, read-only form screens — plus its own People and Roles page, and registers none of MoHUA's review/claims routes; the API's `DoeReadOnlyGuard` enforces the same rule). MoHUA, PMU and DoE People and Roles pages are all `shared/roles-teams-overview/` driven by a `RolesTeamsConfig` in route data. Their profile verification takes the no-entity "mohua" flow. Sidebar rows for PMU/DoE are database rows seeded by the API's `seed:xvifc-pmu-doe-menu` script — plus `shared/` (dynamic form pieces, profile verification, years selection, and the role-neutral `status-history/` click-the-status-pill timeline dialog reused by any reviewer worklist via `ReviewWorklistColumn.historyLoader`, and the read-only `status-summary-cards/` overview cards fed by a worklist endpoint's `data.summary`) and `styles/` (theme/layout partials) used across all five. The ULB/State/MoHUA `data-hub` routes lazy-load `features/dalgo/` (`DalgoComponent`, an embedded Superset "Municipal Finance" dashboard): MoHUA sees the full Superset filter bar, State/ULB get the bar hidden with their own state (and ULB name) pre-applied from `AuthService`'s user (`stateName`/`name`); State/ULB users only get the Data Hub sidebar item and dashboard when their state is in `DALGO_ENABLED_STATES` (Andhra Pradesh, Telangana, Kerala) — `XvifcModuleService.loadSideMenu` strips the item via `filterDataHubItem`. Superset only allows framing from allow-listed origins (not `localhost:4300`).
 - **XVI FC Form** (`features/xvi-fc-form/`) — Form submission for 16th FC; protected by `authGuard`.
 - **Public Dalgo dashboards** (`features/dalgo/public/`) — no-login `dalgo/:pageType` route (served at `/fc/dalgo/<pageType>` in built apps, `/dalgo/<pageType>` under `ng serve`; no guard) embedding one of four Superset dashboards (`market_readiness`, `ap_dashboard`, `nmam_city_response_dashboard`, `rt_municipal_finance_dashboard`) from `PUBLIC_DASHBOARD_REGISTRY` in `public/dalgo-public.config.ts`; full filter bar, no role-based filters, unknown slug shows an error. Both the public and the role-based dashboards embed through the shared `SupersetEmbedService` (`features/dalgo/superset-embed.service.ts`) and must not import each other: to remove the public pages, delete `features/dalgo/public/` and the `dalgo/:pageType` route in `app.routes.ts`.
+- **CoP registration** (`features/cop-registration/`) — public, no-login `cop-registration` route (`/fc/cop-registration` in built apps; no guard, no links to it yet) where a practitioner registers for the Community of Practitioners. Uses the app shell's normal header/footer. Mobile and email are each verified inline by the existing OTP flow (`OtpAuthService.sendOtp` with purpose `mobile-verify` / `email-verify`, then `verifyContactOtp`; 4 digits, 5 minutes, 30 s resend). A pass returns a one-time `verificationToken`; the page then calls `cop-registration/check-availability` with that token (the API answers only for verified contacts) and marks the contact Verified only if it is not already registered. Changing or re-sending a contact drops its token. The submit sends both tokens (plus `qualificationOther` when the qualification is "Other", whose "Please specify" box shows only then); the API uses them up and saves a `PRACTITIONER` user with status `PENDING`. Option lists, States (UTs included) and the consent text come from `GET cop-registration/options`; field limits in `cop-registration.models.ts` mirror the API's. All calls suppress the global error snackbar — errors show under each field, and a failed submit scrolls to the first one.
 - **AFS Dashboard** (`pages/`) — Financial statement dashboards (current and legacy versions).
 - **OCR** (`admin/ocr/`) — Two-step Gemini OCR validation pipeline. Jobs are submitted via `ocr-validation/`, polled for status, and results shown with extraction metadata and financial validation checks. Key models live in `ocr-validation/ocr-validation-models.ts` (`OcrValidationExtraction`, `OcrValidationBasicCheck`, `OcrValidationResult`). The comparison table (`ocr-comparison-table/`) is a legacy view using a different response schema (`upload-file-ocr/ocr-response.ts`) — do not mix the two.
 
@@ -98,11 +100,11 @@ All environments (`src/environments/`) derive `baseUrl` from `window.location.or
 
 ## Key Dependencies
 
-| Category | Library |
-|---|---|
-| UI | Angular Material 20, Bootstrap 5 |
-| Maps | Leaflet 1.9 (CSS included via angular.json global styles) |
-| Charts | Chart.js 4 + chartjs-plugin-datalabels |
-| PDF/Excel export | jsPDF, pdfmake, pdf-lib, xlsx, jszip, file-saver |
-| Auth | @auth0/angular-jwt (JWT decoding) |
-| Alerts | sweetalert2 11 |
+| Category         | Library                                                   |
+| ---------------- | --------------------------------------------------------- |
+| UI               | Angular Material 20, Bootstrap 5                          |
+| Maps             | Leaflet 1.9 (CSS included via angular.json global styles) |
+| Charts           | Chart.js 4 + chartjs-plugin-datalabels                    |
+| PDF/Excel export | jsPDF, pdfmake, pdf-lib, xlsx, jszip, file-saver          |
+| Auth             | @auth0/angular-jwt (JWT decoding)                         |
+| Alerts           | sweetalert2 11                                            |
