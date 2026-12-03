@@ -107,10 +107,22 @@ function sameAsSaved(
   );
 }
 
+/** The last draft with the rule switched off: what submitting without the remaining ULBs means. No place count: the
+ *  cap can be lowered below the letters already open. */
+function ulbsLeftOutWarning(leftOut: number): string {
+  const one = leftOut === 1;
+  return (
+    `${leftOut} ${one ? 'ULB is' : 'ULBs are'} in no claim letter. Every place for this installment is in use, so if ` +
+    `you submit without ${one ? 'it, it' : 'them, they'} will have no place for this installment unless a letter is ` +
+    'returned.'
+  );
+}
+
 function submitConfirm(
   pageCount: number | null,
   exemptionUnderReviewUlbs: number,
   stateExemptionsUnderReview: readonly string[],
+  leftOutWarning: string | null,
 ): Required<ConfirmDialogData> {
   const size = pageCount ? ` (${pageCount} ${pageCount === 1 ? 'page' : 'pages'})` : '';
   const pending: string[] = [];
@@ -123,9 +135,10 @@ function submitConfirm(
     );
   }
   const exemptions = pending.length ? ` ${pending.join(' ')} MoHUA decides them during the claim review.` : '';
+  const leftOut = leftOutWarning ? ` ${leftOutWarning}` : '';
   return {
     title: 'Submit to MoHUA?',
-    message: `Submit the final claim letter${size} to MoHUA? You cannot edit it after submission unless MoHUA returns it.${exemptions}`,
+    message: `Submit the final claim letter${size} to MoHUA? You cannot edit it after submission unless MoHUA returns it.${exemptions}${leftOut}`,
     confirmText: 'Yes, submit',
     cancelText: 'No, check again',
     confirmButtonColor: 'primary',
@@ -437,12 +450,27 @@ export class ClaimLetterDetailComponent implements OnInit {
     return this.claim()?.stateName ?? '';
   });
 
-  /** Saves a round trip: the last draft cannot be submitted while any ULB is in no letter (the backend enforces it
-   *  too). The count comes with the flag on every detail load, so a save that adds the ULBs unblocks it. */
-  readonly finalBatchIncomplete = computed(() => {
+  /** formjson 26 switch (on unless set false); off, the last draft may leave ULBs out once the State confirms. */
+  readonly lastLetterNeedsAllUlbs = computed(
+    () => this.claim()?.lastLetterNeedsAllUlbs ?? this.eligibilityOverview()?.lastLetterNeedsAllUlbs ?? true,
+  );
+
+  /** The last draft with ULBs in no letter. The count comes with the flag on every detail load, so a save that adds
+   *  the ULBs clears it. */
+  private readonly lastDraftLeavesUlbs = computed(() => {
     const claim = this.claim();
     return claim?.isLastPlace === true && (claim.remainingUlbCount ?? 0) > 0;
   });
+
+  /** Saves a round trip: with the rule on, that last draft cannot be submitted (the backend enforces it too). */
+  readonly finalBatchIncomplete = computed(() => this.lastLetterNeedsAllUlbs() && this.lastDraftLeavesUlbs());
+
+  /** With the rule off, that last draft submits after this warning, which the submit dialog repeats. */
+  readonly finalBatchLeavesUlbsOutWarning = computed(() =>
+    !this.lastLetterNeedsAllUlbs() && this.lastDraftLeavesUlbs()
+      ? ulbsLeftOutWarning(this.claim()?.remainingUlbCount ?? 0)
+      : null,
+  );
 
   /** Narrowed to `FormStatusValue` here rather than widening the shared component's input. */
   readonly currentFormStatusValue = computed<FormStatusValue>(
@@ -504,6 +532,13 @@ export class ClaimLetterDetailComponent implements OnInit {
       },
     ];
   });
+
+  /** The tiles' percentage base: the same total the "Total Allocation" tile shows. */
+  readonly summaryAllocation = computed(() =>
+    this.isCreateMode
+      ? this.eligibilityOverview()?.financialOverview.totalInstallmentAllocation
+      : this.claim()?.financialSummary.totalInstallmentAllocation,
+  );
 
   /** Edit mode takes amounts from `claim().financialSummary`, which excludes this batch; the overview
    *  does not, and would count this batch twice. Counts and slots come from the overview. */
@@ -840,26 +875,30 @@ export class ClaimLetterDetailComponent implements OnInit {
     if (!claimLetterId || !finalPdf || this.isSubmitting()) return;
     if (!this.claim()?.hasSignedFile || this.finalBatchIncomplete() || this.submitBlockedReason()) return;
 
+    const leftOutWarning = this.finalBatchLeavesUlbsOutWarning();
+    const leftOutCount = leftOutWarning ? (this.claim()?.remainingUlbCount ?? 0) : 0;
     this.confirmDialogService
       .confirm(
         submitConfirm(
           finalPdf.pageCount,
           this.claim()?.exemptionUnderReviewUlbCount ?? 0,
           this.claim()?.stateExemptionsUnderReview ?? [],
+          leftOutWarning,
         ),
         this.dialogConfig,
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((confirmed) => {
-        if (confirmed) this.submit(claimLetterId, finalPdf.sourceKey);
+        // The dialog gave the count left out, so confirming it confirms that count; more by now is a 409.
+        if (confirmed) this.submit(claimLetterId, finalPdf.sourceKey, leftOutCount);
       });
   }
 
-  private submit(claimLetterId: string, sourceKey: string): void {
+  private submit(claimLetterId: string, sourceKey: string, confirmedUlbsLeftOut: number): void {
     this.isSubmitting.set(true);
     this.formLevelErrors.set([]);
     this.claimLetterService
-      .submit(claimLetterId, sourceKey)
+      .submit(claimLetterId, sourceKey, confirmedUlbsLeftOut)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -880,7 +919,21 @@ export class ClaimLetterDetailComponent implements OnInit {
             this.refreshSummary();
             return;
           }
+          const api = readApiError(err);
+          if (api.code === CLAIM_LETTER_ERROR_CODE.ULBS_LEFT_OUT_NOT_CONFIRMED) {
+            // More ULBs are left out than the dialog said (or it said none). The message names them, which only the
+            // server can; reloading updates the warning before a retry.
+            this.utilityService.triggerSnackbar(
+              'Some ULBs are now in no claim letter. Check them and submit again.',
+              'snackbar-warn',
+            );
+            if (api.message) this.formLevelErrors.set([api.message]);
+            this.refreshSummary();
+            return;
+          }
           this.handleSaveError(err, 'Unable to submit the claim letter. Please try again.');
+          // A refusal can mean the page is out of date (e.g. the last-letter rule switched back on).
+          this.refreshSummary();
         },
       });
   }
