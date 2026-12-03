@@ -542,7 +542,7 @@
                         Arithmetic Validations
                         ({{ arithmetic.passed_checks }} passed / {{ arithmetic.failed_checks }} failed
                         / {{ arithmetic.not_applicable_checks }} n/a
-                        @if (arithmetic.detected_doc_type) { · detected {{ arithmetic.detected_doc_type }} })
+                        @if (arithmetic.detected_doc_type) { · detected {{ docTypeShort(arithmetic.detected_doc_type) }} })
                       </h5>
                       @if (arithmetic.failed_checks > 0) {
                         <p class="gemini-summary">

@@ -32,6 +32,7 @@ import { IUlbSummary } from '../../../core/models/ulb-summary';
 import { GlobalLoaderService } from '../../../core/services/loaders/global-loader.service';
 import { UlbService } from '../../../core/services/ulb.service';
 import { UtilityService } from '../../../core/services/utility.service';
+import { docTypeShort } from '../doc-type-short';
 import { OcrService, SelectOption } from '../ocr.service';
 import {
   OcrFinancialSummary,
@@ -70,6 +71,8 @@ interface GeminiPricing {
   styleUrl: './ocr-validation.component.scss',
 })
 export class OcrValidationComponent implements OnInit {
+  readonly docTypeShort = docTypeShort;
+
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
   private readonly destroyRef = inject(DestroyRef);

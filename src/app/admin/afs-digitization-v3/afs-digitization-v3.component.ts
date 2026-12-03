@@ -52,6 +52,8 @@ import {
   DigitizationV3Status,
 } from './afs-digitization-v3.service';
 
+import { docTypeShort } from '../ocr/doc-type-short';
+
 const DOC_TYPE_LABELS: Record<string, string> = {
   bal_sheet: 'Balance Sheet',
   bal_sheet_schedules: 'Balance Sheet Schedules',
@@ -709,7 +711,7 @@ export class AfsDigitizationV3Component implements OnInit {
   }
 
   docLabel(key: string): string {
-    return DOC_TYPE_LABELS[key] ?? key;
+    return docTypeShort(key, DOC_TYPE_LABELS[key] ?? key);
   }
 
   formatBytes(bytes: number | null | undefined): string {
