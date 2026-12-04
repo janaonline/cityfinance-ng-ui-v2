@@ -117,6 +117,7 @@ interface SlbSubmissionRow {
   censusCode: string;
   ulbName: string;
   formStatus: number;
+  formStatusLabel?: string;
   lastUpdatedAt: string | null;
   slbFormId: string | null;
 }
@@ -127,6 +128,7 @@ interface SlbListResponse {
   pageSize: number;
   rows: SlbSubmissionRow[];
   counts: Record<number, number>;
+  statusLabels?: Record<number, string>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -300,12 +302,18 @@ export class UlbSubmissionsService {
           // review workflow), so there's no equivalent timestamp to project here.
           enteredReviewAt: null,
           recordId: row.slbFormId,
+          ...(row.formStatusLabel ? { formStatusLabel: row.formStatusLabel } : {}),
         }));
         const counts = Object.fromEntries(
           Object.entries(raw.counts).map(([numeric, count]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], count]),
         ) as Record<ReviewStatus, number>;
+        const statusLabels = Object.fromEntries(
+          Object.entries(raw.statusLabels ?? {})
+            .map(([numeric, label]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], label])
+            .filter(([status]) => status !== undefined),
+        ) as Partial<Record<ReviewStatus, string>>;
 
-        return { total: raw.total, page: raw.page, pageSize: raw.pageSize, rows, counts };
+        return { total: raw.total, page: raw.page, pageSize: raw.pageSize, rows, counts, statusLabels };
       }),
     );
   }
