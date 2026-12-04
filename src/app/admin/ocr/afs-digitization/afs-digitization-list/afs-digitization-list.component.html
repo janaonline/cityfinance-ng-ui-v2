@@ -138,7 +138,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
-          <mat-label>Textract Confidence</mat-label>
+          <mat-label>OCR Confidence</mat-label>
           <mat-select formControlName="confidence">
             @for (opt of scoreThresholdOptions; track opt.value) {
             <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
@@ -356,7 +356,7 @@
               <div class="d-flex flex-column gap-1">
                 @if (row.confidenceScore != null) {
                 <div>
-                  <span class="small text-uppercase text-body-secondary me-1">Textract Confidence</span>
+                  <span class="small text-uppercase text-body-secondary me-1">OCR Confidence</span>
                   <span class="small fw-medium" [ngClass]="getScoreClass(row.confidenceScore)">
                     {{ (row.confidenceScore | number: '1.0-1') + '%' }}
                   </span>
