@@ -19,6 +19,13 @@ export const AFS_DIGITIZATION_ROUTES: Route[] = [
       ),
   },
   {
+    path: 'progress',
+    loadComponent: () =>
+      import('./afs-digitization-progress/afs-digitization-progress.component').then(
+        (mod) => mod.AfsDigitizationProgressComponent,
+      ),
+  },
+  {
     path: 'evals',
     loadComponent: () =>
       import('./afs-digitization-evals/afs-digitization-evals.component').then(

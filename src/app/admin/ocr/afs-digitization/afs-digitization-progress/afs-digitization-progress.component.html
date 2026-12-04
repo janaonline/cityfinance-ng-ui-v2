@@ -1,0 +1,317 @@
+<div class="wrapper app-wrapper container-fluid">
+  <section class="progress-page">
+    <div class="hero-card text-white rounded-4 px-4 py-4 d-flex align-items-center justify-content-between gap-3">
+      <div>
+        <h3 class="h4 mb-1">AFS Digitization Dashboard</h3>
+        <p class="small opacity-75 mb-0">Digitized files by financial year and statement type.</p>
+      </div>
+      <div class="d-flex gap-2 flex-shrink-0">
+        <button type="button" class="btn btn-light" (click)="refresh()" [disabled]="loading() || refreshing()">
+          {{ refreshing() ? 'Recomputing…' : 'Refresh' }}
+        </button>
+        <a class="btn btn-light" routerLink="/ocr/afs-digitization/list">Jobs</a>
+      </div>
+    </div>
+
+    @if (error()) {
+    <div class="alert alert-danger mb-0">{{ error() }}</div>
+    }
+
+    @if (loading() && !data()) {
+    <div class="text-center py-5"><mat-spinner diameter="36" class="mx-auto"></mat-spinner></div>
+    }
+
+    @if (data(); as d) {
+    @if (d.needsRefresh) {
+    <div class="alert alert-warning mb-0">
+      The year-wise breakdown has not been computed yet. Press <b>Refresh</b> to compute it from the digitized files.
+    </div>
+    }
+
+    <div class="metrics">
+      <div class="metric">
+        <span>Digitized so far</span>
+        <b>{{ d.totals.total | number }}</b>
+      </div>
+      <div class="metric">
+        <span>Pages digitized</span>
+        <b>{{ d.totals.pages | number }}</b>
+      </div>
+      @if (topYear(); as top) {
+      <div class="metric">
+        <span>Largest year</span>
+        <b>{{ top.year }} · {{ top.total | number }}</b>
+      </div>
+      }
+      @for (t of d.docTypes; track t.key) {
+      <div class="metric">
+        <span>{{ docTypeLabel(t.key) }}</span>
+        <b>{{ d.totals.counts[t.key] | number }}</b>
+      </div>
+      }
+    </div>
+
+    <section class="bg-white border rounded-3 p-3 p-md-4">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="h5 mb-0">By year</h2>
+        <div class="d-flex flex-wrap gap-2">
+          @if (yearOverview()) {
+          <div class="btn-group btn-group-sm" role="group" aria-label="Chart view">
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              [class.active]="effectiveView() === 'overview'"
+              (click)="setChartView('overview')"
+            >
+              Total · Digitized · Failed
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-primary"
+              [class.active]="effectiveView() === 'statement'"
+              (click)="setChartView('statement')"
+            >
+              By statement
+            </button>
+          </div>
+          }
+          @if (effectiveView() === 'overview') {
+          <select class="form-select form-select-sm w-auto" aria-label="Group chart by" (change)="onChartGroupBy($event)">
+            <option value="yearDoc" [selected]="chartGroupBy() === 'yearDoc'">Year, bar per statement</option>
+            <option value="year" [selected]="chartGroupBy() === 'year'">Year, statements combined</option>
+          </select>
+          <select class="form-select form-select-sm w-auto" aria-label="Chart audit type" (change)="onChartAudit($event)">
+            <option value="audited" [selected]="chartAudit() === 'audited'">Audited</option>
+            <option value="unAudited" [selected]="chartAudit() === 'unAudited'">Un-audited</option>
+            <option value="" [selected]="!chartAudit()">All audit types</option>
+          </select>
+          <select class="form-select form-select-sm w-auto" aria-label="Chart year" (change)="onChartYear($event)">
+            <option value="" [selected]="!chartYear()">All years</option>
+            @for (y of chartYears(); track y) {
+            <option [value]="y" [selected]="chartYear() === y">{{ y }}</option>
+            }
+          </select>
+          }
+          @if (effectiveView() === 'statement') {
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="toggleNormalized()">
+            {{ normalized() ? 'Show counts' : 'Show share of year' }}
+          </button>
+          }
+        </div>
+      </div>
+      <div class="chart-scroll"><div class="chart-box" [style.min-width.px]="chartMinWidth()"><canvas
+          #chartCanvas
+          [attr.aria-label]="
+            effectiveView() === 'overview'
+              ? 'Total, digitized and failed files by year and statement'
+              : 'Digitized files by year and statement type'
+          "
+        ></canvas></div></div>
+    </section>
+
+    <section class="bg-white border rounded-3 p-3 p-md-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0">Year × statement</h2>
+        @if (statementGrid()) {
+        <div class="d-flex align-items-center gap-3">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="gridShowTotal" [checked]="gridShowTotal()" (change)="gridShowTotal.set(!gridShowTotal())" />
+            <label class="form-check-label small" for="gridShowTotal">Show total</label>
+          </div>
+          <select class="form-select form-select-sm w-auto" aria-label="Table audit type" (change)="onGridAudit($event)">
+            <option value="audited" [selected]="gridAudit() === 'audited'">Audited</option>
+            <option value="unAudited" [selected]="gridAudit() === 'unAudited'">Un-audited</option>
+            <option value="" [selected]="!gridAudit()">All audit types</option>
+          </select>
+        </div>
+        }
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 progress-table">
+          <thead>
+            <tr>
+              <th>Year</th>
+              @for (t of d.docTypes; track t.key) {
+              <th class="text-end">{{ docTypeLabel(t.key) }}</th>
+              }
+              <th class="text-end">Total</th>
+            </tr>
+          </thead>
+          @if (statementGrid(); as g) {
+          <tbody>
+            @for (r of g.rows; track r.label) {
+            <tr>
+              <td>{{ r.label }}</td>
+              @for (t of d.docTypes; track t.key) {
+              <td class="text-end" [class.text-muted]="!r.cells[t.key]?.digitized">{{ gridText(r.cells[t.key]) }}</td>
+              }
+              <td class="text-end fw-semibold">{{ gridText(r.sum) }}</td>
+            </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="fw-semibold">
+              <td>Total</td>
+              @for (t of d.docTypes; track t.key) {
+              <td class="text-end">{{ gridText(g.totals.cells[t.key]) }}</td>
+              }
+              <td class="text-end">{{ gridText(g.totals.sum) }}</td>
+            </tr>
+          </tfoot>
+          } @else {
+          <tbody>
+            @for (r of d.rows; track r.year) {
+            <tr>
+              <td>{{ r.year }}</td>
+              @for (t of d.docTypes; track t.key) {
+              <td class="text-end" [class.text-muted]="!r.counts[t.key]">{{ r.counts[t.key] | number }}</td>
+              }
+              <td class="text-end fw-semibold">{{ r.total | number }}</td>
+            </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="fw-semibold">
+              <td>Total</td>
+              @for (t of d.docTypes; track t.key) {
+              <td class="text-end">{{ d.totals.counts[t.key] | number }}</td>
+              }
+              <td class="text-end">{{ d.totals.total | number }}</td>
+            </tr>
+          </tfoot>
+          }
+        </table>
+      </div>
+      <p class="small text-muted mt-2 mb-0">
+        One file per ULB, year and statement (audited or un-audited), counted when digitized.
+        @if (d.updatedAt) {
+        Last computed {{ d.updatedAt | date: 'medium' }}.
+        }
+      </p>
+    </section>
+
+    <section class="bg-white border rounded-3 p-3 p-md-4">
+      <h2 class="h5 mb-3">Audited vs un-audited</h2>
+      @if (d.auditTypeMetrics; as a) {
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 progress-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              @for (c of auditColumns; track c.key) {
+              <th class="text-end">{{ c.label }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of metricRows; track m.label) {
+            <tr>
+              <td>{{ m.label }}</td>
+              @for (c of auditColumns; track c.key) {
+              <td class="text-end">{{ show(m.value(a[c.key])) }}</td>
+              }
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="small text-muted mt-2 mb-0">
+        Total PDFs include duplicates; unique PDFs are what has to be digitized. Scores and overall assessment
+        count digitized files only. Total and unique show a dash until the uniqueness baseline is built.
+      </p>
+      } @else {
+      <p class="text-muted mb-0">Press <b>Refresh</b> to compute the audited / un-audited metrics.</p>
+      }
+    </section>
+
+    <section class="bg-white border rounded-3 p-3 p-md-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0">Year × statement × audit type</h2>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <select class="form-select form-select-sm w-auto" aria-label="Audit type" (change)="onFilter(auditFilter, $event)">
+            <option value="" [selected]="!auditFilter()">All audit types</option>
+            <option value="audited" [selected]="auditFilter() === 'audited'">Audited</option>
+            <option value="unAudited" [selected]="auditFilter() === 'unAudited'">Un-audited</option>
+          </select>
+          <select class="form-select form-select-sm w-auto" aria-label="Year" (change)="onFilter(yearFilter, $event)">
+            <option value="" [selected]="!yearFilter()">All years</option>
+            @for (y of detailYears(); track y) {
+            <option [value]="y" [selected]="yearFilter() === y">{{ y }}</option>
+            }
+          </select>
+          <select class="form-select form-select-sm w-auto" aria-label="Statement" (change)="onFilter(docTypeFilter, $event)">
+            <option value="" [selected]="!docTypeFilter()">All statements</option>
+            @for (t of detailDocTypes(); track t.key) {
+            <option [value]="t.key" [selected]="docTypeFilter() === t.key">{{ docTypeLabel(t.key) }}</option>
+            }
+          </select>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="resetFilters()">Reset</button>
+        </div>
+      </div>
+
+      @if (d.auditYearDocTypeMetrics) {
+      <div class="table-responsive detail-scroll">
+        <table class="table table-sm align-middle mb-0 progress-table">
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th>Statement</th>
+              <th>Audit type</th>
+              <th class="text-end">Total</th>
+              <th class="text-end">Unique</th>
+              <th class="text-end">Digitized</th>
+              <th class="text-end">% of unique</th>
+              <th class="text-end">Failed</th>
+              <th class="text-end">Overall pass</th>
+              <th class="text-end">Partial</th>
+              <th class="text-end">Fail</th>
+              <th class="text-end">Avg accuracy</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of detailRows(); track r.year + r.docType + r.auditType) {
+            <tr>
+              <td>{{ r.year }}</td>
+              <td>{{ docTypeLabel(r.docType) }}</td>
+              <td>{{ auditLabel(r.auditType) }}</td>
+              <td class="text-end">{{ show(r.total) }}</td>
+              <td class="text-end">{{ show(r.unique) }}</td>
+              <td class="text-end">{{ show(r.digitized) }}</td>
+              <td class="text-end">{{ digitizedShare(r.digitized, r.unique) }}</td>
+              <td class="text-end" [class.text-muted]="!r.failed">{{ show(r.failed) }}</td>
+              <td class="text-end">{{ show(r.overall.pass) }}</td>
+              <td class="text-end">{{ show(r.overall.partial) }}</td>
+              <td class="text-end">{{ show(r.overall.fail) }}</td>
+              <td class="text-end">{{ show(r.scores.avgAccuracy) }}</td>
+            </tr>
+            } @empty {
+            <tr>
+              <td colspan="12" class="text-center text-muted py-3">No rows for these filters.</td>
+            </tr>
+            }
+          </tbody>
+          @if (detailRows().length) {
+          <tfoot>
+            <tr class="fw-semibold">
+              <td colspan="3">Total ({{ detailRows().length }} rows)</td>
+              <td class="text-end">{{ show(detailTotals().total) }}</td>
+              <td class="text-end">{{ show(detailTotals().unique) }}</td>
+              <td class="text-end">{{ show(detailTotals().digitized) }}</td>
+              <td class="text-end">{{ digitizedShare(detailTotals().digitized, detailTotals().unique) }}</td>
+              <td class="text-end">{{ show(detailTotals().failed) }}</td>
+              <td class="text-end">{{ show(detailTotals().pass) }}</td>
+              <td class="text-end">{{ show(detailTotals().partial) }}</td>
+              <td class="text-end">{{ show(detailTotals().fail) }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+          }
+        </table>
+      </div>
+      } @else {
+      <p class="text-muted mb-0">Press <b>Refresh</b> to compute the year-wise audit type metrics.</p>
+      }
+    </section>
+    }
+  </section>
+</div>
