@@ -16,6 +16,7 @@ import { MohuaStateDetailService } from '../state-detail/mohua-state-detail.serv
 import { RevealDirective } from '../state-detail/state-detail.directives';
 import { MohuaUlbFormsService } from './mohua-ulb-forms.service';
 import { DecisionEntry, ProcessingStatus, UlbFormsData } from './ulb-detail.models';
+import { pfmsAgencyRows } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/pfms-agency-rows.util';
 
 type Tone = 'good' | 'orange' | 'grey' | 'bad';
 
@@ -311,6 +312,8 @@ export class UlbDetailComponent {
   });
 
   readonly bank = computed(() => this.forms()?.bank.data ?? null);
+  /** PFMS agency details (TS-1442): labels from formjson 33, values from the bank account. */
+  readonly bankAgencyRows = computed(() => pfmsAgencyRows(this.forms()?.bankConfig.data?.data, this.bank()));
   readonly slb = computed(() => this.forms()?.slb.data ?? null);
 
   constructor() {

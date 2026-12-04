@@ -198,4 +198,20 @@ describe('InputComponent digitsOnly', () => {
 
     expect(input.value).toBe('John 123!');
   });
+
+  it('upper-cases and drops every space for textTransform upperNoSpaces (PFMS codes, TS-1442)', () => {
+    const group = new FormGroup({ slsCode: new FormControl('') });
+    setup(
+      { key: 'slsCode', label: 'SLS Code', formFieldType: 'text', textTransform: 'upperNoSpaces' } as FieldConfig,
+      group,
+    );
+
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('[data-cy="slsCode-test"]');
+    input.value = 'mp 20 85';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(input.value).toBe('MP2085');
+    expect(group.controls['slsCode'].value).toBe('MP2085');
+  });
 });
