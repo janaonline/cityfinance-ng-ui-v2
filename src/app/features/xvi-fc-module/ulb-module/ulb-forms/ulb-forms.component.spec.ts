@@ -126,6 +126,20 @@ describe('UlbFormsComponent', () => {
     expect(row.querySelector('.condition-action-btn--warning')).toBeTruthy();
   });
 
+  it("shows a returned SLB as '<configured label> - Edit' in warning colour, not 'Reupload'", () => {
+    createComponent(
+      baseStatus({
+        serviceLevelBenchmarks: { form_status: 'RETURNED_BY_STATE', form_status_id: 4, form_status_label: 'Returned' },
+      }),
+    );
+
+    const row = rowFor('Service Level Benchmarks');
+
+    expect(row.textContent).toContain('Returned - Edit');
+    expect(row.textContent).not.toContain('Reupload');
+    expect(row.querySelector('.condition-action-btn--warning')).toBeTruthy();
+  });
+
   it('shows Approved by MoHUA button for PFMS when status is SUBMISSION_ACKNOWLEDGED_BY_MOHUA (7)', () => {
     createComponent(
       baseStatus({
