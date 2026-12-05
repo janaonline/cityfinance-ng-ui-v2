@@ -182,6 +182,8 @@ export interface AfsDigitizationJobLog {
   completedAt: string | null;
 }
 
+export type DigitizationV3OcrEngine = 'textract' | 'sarvam' | 'gemini';
+
 /** Body accepted by every afs-digitization-v3 endpoint. */
 export interface DigitizationV3Query {
   yearId: string;
@@ -195,6 +197,8 @@ export interface DigitizationV3Query {
   isMismatch?: boolean;
   /** Enqueue only: also queue files that are already digitized */
   redigitize?: boolean;
+  /** Enqueue only: OCR engine for the queued files; omitted = FastAPI default */
+  ocrEngine?: DigitizationV3OcrEngine;
   /** ISO instants; the page sends the start / end of the picked local days */
   digitizedFrom?: string;
   digitizedTo?: string;

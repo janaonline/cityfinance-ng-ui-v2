@@ -38,6 +38,7 @@ import {
   AfsDigitizationV3ConfirmDialogComponent,
   DigitizationV3ConfirmDialogData,
 } from './afs-digitization-v3-confirm-dialog.component';
+import { AfsDigitizationV3RedigitizeDialogComponent } from './afs-digitization-v3-redigitize-dialog.component';
 import {
   AfsDigitizationV3ResultDialogComponent,
   DigitizationV3ResultDialogData,
@@ -45,6 +46,7 @@ import {
 import {
   AfsDigitizationV3Service,
   DigitizationV3Metrics,
+  DigitizationV3OcrEngine,
   DigitizationV3OverallMetrics,
   DigitizationV3Query,
   DigitizationV3Info,
@@ -646,27 +648,30 @@ export class AfsDigitizationV3Component implements OnInit {
     this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb] }, 'afs');
   }
 
-  /** Only a file that is already digitized can be re-digitized */
+  /** A digitized or failed file can be re-digitized (queued / processing ones are already running) */
   canRedigitize(row: DigitizationV3Row, which: 'ulb' | 'afs'): boolean {
-    return this.infoOf(row, which)?.status === 'digitized';
+    const status = this.infoOf(row, which)?.status;
+    return status === 'digitized' || status === 'failed';
   }
 
   /** "Redigitize" in the row menus: queues this row's already-digitized file again */
   redigitize(row: DigitizationV3Row, which: 'ulb' | 'afs'): void {
     if (!this.canRedigitize(row, which) || this.queueing()) return;
-    this.confirmThen(
-      {
-        title: `Re-digitize ${row.ulbName}?`,
-        message:
-          'The PDF is processed again (OCR and Gemini are charged again) and the previous result is replaced.',
-        confirmLabel: 'Redigitize',
-      },
-      () =>
+    this.dialog
+      .open(AfsDigitizationV3RedigitizeDialogComponent, {
+        width: '460px',
+        maxWidth: '95vw',
+        data: { ulbName: row.ulbName },
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((ocrEngine?: DigitizationV3OcrEngine) => {
+        if (!ocrEngine) return;
         this.enqueue(
-          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true },
+          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true, ocrEngine },
           which,
-        ),
-    );
+        );
+      });
   }
 
   /** Opens the confirm modal and runs `action` only if the user confirms. */
