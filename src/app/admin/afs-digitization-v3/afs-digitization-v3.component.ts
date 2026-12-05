@@ -38,7 +38,10 @@ import {
   AfsDigitizationV3ConfirmDialogComponent,
   DigitizationV3ConfirmDialogData,
 } from './afs-digitization-v3-confirm-dialog.component';
-import { AfsDigitizationV3RedigitizeDialogComponent } from './afs-digitization-v3-redigitize-dialog.component';
+import {
+  AfsDigitizationV3RedigitizeDialogComponent,
+  DigitizationV3RedigitizeDialogData,
+} from './afs-digitization-v3-redigitize-dialog.component';
 import {
   AfsDigitizationV3ResultDialogComponent,
   DigitizationV3ResultDialogData,
@@ -46,11 +49,11 @@ import {
 import {
   AfsDigitizationV3Service,
   DigitizationV3Metrics,
-  DigitizationV3OcrEngine,
   DigitizationV3OverallMetrics,
   DigitizationV3Query,
   DigitizationV3Info,
   DigitizationV3Row,
+  DigitizationV3RunOptions,
   DigitizationV3Status,
 } from './afs-digitization-v3.service';
 
@@ -323,7 +326,14 @@ export class AfsDigitizationV3Component implements OnInit {
     const ulbIds = this.selection.selected;
     if (!ulbIds.length || this.queueing()) return;
 
-    this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: ulbIds });
+    this.askRunOptions(
+      {
+        title: `Digitize ${ulbIds.length} selected file(s)?`,
+        message: 'Choose the OCR engine and validations. OCR and Gemini are charged for each file.',
+        confirmLabel: 'Digitize',
+      },
+      (options) => this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: ulbIds, ...options }),
+    );
   }
 
   onPage(event: PageEvent): void {
@@ -657,20 +667,28 @@ export class AfsDigitizationV3Component implements OnInit {
   /** "Redigitize" in the row menus: queues this row's already-digitized file again */
   redigitize(row: DigitizationV3Row, which: 'ulb' | 'afs'): void {
     if (!this.canRedigitize(row, which) || this.queueing()) return;
+    this.askRunOptions(
+      {
+        title: `Re-digitize ${row.ulbName}?`,
+        message: 'The PDF is processed again (OCR and Gemini are charged again) and the previous result is replaced.',
+        confirmLabel: 'Redigitize',
+      },
+      (options) =>
+        this.enqueue(
+          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true, ...options },
+          which,
+        ),
+    );
+  }
+
+  /** Opens the engine / validations modal and runs `action` with the choice; nothing happens on cancel. */
+  private askRunOptions(data: DigitizationV3RedigitizeDialogData, action: (options: DigitizationV3RunOptions) => void): void {
     this.dialog
-      .open(AfsDigitizationV3RedigitizeDialogComponent, {
-        width: '460px',
-        maxWidth: '95vw',
-        data: { ulbName: row.ulbName },
-      })
+      .open(AfsDigitizationV3RedigitizeDialogComponent, { width: '480px', maxWidth: '95vw', data })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((ocrEngine?: DigitizationV3OcrEngine) => {
-        if (!ocrEngine) return;
-        this.enqueue(
-          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true, ocrEngine },
-          which,
-        );
+      .subscribe((options?: DigitizationV3RunOptions) => {
+        if (options) action(options);
       });
   }
 
