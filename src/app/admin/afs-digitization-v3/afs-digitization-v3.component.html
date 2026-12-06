@@ -173,7 +173,7 @@
           </button>
           <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
             [disabled]="queueing() || loading() || selection.selected.length === 0" (click)="queueSelected()">
-            Digitize Selected ({{ selection.selected.length }})
+            Digitize / Re-run Selected ({{ selection.selected.length }})
           </button>
           <button type="button" class="mx-2 btn btn-sm btn-cfPrimary"
             [disabled]="queueing() || loading() || totalCount() === 0" (click)="queueAllMatching()">

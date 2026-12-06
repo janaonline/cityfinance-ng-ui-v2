@@ -295,16 +295,16 @@ export class AfsDigitizationV3Component implements OnInit {
   // Row selection
   // ---------------------------------------------------------------------------
 
-  /** Only files that have a PDF and are not already queued, processing or digitized can be queued. */
+  /** Files with a PDF that are not already queued or processing can be selected; digitized ones are re-run. */
   isSelectable(row: DigitizationV3Row): boolean {
     const status = row.digitization?.status;
-    return !!row.pdfUrl && status !== 'queued' && status !== 'processing' && status !== 'digitized';
+    return !!row.pdfUrl && status !== 'queued' && status !== 'processing';
   }
 
   disabledReason(row: DigitizationV3Row): string {
     if (!row.pdfUrl) return 'No PDF uploaded';
     const status = row.digitization?.status;
-    return status === 'queued' || status === 'processing' || status === 'digitized' ? `Already ${status}` : '';
+    return status === 'queued' || status === 'processing' ? `Already ${status}` : '';
   }
 
   allPageSelected(): boolean {
@@ -329,10 +329,17 @@ export class AfsDigitizationV3Component implements OnInit {
     this.askRunOptions(
       {
         title: `Digitize ${ulbIds.length} selected file(s)?`,
-        message: 'Choose the OCR engine and validations. OCR and Gemini are charged for each file.',
+        message:
+          'Already digitized files are processed again and their previous result is replaced. OCR and Gemini are charged for each file.',
         confirmLabel: 'Digitize',
       },
-      (options) => this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: ulbIds, ...options }),
+      (options) =>
+        this.enqueue({
+          ...this.buildQuery({ paged: false, pageFilters: false }),
+          ulbId: ulbIds,
+          redigitize: true,
+          ...options,
+        }),
     );
   }
 
