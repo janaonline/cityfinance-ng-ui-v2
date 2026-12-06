@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, ViewChild, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, ViewChild, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterModule } from '@angular/router';
 import { filter, skip } from 'rxjs';
@@ -6,7 +6,6 @@ import { provideMaterialThemeScope } from '../../core/theming/material-theme.pro
 import { AppMenuComponent } from '../../shared/components/side-menu';
 import { XVIFC_THEME_CLASS } from './xvi-fc-module.constants';
 import { XvifcModuleService } from './xvi-fc-module.service';
-import { DATA_SUBMISSION_SEGMENT } from './ulb-module/data-submission/data-submission-menu.util';
 
 @Component({
   selector: 'app-xvi-fc-module',
@@ -38,10 +37,10 @@ export class XviFcModuleComponent implements OnInit {
   readonly role = this.xvifcService.role;
   readonly yearId = this.xvifcService.yearId;
   /**
-   * The ULB Data Hub upload page wears the sign-in page's theme (navy + orange, see
-   * src/styles/_cf-theme.scss), side menu included; every other XVI-FC page keeps the teal one.
+   * Excel Data Submission ULBs get the sign-in page's theme (navy + orange, see
+   * src/styles/_cf-theme.scss), side menu included, on every page; every other user keeps the teal one.
    */
-  readonly cfThemed = signal(false);
+  readonly cfThemed = this.xvifcService.isDataSubmissionShell;
 
   /** The scrollable content pane — `<router-outlet>` swaps children inside it without the
    *  element itself being recreated, so its scroll position otherwise carries over between
@@ -76,10 +75,8 @@ export class XviFcModuleComponent implements OnInit {
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((event) => {
+      .subscribe(() => {
         if (this.contentEl) this.contentEl.nativeElement.scrollTop = 0;
-        // Also sees the navigation that created the shell, with its final (redirected) URL.
-        this.cfThemed.set(this.isOnPage(DATA_SUBMISSION_SEGMENT, event.urlAfterRedirects));
       });
   }
 
@@ -89,12 +86,5 @@ export class XviFcModuleComponent implements OnInit {
    */
   private syncMenuModel() {
     this.xvifcService.syncContextFromRoute(this.route.snapshot);
-    this.cfThemed.set(this.isOnPage(DATA_SUBMISSION_SEGMENT, this.router.url));
-  }
-
-  /** True when the current URL's last path segment is `segment` (query string ignored). */
-  private isOnPage(segment: string, url: string): boolean {
-    const path = url.split(/[?#]/)[0];
-    return path.split('/').pop() === segment;
   }
 }

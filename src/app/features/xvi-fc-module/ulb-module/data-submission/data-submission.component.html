@@ -3,7 +3,7 @@
     <div class="content-wrap p-3 p-md-4">
       <div class="hub" [attr.inert]="busy() ? '' : null" [attr.aria-busy]="busy()">
         <header class="hub__header">
-          <h1 class="hub__title">ULB Data Hub</h1>
+          <h1 class="hub__title">Excel Data Submission</h1>
           <p class="hub__subtitle">
             @if (overview()?.ulbName) {
               <span>{{ overview()?.ulbName }}</span>
@@ -49,10 +49,8 @@
             <div class="periods__head">
               <div>
                 <h2 class="periods__title">Upload one Excel file for each year</h2>
-                <p class="periods__count">
-                  {{ uploadedCount() }} of {{ data.years.length }} years have data · each file covers the full year
-                  (April to March)
-                </p>
+                <p class="periods__count">Each file covers the entire financial year (1st April to 31st March)</p>
+                <p class="periods__count">Each new valid submission replaces the previous submission</p>
               </div>
               <button type="button" class="btn-outline" [disabled]="templateBusy()" (click)="downloadTemplate()">
                 @if (templateBusy()) {
@@ -78,7 +76,7 @@
                       @if (year.status === 'UPLOADED') {
                         Data on file
                         @if (year.uploadedAt) {
-                          · updated {{ year.uploadedAt | date: 'd MMM y' }}
+                          · updated {{ year.uploadedAt | date: 'd MMM y, h:mm a' }}
                           @if (year.uploadedBy) {
                             by {{ year.uploadedBy }}
                           }

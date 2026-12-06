@@ -34,6 +34,7 @@ describe('XviFcModuleComponent', () => {
     role: ReturnType<typeof signal<Roles | null>>;
     yearId: ReturnType<typeof signal<XvifcYearId | null>>;
     sideMenuModel: ReturnType<typeof signal<SideBarModel>>;
+    isDataSubmissionShell: ReturnType<typeof signal<boolean>>;
   };
 
   let routerEvent$: Subject<unknown>;
@@ -57,6 +58,7 @@ describe('XviFcModuleComponent', () => {
       role: signal<Roles | null>('STATE'),
       yearId: signal<XvifcYearId | null>('2026-27'),
       sideMenuModel: signal<SideBarModel>(sidebarModel),
+      isDataSubmissionShell: signal(false),
     };
 
     await TestBed.configureTestingModule({ imports: [HttpClientTestingModule, XviFcModuleComponent, AppMenuStubComponent, RouterOutlet], providers: [{ provide: MatDialogRef, useValue: { close: () => undefined } }, { provide: MAT_DIALOG_DATA, useValue: {} }, 
@@ -169,17 +171,13 @@ describe('XviFcModuleComponent', () => {
     expect(fixture.nativeElement.classList.contains('xvifc-theme')).toBeTrue();
   });
 
-  it('wears the sign-in theme only while the ULB Data Hub upload page is open', () => {
+  it('wears the sign-in theme only for an Excel Data Submission ULB', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.classList.contains('xvifc-shell--cf')).toBeFalse();
 
-    routerEvent$.next(new NavigationEnd(1, '/xvifc/y1/data-submission', '/xvifc/y1/data-submission?x=1'));
+    mockXvifcService.isDataSubmissionShell.set(true);
     fixture.detectChanges();
     expect(host.classList.contains('xvifc-shell--cf')).toBeTrue();
-
-    routerEvent$.next(new NavigationEnd(2, '/xvifc/y1/overview', '/xvifc/y1/overview'));
-    fixture.detectChanges();
-    expect(host.classList.contains('xvifc-shell--cf')).toBeFalse();
   });
 });
