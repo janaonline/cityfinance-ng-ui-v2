@@ -37,7 +37,7 @@ export const landingSections: HomeSection[] = [
         wide: true,
       },
       {
-        title: 'ULB Data Submission',
+        title: 'Excel Data Submission',
         description:
           'Upload your income and expenditure data — one Excel file per year, using the standard template.',
         icon: 'upload_file',

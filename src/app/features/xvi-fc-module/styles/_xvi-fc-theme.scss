@@ -7,7 +7,32 @@ $xvifc-font-family: Montserrat;
 $xvifc-density: -1;
 $xvifc-primary-palette: mat-theme.$primary-palette;
 
-@mixin xvifc-theme-tokens {
+// Excel Data Submission ULBs (shell class `xvifc-shell--cf`) see every XVI-FC page in the sign-in
+// page's navy (src/styles/_cf-theme.scss: navy #075296, navy-2 #053e72) instead of the teal.
+// Same keys as the teal palette; only the primary tones change.
+$xvifc-cf-primary-palette: map.merge(
+  mat-theme.$primary-palette,
+  (
+    0: #000000,
+    10: #001b3d,
+    20: #002f63,
+    25: #053e72,
+    30: #0a4a86,
+    35: #075296,
+    40: #1f5fa3,
+    50: #3f79bf,
+    60: #5b93db,
+    70: #78aef7,
+    80: #a5c8ff,
+    90: #d4e3ff,
+    95: #ebf1ff,
+    98: #f6f9ff,
+    99: #fdfbff,
+    100: #ffffff,
+  )
+);
+
+@mixin xvifc-theme-tokens($xvifc-primary-palette: $xvifc-primary-palette) {
   --color-primary: #{map.get($xvifc-primary-palette, 25)};
   --color-primary-hover: #{map.get($xvifc-primary-palette, 30)};
   --color-primary-selected: #{map.get($xvifc-primary-palette, 35)};
@@ -54,7 +79,7 @@ $xvifc-primary-palette: mat-theme.$primary-palette;
   --nav-drawer-border: #{rgba(map.get($xvifc-primary-palette, 98), 0.1)};
 
   // ─── Grant band ────────────────────────────────────────────────────────────
-  @include grant-band-tokens;
+  @include grant-band-tokens($xvifc-primary-palette);
 
   font-family: $xvifc-font-family, sans-serif;
   font-size: 0.875rem;
@@ -64,7 +89,7 @@ $xvifc-primary-palette: mat-theme.$primary-palette;
 // ─── Grant band tokens ────────────────────────────────────────────────────────
 // Call on any element that needs the grant-band CSS custom properties in scope.
 // All values are derived from $xvifc-primary-palette so they track palette changes.
-@mixin grant-band-tokens {
+@mixin grant-band-tokens($xvifc-primary-palette: $xvifc-primary-palette) {
   --grant-band-from:         #{map.get($xvifc-primary-palette, 20)};
   --grant-band-mid:          #{map.get($xvifc-primary-palette, 30)};
   --grant-band-to:           #{map.get($xvifc-primary-palette, 25)};
@@ -194,6 +219,20 @@ $xvifc-primary-palette: mat-theme.$primary-palette;
       ),
       typography: $xvifc-font-family,
       density: $xvifc-density,
+    )
+  );
+}
+
+/** The navy variant for Excel Data Submission ULBs: tokens plus Material colours, nothing else. */
+@mixin xvifc-cf-material-theme {
+  @include xvifc-theme-tokens($xvifc-cf-primary-palette);
+  @include mat.theme(
+    (
+      color: (
+        primary: $xvifc-cf-primary-palette,
+        tertiary: mat-theme.$tertiary-palette,
+        theme-type: light,
+      ),
     )
   );
 }

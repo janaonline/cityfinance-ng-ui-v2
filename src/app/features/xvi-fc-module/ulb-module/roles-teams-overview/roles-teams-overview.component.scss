@@ -392,3 +392,55 @@ mat-card {
   .band-logo { width: 48px; height: 48px; flex-basis: 48px; font-size: 0.74rem; }
   .band-name { font-size: 1.15rem; }
 }
+
+// ─── Excel Data Submission ULBs: navy instead of teal ────────────────────────
+// Only inside the shell's `xvifc-shell--cf` (an Excel Data Submission ULB); XVI-FC users keep the
+// teal above. Colours from src/styles/_cf-theme.scss.
+:host-context(.xvifc-shell--cf) {
+  .profile-hero {
+    @include theme.grant-band-tokens(theme.$xvifc-cf-primary-palette);
+  }
+
+  .band-eyebrow,
+  .band-chip__label {
+    color: #a9c7ea;
+  }
+
+  .band-logo {
+    color: #e3ecf7;
+  }
+
+  .band-meta {
+    color: #d6e2f0;
+  }
+
+  .contacts-mat-card::before {
+    background: linear-gradient(90deg, #053e72, #075296, #e57d16);
+  }
+
+  .contacts-mat-card ::ng-deep {
+    .mat-mdc-header-row {
+      background: #f4f7fb;
+    }
+
+    .mat-mdc-row.contact-row {
+      &:hover {
+        background: #f6f9fd;
+      }
+      &.contact-row--editing {
+        background: #eef4fb;
+      }
+    }
+  }
+
+  .member-avatar {
+    background: linear-gradient(135deg, #053e72, #075296);
+    box-shadow: 0 0 0 3px rgba(7, 82, 150, 0.1);
+  }
+
+  .designation-badge {
+    background: #eef4fb;
+    border-color: #c9dbef;
+    color: #053e72;
+  }
+}

@@ -109,8 +109,8 @@ describe('LandingComponent', () => {
     localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'NDMC', stateCode: 'DL' }));
     await createComponent();
 
-    expect(titles()).toEqual(['Announcements', 'ULB Data Submission']);
-    const hub = component['sections']().find((s) => s.cards.some((c) => c.title === 'ULB Data Submission'));
+    expect(titles()).toEqual(['Announcements', 'Excel Data Submission']);
+    const hub = component['sections']().find((s) => s.cards.some((c) => c.title === 'Excel Data Submission'));
     expect(hub?.title).toBe('ULB Data Hub');
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.card[href*="xvifc/year"]');
     expect(link?.getAttribute('href')).toBe('/xvifc/year?next=data-submission');
@@ -123,7 +123,7 @@ describe('LandingComponent', () => {
     );
     await createComponent();
 
-    expect(titles()).not.toContain('ULB Data Submission');
+    expect(titles()).not.toContain('Excel Data Submission');
     expect(titles()).toContain('XVI-FC Grants');
   });
 

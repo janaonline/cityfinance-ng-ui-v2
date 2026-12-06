@@ -75,10 +75,6 @@ export class DataSubmissionComponent implements OnInit {
     return { title: 'Updating your upload status…', detail: '' };
   });
 
-  protected readonly uploadedCount = computed(
-    () => this.overview()?.years.filter((y) => y.status === 'UPLOADED').length ?? 0,
-  );
-
   protected readonly daysLeft = computed(() => {
     const deadline = this.overview()?.deadline;
     if (!deadline) return null;

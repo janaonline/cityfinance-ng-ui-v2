@@ -122,6 +122,46 @@ describe('XvifcModuleService', () => {
     expect(service.sideMenuModel().topModel).toEqual(SIDE_MENU_ITEMS.STATE('69de2593f75f68f3bda51421').topModel);
   });
 
+  describe('Excel Data Submission ULB', () => {
+    const YEAR = '67d7d136d3d038946a5239e9';
+    const page = (path: string) =>
+      createRouteSnapshot({
+        role: 'ULB',
+        yearId: YEAR,
+        firstChild: { ...createRouteSnapshot(), routeConfig: { path } } as ActivatedRouteSnapshot,
+      });
+    const settle = async () => {
+      (TestBed as any).flushEffects();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+
+    beforeEach(() => {
+      sessionStorage.removeItem('xvifc_module');
+      mockAuthService.getCurrentUserSnapshot.and.returnValue({ role: 'ULB', stateCode: 'DL' });
+    });
+    afterEach(() => sessionStorage.removeItem('xvifc_module'));
+
+    it('gets its own menu and the navy theme once the upload page is opened, on every page after it', async () => {
+      service.syncContextFromRoute(page('data-submission'));
+      await settle();
+      expect(service.isDataSubmissionShell()).toBeTrue();
+      expect(service.sideMenuModel().topModel.map((i) => i.label)).toContain('Excel Data Submission');
+
+      service.syncContextFromRoute(page('roles-teams-unified-view'));
+      await settle();
+      expect(service.isDataSubmissionShell()).toBeTrue();
+      expect(getSideMenuSpy).not.toHaveBeenCalled();
+    });
+
+    it('gets the XVI-FC Grants API menu and teal theme when it came through XVI-FC Grants', async () => {
+      service.syncContextFromRoute(page('overview'));
+      await settle();
+      expect(service.isDataSubmissionShell()).toBeFalse();
+      expect(getSideMenuSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('should keep DOE as a supported role for future routes', async () => {
     const snapshot = createRouteSnapshot({ role: 'DOE', yearId: '69de2593f75f68f3bda51422' });
 

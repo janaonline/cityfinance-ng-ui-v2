@@ -1,19 +1,7 @@
 import { isDataSubmissionUlb } from '../../../../core/auth/data-submission-access';
-import { SideBarModel } from '../../../../shared/components/side-menu';
 import { resolveXvifcLandingPage, skipsYearPicker, xvifcNextQueryParams } from '../../shared/xvifc-next-page';
-import { withDataSubmissionItem } from './data-submission-menu.util';
+import { buildDataSubmissionSideMenu } from './data-submission-menu.util';
 
-const MENU: SideBarModel = {
-  topModel: [
-    { label: 'Home', routerLink: ['/'] },
-    { label: 'Overview', routerLink: ['/xvifc', 'y1', 'overview'] },
-    {
-      label: 'Profile',
-      items: [{ label: 'People & Roles', routerLink: ['/xvifc', 'y1', 'roles-teams-unified-view'] }],
-    },
-  ],
-  bottomModel: [],
-};
 const DELHI_ULB = { role: 'ULB', stateCode: 'DL' };
 
 describe('isDataSubmissionUlb', () => {
@@ -26,33 +14,26 @@ describe('isDataSubmissionUlb', () => {
   });
 });
 
-describe('withDataSubmissionItem', () => {
-  it('adds ULB Data Hub right after Overview for a data-submission ULB', () => {
-    const labels = withDataSubmissionItem(MENU, DELHI_ULB, 'y1').topModel.map((i) => i.label);
-    expect(labels).toEqual(['Home', 'Overview', 'ULB Data Hub', 'Profile']);
+describe('buildDataSubmissionSideMenu', () => {
+  const menu = () => buildDataSubmissionSideMenu('y1');
+
+  it('lists the Excel Data Submission menu', () => {
+    const labels = menu().topModel.map((i) => i.label);
+    expect(labels).toEqual(['Data Hub Dashboard', 'Excel Data Submission', 'ULB Profile', 'Support']);
   });
 
-  it('links to the upload page for the current year', () => {
-    const item = withDataSubmissionItem(MENU, DELHI_ULB, 'y1').topModel[2];
-    expect(item.routerLink).toEqual(['/xvifc', 'y1', 'data-submission']);
-  });
-
-  it('leaves the menu untouched for any other ULB', () => {
-    expect(withDataSubmissionItem(MENU, { role: 'ULB', stateCode: 'AP' }, 'y1')).toBe(MENU);
-  });
-
-  it('still offers ULB Data Hub when the API menu is empty (e.g. the menu request failed)', () => {
-    const empty: SideBarModel = { topModel: [], bottomModel: [] };
-    const labels = withDataSubmissionItem(empty, DELHI_ULB, 'y1').topModel.map((i) => i.label);
-    expect(labels).toEqual(['ULB Data Hub']);
-  });
-
-  it('does not add a second item once the API menu already links the page', () => {
-    const seeded: SideBarModel = {
-      ...MENU,
-      topModel: [...MENU.topModel, { label: 'Data Hub', routerLink: ['/xvifc', 'y1', 'data-submission'] }],
-    };
-    expect(withDataSubmissionItem(seeded, DELHI_ULB, 'y1')).toBe(seeded);
+  it('links Excel Data Submission and People and Roles; the rest is not clickable', () => {
+    const [dashboard, upload, profile, support] = menu().topModel;
+    expect(dashboard.disabled).toBeTrue();
+    expect(upload.disabled).toBeFalsy();
+    expect(upload.routerLink).toEqual(['/xvifc', 'y1', 'data-submission']);
+    expect(profile.items?.map((i) => [i.label, i.disabled ?? false])).toEqual([['People and Roles', false]]);
+    expect(profile.items?.[0].routerLink).toEqual(['/xvifc', 'y1', 'roles-teams-unified-view']);
+    expect(support.items?.map((i) => [i.label, i.disabled])).toEqual([
+      ['For contact & support', true],
+      ['Submit Feedback', true],
+      ['FAQs', true],
+    ]);
   });
 });
 

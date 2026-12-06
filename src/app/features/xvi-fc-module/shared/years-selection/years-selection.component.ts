@@ -9,6 +9,7 @@ import { MatCardModule } from '@angular/material/card';
 import { environment } from '../../../../../environments/environment';
 import { buildXvifcFeatureLink, Roles } from '../../xvi-fc-side-menu.config';
 import { resolveXvifcLandingPage, skipsYearPicker, XVIFC_NEXT_PARAM, xvifcNextQueryParams } from '../xvifc-next-page';
+import { setExcelDataSubmissionModule } from '../../ulb-module/data-submission/data-submission-module';
 
 type ProfileRole = 'state' | 'ulb' | 'mohua';
 
@@ -180,6 +181,8 @@ export class YearsSelectionComponent implements OnInit, OnDestroy {
 
     const isVerified = standaloneKey === 'true' || userDataVerified;
     const next = this.route.snapshot.queryParamMap.get(XVIFC_NEXT_PARAM);
+    // XVI-FC Grants (no `next`) leaves the Excel Data Submission module: teal theme, full menu.
+    setExcelDataSubmissionModule(resolveXvifcLandingPage(next) === 'data-submission');
 
     // Persist year context so child components can read it without walking the route tree
     localStorage.setItem(XVIFC_LS_KEYS.selectedYearString, `FY-${yearString}`);

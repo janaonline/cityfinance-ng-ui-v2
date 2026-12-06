@@ -46,9 +46,10 @@
 
   position: relative;
 }
-// ─── ULB Data Hub: sign-in page theme ────────────────────────────────────────
-// Only while the ULB Data Hub upload page is open (`cfThemed` in the component): navy menu with
-// the orange accent, roomier aligned rows, and the cool grey wash behind the content.
+// ─── Excel Data Submission: sign-in page theme ───────────────────────────────
+// Only for an Excel Data Submission ULB (`cfThemed` in the component), on every page of the shell:
+// navy menu with the orange accent, roomier aligned rows, and the cool grey wash behind the
+// content. Every other user (XVI-FC ULB/State/MoHUA, …) keeps the teal theme.
 :host(.xvifc-shell--cf) {
   .component-shell,
   .component-content {
@@ -105,15 +106,26 @@
         justify-content: center;
         padding: 10px 0;
       }
+
+      // Not clickable yet: readable, but clearly quieter than the live items.
+      &.disabled {
+        opacity: 0.55;
+      }
     }
 
     ::ng-deep .menu-icon-wrap {
       align-items: center;
     }
 
+    // Section headings (ULB PROFILE, SUPPORT).
     ::ng-deep .menu-header {
+      margin-top: 10px;
       padding: 14px 12px 6px;
       color: #a9bfd9;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
     }
   }
 }
