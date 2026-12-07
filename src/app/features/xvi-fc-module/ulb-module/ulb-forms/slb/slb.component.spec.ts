@@ -1,3 +1,4 @@
+import { DATE_PIPE_DEFAULT_OPTIONS } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -54,7 +55,11 @@ function createSlbFormResponse(overrides: Partial<SlbFormData> = {}): SlbFormDat
         inputCardConfig: { suffixText: 'lpcd' },
         validations: [
           { name: 'required', validator: true, message: 'This field is required.' },
-          { name: 'actualLessThanOrEqualToTarget', validator: null, message: 'Actual value cannot exceed the target value.' },
+          {
+            name: 'actualLessThanOrEqualToTarget',
+            validator: null,
+            message: 'Actual value cannot exceed the target value.',
+          },
         ],
         meta: { section: 'Water Supply' },
       },
@@ -103,6 +108,8 @@ describe('SlbComponent', () => {
     await TestBed.configureTestingModule({
       imports: [HttpClientTestingModule, RouterTestingModule, SlbComponent],
       providers: [
+        // Dates print in UTC here, so the returned-on date doesn't depend on the test machine's timezone.
+        { provide: DATE_PIPE_DEFAULT_OPTIONS, useValue: { timezone: 'UTC' } },
         { provide: MatDialogRef, useValue: { close: () => undefined } },
         { provide: MAT_DIALOG_DATA, useValue: {} },
         { provide: MatDialog, useValue: matDialog },

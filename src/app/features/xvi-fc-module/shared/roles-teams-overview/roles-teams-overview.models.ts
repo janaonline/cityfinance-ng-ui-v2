@@ -40,6 +40,8 @@ export interface RolesTeamsConfig {
   readOnlyTeams?: { title: string; membersListPath: string }[];
   /** Shows the Transfer Admin card. Off by default — it stays hidden for the State/MoHUA/PMU/DoE pages. */
   transferEnabled?: boolean;
+  /** The State's Department details and PFMS linkage cards; set only on the State page. */
+  showStateProfileCards?: boolean;
 }
 
 export interface ReadOnlyTeam {
@@ -62,6 +64,7 @@ export const STATE_ROLES_CONFIG: RolesTeamsConfig = {
   emailPlaceholder: 'official@state.gov.in',
   pageSubtitle: 'Manage who has access and what they can do.',
   tableAriaLabel: 'State team members',
+  showStateProfileCards: true,
 };
 
 export const MOHUA_ROLES_CONFIG: RolesTeamsConfig = {
