@@ -38,6 +38,8 @@ export interface RolesTeamsConfig {
   teamTitle?: string;
   /** Other teams listed read-only below the editable one (no add/edit/remove). */
   readOnlyTeams?: { title: string; membersListPath: string }[];
+  /** The State's Department details and PFMS linkage cards; set only on the State page. */
+  showStateProfileCards?: boolean;
 }
 
 export interface ReadOnlyTeam {
@@ -60,6 +62,7 @@ export const STATE_ROLES_CONFIG: RolesTeamsConfig = {
   emailPlaceholder: 'official@state.gov.in',
   pageSubtitle: 'Manage who has access and what they can do.',
   tableAriaLabel: 'State team members',
+  showStateProfileCards: true,
 };
 
 export const MOHUA_ROLES_CONFIG: RolesTeamsConfig = {

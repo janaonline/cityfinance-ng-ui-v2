@@ -19,6 +19,7 @@ import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ProfileVerificationService } from '../profile-verification/profile-verification.service';
 import { PageErrorStateComponent } from '../page-error-state/page-error-state.component';
+import { StateTeamProfileComponent } from '../../state-module/team-profile/state-team-profile.component';
 import {
   IDENTIFIER_SECURITY_VALIDATORS,
   noHtmlOrScript,
@@ -92,6 +93,7 @@ const NAME_PATTERN = /^[a-zA-Z .\-']+$/;
     MatTooltipModule,
     LowerCasePipe,
     PageErrorStateComponent,
+    StateTeamProfileComponent,
   ],
   templateUrl: './roles-teams-overview.component.html',
   styleUrl: './roles-teams-overview.component.scss',
@@ -119,6 +121,8 @@ export class RolesTeamsOverviewComponent implements OnInit {
   readonly permissionMatrix = signal<PermissionRow[]>([]);
   readonly pageSubtitle = this.config.pageSubtitle;
   readonly teamTitle = this.config.teamTitle;
+  /** State page only: the Department details and PFMS linkage cards. */
+  readonly showStateProfileCards = this.config.showStateProfileCards === true;
   /** Other teams shown read-only beside this one (MoHUA <-> PMU); empty for every other role. */
   readonly otherTeams = signal<ReadOnlyTeam[]>([]);
   readonly readOnlyColumns = ['member', 'designation', 'role', 'status', 'lastActive'];
@@ -373,7 +377,9 @@ export class RolesTeamsOverviewComponent implements OnInit {
 
   private loadPermissionMatrix(): void {
     this.http
-      .get<{ success: boolean; data: PermissionRow[] } | PermissionRow[]>(`${this.baseUrl}${this.config.permissionMatrixPath}`)
+      .get<{ success: boolean; data: PermissionRow[] } | PermissionRow[]>(
+        `${this.baseUrl}${this.config.permissionMatrixPath}`,
+      )
       .pipe(
         map((r): PermissionRow[] =>
           'success' in r && Array.isArray((r as { data: unknown }).data)
