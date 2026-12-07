@@ -36,7 +36,13 @@ import {
   UlbSubmissionsQuery,
 } from './ulb-submissions.models';
 import { UlbSubmissionsService } from './ulb-submissions.service';
-import { daysPending, getRowActionLabel, getStatusBadgeClass, getStatusLabel, isRowReviewable } from './ulb-submissions.utils';
+import {
+  daysPending,
+  getRowActionLabel,
+  getStatusBadgeClass,
+  getStatusLabel,
+  isRowReviewable,
+} from './ulb-submissions.utils';
 
 const EMPTY_COUNTS: Record<ReviewStatus, number> = {
   NOT_STARTED: 0,
@@ -147,6 +153,11 @@ export class UlbSubmissionsComponent {
   readonly total = signal(0);
   readonly stateName = signal(this.resolveStateName());
   readonly counts = signal<Record<ReviewStatus, number>>(EMPTY_COUNTS);
+  /** The configured status labels with the form they came from, so they never show on another form's cards. */
+  readonly statusLabelOverrides = signal<{ form: ReviewFormId | null; labels: Partial<Record<ReviewStatus, string>> }>({
+    form: null,
+    labels: {},
+  });
 
   readonly isLoading = signal(false);
   readonly isBulkActionPending = signal(false);
@@ -179,9 +190,13 @@ export class UlbSubmissionsComponent {
   readonly statCards = computed(() => {
     const counts = this.counts();
     const grandTotal = this.grandTotal();
+    const { form, labels } = this.statusLabelOverrides();
+    const overrides = form === this.selectedFormId() ? labels : {};
     return STATUS_BUCKETS.map((bucket) => {
       const count = bucket.statuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0);
-      return { ...bucket, count, percent: grandTotal > 0 ? Math.round((count / grandTotal) * 100) : 0 };
+      // A single-status card takes the form's configured label (SLB: "Returned").
+      const label = (bucket.statuses.length === 1 && overrides[bucket.statuses[0]]) || bucket.label;
+      return { ...bucket, label, count, percent: grandTotal > 0 ? Math.round((count / grandTotal) * 100) : 0 };
     });
   });
 
@@ -365,9 +380,7 @@ export class UlbSubmissionsComponent {
   }
 
   private submitBulkReview(action: BulkReviewAction, reason?: string): void {
-    const recordIds = this.selection.selected
-      .map((row) => row.recordId)
-      .filter((id): id is string => !!id);
+    const recordIds = this.selection.selected.map((row) => row.recordId).filter((id): id is string => !!id);
     this.isBulkActionPending.set(true);
 
     this.ulbSubmissionsService
@@ -393,20 +406,23 @@ export class UlbSubmissionsComponent {
 
   private loadRows(): void {
     this.isLoading.set(true);
+    const query = this.buildQuery();
 
     this.ulbSubmissionsService
-      .list(this.buildQuery())
+      .list(query)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.rows.set([...res.rows]);
           this.total.set(res.total);
           this.counts.set(res.counts);
+          this.statusLabelOverrides.set({ form: query.form, labels: res.statusLabels ?? {} });
           this.selection.clear();
           this.isLoading.set(false);
         },
         error: () => {
           this.isLoading.set(false);
+          this.statusLabelOverrides.set({ form: null, labels: {} });
           this.utilityService.triggerSnackbar('Unable to load ULB submissions.', 'snackbar-danger');
         },
       });
@@ -446,8 +462,7 @@ export class UlbSubmissionsComponent {
   }
 
   private resolveYearLabel(): string {
-    const stored =
-      typeof localStorage !== 'undefined' ? localStorage.getItem(XVIFC_LS_KEYS.selectedYearString) : null;
+    const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(XVIFC_LS_KEYS.selectedYearString) : null;
     return stored ? stored.replace(/^FY-/, 'FY ') : 'FY —';
   }
 
