@@ -1,13 +1,18 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
+  DigitizationBulkArithmeticRequest,
+  DigitizationBulkArithmeticResponse,
   DigitizationJobResultResponse,
   DigitizationJobStatusResponse,
   DigitizationJobSubmitResponse,
   DigitizationJobsListResponse,
   AfsDocumentType,
   DigitizationOcrEngine,
+  AfsProgress,
+  DigitizationRedigitizeOptions,
 } from './afs-digitization-models';
 
 export interface SelectOption<T = string> {
@@ -164,10 +169,17 @@ export class AfsDigitizationService {
     );
   }
 
-  redigitizeDigitizationJob(jobId: string) {
+  bulkRevalidateDigitizationArithmetic(body: DigitizationBulkArithmeticRequest) {
+    return this.http.post<DigitizationBulkArithmeticResponse>(
+      environment.api.url3 + 'afs-digitization/jobs/bulk-revalidate-arithmetic',
+      body,
+    );
+  }
+
+  redigitizeDigitizationJob(jobId: string, options: Partial<DigitizationRedigitizeOptions> = {}) {
     return this.http.post<DigitizationJobSubmitResponse>(
       environment.api.url3 + `afs-digitization/jobs/${jobId}/redigitize`,
-      {},
+      options,
     );
   }
 
@@ -231,6 +243,7 @@ export class AfsDigitizationService {
     overall_assessment?: string;
     arithmetic_assessment?: string;
     doc_match?: string;
+    error_type?: string;
     accuracy_min?: number;
     accuracy_max?: number;
     confidence_min?: number;
@@ -246,6 +259,7 @@ export class AfsDigitizationService {
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;
     if (params?.arithmetic_assessment) queryParams['arithmetic_assessment'] = params.arithmetic_assessment;
     if (params?.doc_match) queryParams['doc_match'] = params.doc_match;
+    if (params?.error_type) queryParams['error_type'] = params.error_type;
     if (params?.accuracy_min !== undefined) queryParams['accuracy_min'] = params.accuracy_min;
     if (params?.accuracy_max !== undefined) queryParams['accuracy_max'] = params.accuracy_max;
     if (params?.confidence_min !== undefined) queryParams['confidence_min'] = params.confidence_min;
@@ -278,6 +292,7 @@ export class AfsDigitizationService {
     overall_assessment?: string;
     arithmetic_assessment?: string;
     doc_match?: string;
+    error_type?: string;
     accuracy_min?: number;
     accuracy_max?: number;
     confidence_min?: number;
@@ -295,6 +310,7 @@ export class AfsDigitizationService {
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;
     if (params?.arithmetic_assessment) queryParams['arithmetic_assessment'] = params.arithmetic_assessment;
     if (params?.doc_match) queryParams['doc_match'] = params.doc_match;
+    if (params?.error_type) queryParams['error_type'] = params.error_type;
     if (params?.accuracy_min !== undefined) queryParams['accuracy_min'] = params.accuracy_min;
     if (params?.accuracy_max !== undefined) queryParams['accuracy_max'] = params.accuracy_max;
     if (params?.confidence_min !== undefined) queryParams['confidence_min'] = params.confidence_min;
@@ -313,5 +329,17 @@ export class AfsDigitizationService {
     return this.http.get<DigitizationJobsListResponse>(environment.api.url3 + 'afs-digitization/jobs', {
       params: queryParams,
     });
+  }
+
+  /** Digitized files by year x document type, read from afs_metrics (Nest API). */
+  getProgress(): Observable<AfsProgress> {
+    return this.http
+      .get<{ success: boolean; data: AfsProgress }>(environment.api.url2 + 'afs-digitization/metrics-progress')
+      .pipe(map((res) => res.data));
+  }
+
+  /** Recomputes afs_metrics (totals and the year breakdown) from the files collection. */
+  recomputeMetrics(): Observable<unknown> {
+    return this.http.get(environment.api.url2 + 'afs-digitization/metrics-afs');
   }
 }

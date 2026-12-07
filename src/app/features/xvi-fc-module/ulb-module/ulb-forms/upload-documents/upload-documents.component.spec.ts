@@ -48,6 +48,7 @@ function fakeDoc(def: UploadDocumentDef, status: UploadDocument['status']): Uplo
     postRejectionAttemptsUsed: 0,
     manualReviewRejectionCount: 0,
     uploadBlockedUntil: null,
+    failedUploadsInARow: 0,
   };
 }
 
@@ -114,13 +115,22 @@ describe('UploadDocumentsComponent — required/optional document gating', () =>
   });
 
   it('offers Request Manual Review only for a real validation FAIL, not a technical failure', () => {
-    const failedTwice = { ...fakeDoc(requiredDoc, 'pending'), retryValidationCount: 2 };
+    const failedThreeTimes = { ...fakeDoc(requiredDoc, 'pending'), failedUploadsInARow: 3 };
 
-    expect(component.isEligibleForManualReview({ ...failedTwice, validationStatus: 'FAIL' })).toBe(true);
-    expect(component.isEligibleForManualReview({ ...failedTwice, validationStatus: 'fail' })).toBe(true);
+    expect(component.isEligibleForManualReview({ ...failedThreeTimes, validationStatus: 'FAIL' })).toBe(true);
+    expect(component.isEligibleForManualReview({ ...failedThreeTimes, validationStatus: 'fail' })).toBe(true);
     // The OCR job crashed: no validationStatus, so Retry / Re-upload stay instead.
-    expect(component.isEligibleForManualReview({ ...failedTwice, validationStatus: null })).toBe(false);
-    expect(component.isEligibleForManualReview({ ...failedTwice, validationStatus: 'PASS' })).toBe(false);
+    expect(component.isEligibleForManualReview({ ...failedThreeTimes, validationStatus: null })).toBe(false);
+    expect(component.isEligibleForManualReview({ ...failedThreeTimes, validationStatus: 'PASS' })).toBe(false);
+  });
+
+  it('offers Request Manual Review only after 3 failed uploads in a row; retries of the same file do not count', () => {
+    const fail = { ...fakeDoc(requiredDoc, 'failed'), validationStatus: 'FAIL' };
+
+    expect(component.isEligibleForManualReview({ ...fail, failedUploadsInARow: 2, retryValidationCount: 9 })).toBe(
+      false,
+    );
+    expect(component.isEligibleForManualReview({ ...fail, failedUploadsInARow: 3 })).toBe(true);
   });
 
   it('after a rejection with all attempts used, offers Request Manual Review only if the last upload was a real FAIL', () => {
