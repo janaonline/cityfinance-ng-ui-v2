@@ -1,0 +1,462 @@
+import { CommonModule } from '@angular/common';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+  WritableSignal,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { ChartDataset, LegendItem } from 'chart.js';
+import Chart from 'chart.js/auto';
+import { finalize } from 'rxjs';
+import { MaterialModule } from '../../../../material.module';
+import { docTypeShort } from '../../doc-type-short';
+import { AfsAuditMetrics, AfsAuditYearDocTypeMetrics, AfsProgress } from '../afs-digitization-models';
+import { AfsDigitizationService } from '../afs-digitization.service';
+
+const PALETTE = ['#1e3a8a', '#3b82f6', '#0d9488', '#5eead4', '#f59e0b', '#a855f7', '#ef4444', '#6b7280'];
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Rows of the audited / un-audited table; `value` is null where the figure is not known yet. */
+interface MetricRow {
+  label: string;
+  value: (m: AfsAuditMetrics) => number | null;
+}
+
+const METRIC_ROWS: MetricRow[] = [
+  { label: 'Total PDFs', value: (m) => m.total },
+  { label: 'Unique PDFs', value: (m) => m.unique },
+  { label: 'Digitized', value: (m) => m.digitized },
+  { label: 'Digitized of unique (%)', value: (m) => (m.unique ? round1((m.digitized / m.unique) * 100) : null) },
+  { label: 'Failed', value: (m) => m.failed },
+  { label: 'Overall pass', value: (m) => m.overall.pass },
+  { label: 'Overall partial', value: (m) => m.overall.partial },
+  { label: 'Overall fail', value: (m) => m.overall.fail },
+  { label: 'Confidence ≥ 80%', value: (m) => m.scores.confidenceHigh },
+  { label: 'Confidence < 80%', value: (m) => m.scores.confidenceLow },
+  { label: 'Avg accuracy (%)', value: (m) => m.scores.avgAccuracy },
+  { label: 'Arithmetic pass', value: (m) => m.scores.arithmeticPass },
+  { label: 'Arithmetic fail', value: (m) => m.scores.arithmeticFail },
+  { label: 'Arithmetic skipped', value: (m) => m.scores.arithmeticSkipped },
+  { label: 'Doc mismatches', value: (m) => m.scores.mismatches },
+];
+
+const AUDIT_LABELS: Record<string, string> = { audited: 'Audited', unAudited: 'Un-audited' };
+
+/** Display order of the statements. */
+const DOC_ORDER = ['bal_sheet', 'bal_sheet_schedules', 'inc_exp', 'inc_exp_schedules', 'cash_flow', 'auditor_report'];
+
+/** A digitized count with the total PDFs it is out of (null where the total is not known yet). */
+interface GridCell {
+  digitized: number;
+  total: number | null;
+}
+
+interface GridRow {
+  label: string;
+  cells: Record<string, GridCell | undefined>;
+  sum: GridCell;
+}
+
+interface OverviewGroup {
+  year: string;
+  docType: string;
+  total: number | null;
+  digitized: number;
+  failed: number;
+}
+
+@Component({
+  standalone: true,
+  selector: 'app-afs-digitization-progress',
+  imports: [CommonModule, RouterLink, MaterialModule],
+  templateUrl: './afs-digitization-progress.component.html',
+  styleUrl: './afs-digitization-progress.component.scss',
+})
+export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, OnDestroy {
+  private readonly api = inject(AfsDigitizationService);
+
+  @ViewChild('chartCanvas') private canvas?: ElementRef<HTMLCanvasElement>;
+  private chart?: Chart;
+
+  readonly loading = signal(true);
+  readonly refreshing = signal(false);
+  readonly error = signal('');
+  readonly data = signal<AfsProgress | null>(null);
+  /** Stacked bars as a % of each year, so small years stay readable next to a dominant one. */
+  readonly normalized = signal(false);
+
+  /** 'overview': total / digitized / failed per year. 'statement': digitized files per year by statement type. */
+  readonly chartView = signal<'overview' | 'statement'>('overview');
+
+  /** Year to show in the chart ('' = all years). */
+  readonly chartYear = signal('');
+
+  /** Audit type shown in the chart ('' = both). Audited by default. */
+  readonly chartAudit = signal('audited');
+
+  /** Audit type of the year x statement table ('' = both). Audited by default. */
+  readonly gridAudit = signal('audited');
+
+  /** Show each cell as digitized / total, or just digitized. */
+  readonly gridShowTotal = signal(false);
+
+  /**
+   * Year x statement table as digitized / total, for the chosen audit type; null until the detailed metrics are
+   * computed (the table then shows the plain digitized counts).
+   */
+  readonly statementGrid = computed<{ rows: GridRow[]; totals: GridRow } | null>(() => {
+    const cells = this.data()?.auditYearDocTypeMetrics;
+    if (!cells) return null;
+    const add = (a: GridCell | undefined, digitized: number, total: number | null): GridCell => ({
+      digitized: (a?.digitized ?? 0) + digitized,
+      total: a ? (a.total === null || total === null ? null : a.total + total) : total,
+    });
+    const byYear = new Map<string, GridRow>();
+    const totals: GridRow = { label: 'Total', cells: {}, sum: { digitized: 0, total: 0 } };
+    for (const c of cells) {
+      if (this.gridAudit() && c.auditType !== this.gridAudit()) continue;
+      const row = byYear.get(c.year) ?? { label: c.year, cells: {}, sum: { digitized: 0, total: 0 } };
+      row.cells[c.docType] = add(row.cells[c.docType], c.digitized, c.total);
+      row.sum = add(row.sum, c.digitized, c.total);
+      totals.cells[c.docType] = add(totals.cells[c.docType], c.digitized, c.total);
+      totals.sum = add(totals.sum, c.digitized, c.total);
+      byYear.set(c.year, row);
+    }
+    return { rows: [...byYear.values()].sort((a, b) => a.label.localeCompare(b.label)), totals };
+  });
+
+  /** "59 / 70", or just "59" where the total is not known or hidden. */
+  gridText(c: GridCell | undefined): string {
+    if (!c) return '—';
+    return c.total === null || !this.gridShowTotal() ? this.show(c.digitized) : `${this.show(c.digitized)} / ${this.show(c.total)}`;
+  }
+
+  onGridAudit(event: Event): void {
+    this.gridAudit.set((event.target as HTMLSelectElement).value);
+  }
+
+  /** 'yearDoc': per year, one stacked bar per statement. 'year': per year, one stacked bar (statements combined). */
+  readonly chartGroupBy = signal<'year' | 'yearDoc'>('yearDoc');
+
+  /**
+   * Total / digitized / failed per year x statement, summed over audit types; null until the detailed metrics are
+   * computed. Sorted by year, then statement.
+   */
+  readonly yearOverview = computed<OverviewGroup[] | null>(() => {
+    const cells = this.data()?.auditYearDocTypeMetrics;
+    if (!cells) return null;
+    const groups = new Map<string, OverviewGroup>();
+    for (const c of cells) {
+      if (this.chartAudit() && c.auditType !== this.chartAudit()) continue;
+      const key = `${c.year}|${c.docType}`;
+      const g = groups.get(key) ?? { year: c.year, docType: c.docType, total: 0, digitized: 0, failed: 0 };
+      g.total = g.total === null || c.total === null ? null : g.total + c.total;
+      g.digitized += c.digitized;
+      g.failed += c.failed;
+      groups.set(key, g);
+    }
+    const rank = (docType: string) => (DOC_ORDER.indexOf(docType) === -1 ? DOC_ORDER.length : DOC_ORDER.indexOf(docType));
+    return [...groups.values()].sort((a, b) => a.year.localeCompare(b.year) || rank(a.docType) - rank(b.docType));
+  });
+
+  readonly chartYears = computed(() => [...new Set((this.yearOverview() ?? []).map((g) => g.year))]);
+
+  /** The groups drawn: the year filter applied. */
+  readonly chartGroups = computed<OverviewGroup[]>(() => {
+    const groups = (this.yearOverview() ?? []).filter((g) => !this.chartYear() || g.year === this.chartYear());
+    if (this.chartGroupBy() === 'yearDoc') return groups;
+    // One group per year: statements added together (docType '' marks a whole-year group)
+    const byYear = new Map<string, OverviewGroup>();
+    for (const g of groups) {
+      const y = byYear.get(g.year) ?? { year: g.year, docType: '', total: 0, digitized: 0, failed: 0 };
+      y.total = y.total === null || g.total === null ? null : y.total + g.total;
+      y.digitized += g.digitized;
+      y.failed += g.failed;
+      byYear.set(g.year, y);
+    }
+    return [...byYear.values()];
+  });
+
+  /** Minimum width of the chart so the bars stay readable; the box scrolls sideways when narrower. */
+  readonly chartMinWidth = computed(() => {
+    if (this.effectiveView() !== 'overview') return null;
+    const groups = this.chartGroups();
+    const years = new Set(groups.map((g) => g.year)).size;
+    const perYear = this.chartGroupBy() === 'yearDoc' ? new Set(groups.map((g) => g.docType)).size : 1;
+    return years * (perYear * 30 + 40);
+  });
+
+  /** The view actually drawn: the overview needs the detailed metrics. */
+  readonly effectiveView = computed(() => (this.chartView() === 'overview' && this.yearOverview() ? 'overview' : 'statement'));
+
+  readonly metricRows = METRIC_ROWS;
+  readonly auditColumns = [
+    { key: 'audited', label: 'Audited' },
+    { key: 'unAudited', label: 'Un-audited' },
+    { key: 'all', label: 'All' },
+  ] as const;
+
+  /** Filters of the detail table ('' = all). */
+  readonly auditFilter = signal('audited');
+  readonly yearFilter = signal('');
+  readonly docTypeFilter = signal('');
+
+  readonly detailYears = computed(() => [
+    ...new Set((this.data()?.auditYearDocTypeMetrics ?? []).map((r) => r.year)),
+  ]);
+
+  readonly detailDocTypes = computed(() => {
+    const present = new Set((this.data()?.auditYearDocTypeMetrics ?? []).map((r) => r.docType));
+    return (this.data()?.docTypes ?? []).filter((t) => present.has(t.key));
+  });
+
+  readonly detailRows = computed<AfsAuditYearDocTypeMetrics[]>(() =>
+    (this.data()?.auditYearDocTypeMetrics ?? []).filter(
+      (r) =>
+        (!this.auditFilter() || r.auditType === this.auditFilter()) &&
+        (!this.yearFilter() || r.year === this.yearFilter()) &&
+        (!this.docTypeFilter() || r.docType === this.docTypeFilter()),
+    ),
+  );
+
+  /** Column totals of the filtered rows; a column is null when any of its rows is unknown. */
+  readonly detailTotals = computed(() => {
+    const rows = this.detailRows();
+    const sum = (pick: (r: AfsAuditYearDocTypeMetrics) => number | null) =>
+      rows.some((r) => pick(r) === null) ? null : rows.reduce((total, r) => total + (pick(r) ?? 0), 0);
+    return {
+      total: sum((r) => r.total),
+      unique: sum((r) => r.unique),
+      digitized: sum((r) => r.digitized),
+      failed: sum((r) => r.failed),
+      pass: sum((r) => r.overall.pass),
+      partial: sum((r) => r.overall.partial),
+      fail: sum((r) => r.overall.fail),
+    };
+  });
+
+  readonly topYear = computed(() => {
+    const rows = this.data()?.rows ?? [];
+    return rows.reduce((best, r) => (!best || r.total > best.total ? r : best), rows[0]);
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  ngAfterViewInit(): void {
+    this.drawChart();
+  }
+
+  ngOnDestroy(): void {
+    this.chart?.destroy();
+  }
+
+  /** Reads the stored breakdown from afs_metrics. */
+  load(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.api
+      .getProgress()
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (res) => {
+          this.data.set(res);
+          // The canvas only exists once the data block renders, so draw after change detection.
+          setTimeout(() => this.drawChart());
+        },
+        error: () => this.error.set('Could not load the digitization dashboard.'),
+      });
+  }
+
+  /** Recomputes afs_metrics from the files collection, then reloads. */
+  refresh(): void {
+    this.refreshing.set(true);
+    this.error.set('');
+    this.api
+      .recomputeMetrics()
+      .pipe(finalize(() => this.refreshing.set(false)))
+      .subscribe({
+        next: () => this.load(),
+        error: () => this.error.set('Could not recompute metrics.'),
+      });
+  }
+
+  onChartGroupBy(event: Event): void {
+    this.chartGroupBy.set((event.target as HTMLSelectElement).value === 'yearDoc' ? 'yearDoc' : 'year');
+    this.drawChart();
+  }
+
+  onChartAudit(event: Event): void {
+    this.chartAudit.set((event.target as HTMLSelectElement).value);
+    this.drawChart();
+  }
+
+  onChartYear(event: Event): void {
+    this.chartYear.set((event.target as HTMLSelectElement).value);
+    this.drawChart();
+  }
+
+  setChartView(view: 'overview' | 'statement'): void {
+    this.chartView.set(view);
+    this.drawChart();
+  }
+
+  toggleNormalized(): void {
+    this.normalized.update((v) => !v);
+    this.drawChart();
+  }
+
+  /** Share of a year's total, as a percent (0 when the year is empty). */
+  pct(count: number, total: number): number {
+    return total ? Math.round((count / total) * 1000) / 10 : 0;
+  }
+
+  onFilter(target: WritableSignal<string>, event: Event): void {
+    target.set((event.target as HTMLSelectElement).value);
+  }
+
+  resetFilters(): void {
+    this.auditFilter.set('audited');
+    this.yearFilter.set('');
+    this.docTypeFilter.set('');
+  }
+
+  docTypeLabel(key: string): string {
+    return docTypeShort(key, key);
+  }
+
+  auditLabel(type: string): string {
+    return AUDIT_LABELS[type] ?? type;
+  }
+
+  /** A figure for display: an en-IN number with at most one decimal, or a dash when not known. */
+  show(value: number | null | undefined): string {
+    return value === null || value === undefined ? '—' : value.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+  }
+
+  /** Digitized as a percent of the unique PDFs, or a dash when there are none / not known. */
+  digitizedShare(digitized: number | null, unique: number | null): string {
+    return unique ? `${round1(((digitized ?? 0) / unique) * 100)}%` : '—';
+  }
+
+  /**
+   * Years along the x-axis. Per year, one stacked bar per statement (or a single bar with statements combined): Digitized
+   * + Failed + Remaining add up to the Total PDFs, and the tooltip shows all four. Remaining is total - digitized -
+   * failed, and 0 where the total is not known yet (no uniqueness baseline). In the per-statement view each statement
+   * has its own colour (digitized solid, remaining light); failed is red throughout.
+   */
+  private overviewChart(el: HTMLCanvasElement, groups: OverviewGroup[]): Chart {
+    const perDoc = this.chartGroupBy() === 'yearDoc';
+    const years = [...new Set(groups.map((g) => g.year))];
+    const docs = perDoc ? [...new Set(groups.map((g) => g.docType))] : [''];
+    const cell = (year: string, doc: string) => groups.find((g) => g.year === year && g.docType === doc);
+    const remaining = (g: OverviewGroup) => (g.total === null ? 0 : Math.max(g.total - g.digitized - g.failed, 0));
+    const FAILED = '#ef4444';
+    const colorOf = (i: number) => (perDoc ? PALETTE[i % PALETTE.length] : '#0d9488');
+    const lightOf = (i: number) => (perDoc ? `${PALETTE[i % PALETTE.length]}40` : '#d1d5db');
+    const nameOf = (doc: string) => (doc ? docTypeShort(doc, doc) : '');
+
+    const datasets: ChartDataset<'bar'>[] = [];
+    docs.forEach((doc, i) => {
+      const series = (pick: (g: OverviewGroup) => number) =>
+        years.map((y) => {
+          const g = cell(y, doc);
+          return g ? pick(g) : null;
+        });
+      const prefix = doc ? `${nameOf(doc)} · ` : '';
+      const stack = doc || 'all';
+      datasets.push(
+        { label: `${prefix}Digitized`, stack, backgroundColor: colorOf(i), data: series((g) => g.digitized) },
+        { label: `${prefix}Failed`, stack, backgroundColor: FAILED, data: series((g) => g.failed) },
+        { label: `${prefix}Remaining`, stack, backgroundColor: lightOf(i), data: series(remaining) },
+      );
+    });
+
+    // One legend entry per statement (its colour) plus failed / remaining; datasets are not toggled from the legend
+    const legendItems = (): LegendItem[] => [
+      ...(perDoc
+        ? docs.map((doc, i) => ({ text: nameOf(doc), fillStyle: colorOf(i), strokeStyle: colorOf(i), hidden: false }))
+        : [{ text: 'Digitized', fillStyle: colorOf(0), strokeStyle: colorOf(0), hidden: false }]),
+      { text: 'Failed', fillStyle: FAILED, strokeStyle: FAILED, hidden: false },
+      { text: perDoc ? 'Remaining (lighter)' : 'Remaining', fillStyle: '#d1d5db', strokeStyle: '#d1d5db', hidden: false },
+    ];
+
+    const groupOf = (datasetIndex: number, dataIndex: number) =>
+      cell(years[dataIndex] ?? '', docs[Math.floor(datasetIndex / 3)] ?? '');
+
+    return new Chart(el, {
+      type: 'bar',
+      data: { labels: years, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true, beginAtZero: true, title: { display: true, text: 'Files' } },
+        },
+        plugins: {
+          legend: { position: 'bottom', onClick: () => undefined, labels: { generateLabels: legendItems } },
+          tooltip: {
+            callbacks: {
+              title: (items) => {
+                const item = items[0];
+                const g = item ? groupOf(item.datasetIndex, item.dataIndex) : undefined;
+                return g ? (g.docType ? `${g.year} · ${this.docTypeLabel(g.docType)}` : g.year) : '';
+              },
+              footer: (items) => {
+                const item = items[0];
+                const g = item ? groupOf(item.datasetIndex, item.dataIndex) : undefined;
+                return g ? `Total: ${this.show(g.total)}` : '';
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  private drawChart(): void {
+    const res = this.data();
+    const el = this.canvas?.nativeElement;
+    if (!res || !el) return;
+    this.chart?.destroy();
+    if (this.effectiveView() === 'overview') {
+      this.chart = this.overviewChart(el, this.chartGroups());
+      return;
+    }
+    const pct = this.normalized();
+    this.chart = new Chart(el, {
+      type: 'bar',
+      data: {
+        labels: res.rows.map((r) => r.year),
+        datasets: res.docTypes.map((t, i) => ({
+          label: this.docTypeLabel(t.key),
+          backgroundColor: PALETTE[i % PALETTE.length],
+          data: res.rows.map((r) => (pct ? this.pct(r.counts[t.key] ?? 0, r.total) : (r.counts[t.key] ?? 0))),
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true },
+          y: {
+            stacked: true,
+            max: pct ? 100 : undefined,
+            title: { display: true, text: pct ? '% of year' : 'Files' },
+          },
+        },
+        plugins: { legend: { position: 'bottom' } },
+      },
+    });
+  }
+}

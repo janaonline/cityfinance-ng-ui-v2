@@ -348,6 +348,14 @@ export const NAV_MENU_ITEMS: NavMenuItem[] = [
         apps: ['v2'],
       },
       {
+        id: 'digitization.afs-digitization-progress',
+        order: 35,
+        label: 'AFS Digitization Dashboard',
+        hostApp: 'v2',
+        path: '/ocr/afs-digitization/progress',
+        apps: ['v2'],
+      },
+      {
         id: 'digitization.afs-digitization-evals',
         order: 40,
         label: 'AFS Digitization Evals',

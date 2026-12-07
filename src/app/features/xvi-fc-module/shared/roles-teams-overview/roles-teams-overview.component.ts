@@ -17,6 +17,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { LowerCasePipe } from '@angular/common';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
+import { StateTeamProfileComponent } from '../../state-module/team-profile/state-team-profile.component';
 import { ProfileVerificationService } from '../profile-verification/profile-verification.service';
 import { PageErrorStateComponent } from '../page-error-state/page-error-state.component';
 import {
@@ -92,6 +93,7 @@ const NAME_PATTERN = /^[a-zA-Z .\-']+$/;
     MatTooltipModule,
     LowerCasePipe,
     PageErrorStateComponent,
+    StateTeamProfileComponent,
   ],
   templateUrl: './roles-teams-overview.component.html',
   styleUrl: './roles-teams-overview.component.scss',
@@ -118,6 +120,7 @@ export class RolesTeamsOverviewComponent implements OnInit {
 
   /** The Transfer card is hidden for every team except those that opt in via config. */
   readonly transferEnabled = this.config.transferEnabled ?? false;
+  readonly showStateProfileCards = this.config.showStateProfileCards === true;
 
   readonly permissionMatrix = signal<PermissionRow[]>([]);
   readonly pageSubtitle = this.config.pageSubtitle;
