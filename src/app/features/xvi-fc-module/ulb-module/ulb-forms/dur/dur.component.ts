@@ -117,6 +117,9 @@ interface DurDocument {
   failedUploadsInARow: number;
   manualReviewRejectionCount: number;
   uploadBlockedUntil: Date | null;
+  // Times a PASSED upload of this document was replaced. At MAX_PASSED_REPLACEMENTS the passed
+  // document is locked; a return of the form resets it to 0 (server-side).
+  passedReplacementsUsed: number;
 }
 
 function emptyDoc(id: DurDocId): DurDocument {
@@ -144,6 +147,7 @@ function emptyDoc(id: DurDocId): DurDocument {
     failedUploadsInARow: 0,
     manualReviewRejectionCount: 0,
     uploadBlockedUntil: null,
+    passedReplacementsUsed: 0,
   };
 }
 
@@ -168,6 +172,11 @@ const MAX_MANUAL_REVIEW_ATTEMPTS = 3;
 const MIN_FAILED_UPLOADS_FOR_MANUAL_REVIEW = 2;
 const MANUAL_REVIEW_COOLDOWN_HOURS = 24;
 const MANUAL_REVIEW_SUPPORT_EMAIL = '16fc.grant@cityfinance.in';
+/** Mirrors the backend's MAX_PASSED_REPLACEMENTS (common/utils/manual-review-cooldown.util.ts):
+ *  0 = a passed document is locked as soon as it passes, until the form is returned. */
+const MAX_PASSED_REPLACEMENTS = 0;
+/** Returned by the State (4), MoHUA (6) or the SO (16): a passed file from before the return is replaceable freely. */
+const DUR_RETURNED_STATUS_IDS = new Set([4, 6, 16]);
 const PROCESSING_POLL_TIMEOUT_MS = 20 * 60 * 1000;
 
 function unwrap<T>(response: unknown): T {
@@ -280,6 +289,20 @@ export class DurComponent implements OnInit, OnDestroy {
     return doc.postRejectionAttemptsUsed >= MAX_MANUAL_REVIEW_ATTEMPTS;
   }
 
+  /** Replacements of this PASSED document still allowed. */
+  passedReplacementsLeft(doc: DurDocument): number {
+    return Math.max(MAX_PASSED_REPLACEMENTS - doc.passedReplacementsUsed, 0);
+  }
+
+  /** A passed document on a form that isn't returned, with no replacements left — mirrors the backend's cap. */
+  passedReplacementsExhausted(doc: DurDocument): boolean {
+    return (
+      doc.status === 'passed' &&
+      !DUR_RETURNED_STATUS_IDS.has(this.currentFormStatusId()) &&
+      this.passedReplacementsLeft(doc) === 0
+    );
+  }
+
   readonly maxManualReviewAttempts = MAX_MANUAL_REVIEW_ATTEMPTS;
   readonly manualReviewCooldownHours = MANUAL_REVIEW_COOLDOWN_HOURS;
   readonly manualReviewSupportEmail = MANUAL_REVIEW_SUPPORT_EMAIL;
@@ -333,6 +356,7 @@ export class DurComponent implements OnInit, OnDestroy {
       isEligibleForManualReview: this.isEligibleForManualReview(doc),
       manualReviewAttemptsExhausted: this.manualReviewAttemptsExhausted(doc),
       isUploadBlocked: this.isUploadBlocked(doc),
+      passedReplacementsExhausted: this.passedReplacementsExhausted(doc),
     };
   }
 
@@ -345,9 +369,12 @@ export class DurComponent implements OnInit, OnDestroy {
     switch (event.action) {
       case 'upload':
       case 'reupload':
-      // DUR has no separate "clear the file" step — the doc slot always needs a document,
-      // so "delete" a passed-but-undecided upload the same as "reupload": pick a new file,
-      // which overwrites the current one in place via confirm-upload.
+        if (!this.canUpload()) return;
+        this.triggerUpload(event.docKey as DurDocId);
+        return;
+      // DUR has no separate "clear the file" step — the doc slot always needs a document, so
+      // "delete" means picking a new file that overwrites it in place via confirm-upload. A passed
+      // file is locked (no Delete shown) unless the form was returned, where replacing is free.
       case 'delete':
         if (!this.canUpload()) return;
         this.triggerUpload(event.docKey as DurDocId);
@@ -472,6 +499,7 @@ export class DurComponent implements OnInit, OnDestroy {
               failedUploadsInARow: d.failedUploadsInARow,
               manualReviewRejectionCount: d.manualReviewRejectionCount,
               uploadBlockedUntil: d.uploadBlockedUntil,
+              passedReplacementsUsed: d.passedReplacementsUsed,
             }
           : d,
       ),
@@ -731,6 +759,7 @@ export class DurComponent implements OnInit, OnDestroy {
           failedUploadsInARow?: number;
           manualReviewRejectionCount: number;
           uploadBlockedUntil: string | null;
+          passedReplacementsUsed?: number;
         }>;
       } | null>(result);
 
@@ -768,6 +797,7 @@ export class DurComponent implements OnInit, OnDestroy {
             failedUploadsInARow: saved.failedUploadsInARow ?? 0,
             manualReviewRejectionCount: saved.manualReviewRejectionCount ?? 0,
             uploadBlockedUntil: saved.uploadBlockedUntil ? new Date(saved.uploadBlockedUntil) : null,
+            passedReplacementsUsed: saved.passedReplacementsUsed ?? 0,
           };
         }),
       );
@@ -835,6 +865,7 @@ export class DurComponent implements OnInit, OnDestroy {
               failedUploadsInARow?: number;
               manualReviewRejectionCount: number;
               uploadBlockedUntil: string | null;
+              passedReplacementsUsed?: number;
             }>;
           }>(result);
           if (!status?.documents) return;
@@ -861,6 +892,7 @@ export class DurComponent implements OnInit, OnDestroy {
                 (remote.failedUploadsInARow ?? 0) === doc.failedUploadsInARow &&
                 (remote.manualReviewRejectionCount ?? 0) === doc.manualReviewRejectionCount &&
                 newUploadBlockedUntil?.getTime() === doc.uploadBlockedUntil?.getTime() &&
+                (remote.passedReplacementsUsed ?? 0) === doc.passedReplacementsUsed &&
                 remote.manualReviewDecision?.status === doc.manualReviewDecision?.status;
               if (unchanged) return doc;
 
@@ -878,6 +910,7 @@ export class DurComponent implements OnInit, OnDestroy {
                 failedUploadsInARow: remote.failedUploadsInARow ?? 0,
                 manualReviewRejectionCount: remote.manualReviewRejectionCount ?? 0,
                 uploadBlockedUntil: newUploadBlockedUntil,
+                passedReplacementsUsed: remote.passedReplacementsUsed ?? 0,
               };
             }),
           );
