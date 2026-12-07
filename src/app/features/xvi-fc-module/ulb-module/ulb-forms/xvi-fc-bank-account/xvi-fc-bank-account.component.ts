@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
@@ -52,6 +53,8 @@ const BESPOKE_PROOF_FIELD_KEY = 'proofFile';
 /** Rendered as a single confirmed-details summary card (see bankDetailsSummary()) instead of one
  *  `<app-dynamic-form>` input per sub-field. */
 const BANK_DETAILS_KEY_PREFIX = 'bankDetails.';
+/** PFMS agency details (TS-1442), sent with the bank account and reloaded from it. */
+const PFMS_AGENCY_KEYS = ['agencyUniqueId', 'agencyName', 'slsCode'] as const;
 
 const LOCKED_BANNER_MESSAGE: Readonly<Partial<Record<FormStatusType, string>>> = {
   [FORM_STATUS.UNDER_REVIEW_BY_STATE]: 'This form has been submitted to State DMA and is now locked for review.',
@@ -78,7 +81,7 @@ interface ApiErrorBody {
 
 @Component({
   selector: 'app-xvi-fc-bank-account',
-  imports: [DynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule],
+  imports: [DynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule, NgTemplateOutlet],
   templateUrl: './xvi-fc-bank-account.component.html',
   styleUrl: './xvi-fc-bank-account.component.scss',
 })
@@ -127,6 +130,21 @@ export class XviFcBankAccountComponent {
         !field.key.startsWith(BANK_DETAILS_KEY_PREFIX) &&
         (editable || !HIDDEN_WHEN_LOCKED_KEYS.has(field.key)),
     );
+  });
+
+  /** formjson's `column` splits the form in two (agency details left, bank fields right); fields with none go full width. */
+  readonly startFields = computed(() => this.visibleFields().filter((field) => field.column === 'start'));
+  readonly endFields = computed(() => this.visibleFields().filter((field) => field.column === 'end'));
+  readonly fullWidthFields = computed(() => this.visibleFields().filter((field) => !field.column));
+
+  /**
+   * A locked form submitted before the PFMS agency fields existed (TS-1442): they stay empty and read-only here until
+   * the support team fills them in from the backend.
+   */
+  readonly pfmsAgencyPending = computed(() => {
+    const record = this.existingRecord();
+    const asked = this.fields().some((field) => (PFMS_AGENCY_KEYS as readonly string[]).includes(field.key));
+    return asked && !!record && !this.isEditable() && PFMS_AGENCY_KEYS.some((key) => !record[key]);
   });
 
   /** Read-only "confirmed bank details" card shown once the IFSC lookup (or a hydrated existing
@@ -365,6 +383,9 @@ export class XviFcBankAccountComponent {
         ulbId: details.ulbId,
         stateId: details.stateId,
         designYearId: details.designYearId,
+        agencyUniqueId: this.controlValue('agencyUniqueId') ?? '',
+        agencyName: this.controlValue('agencyName') ?? '',
+        slsCode: this.controlValue('slsCode') ?? '',
         ifscCode: this.controlValue('ifscCode') ?? '',
         accountNumber: this.controlValue('accountNumber') ?? '',
         confirmAccountNumber: this.controlValue('confirmAccountNumber') ?? '',
@@ -444,6 +465,9 @@ export class XviFcBankAccountComponent {
             );
             this.form.patchValue(
               {
+                agencyUniqueId: record.agencyUniqueId ?? '',
+                agencyName: record.agencyName ?? '',
+                slsCode: record.slsCode ?? '',
                 ifscCode: record.ifscCode,
                 'bankDetails.name': record.bankDetails.name,
                 'bankDetails.branch': record.bankDetails.branch,

@@ -219,6 +219,13 @@ export class AdminUlbSubmissionsComponent implements OnInit {
   private loadForms(yearId: string): void {
     // Cleared first, so a retry that finds no configured form shows the notice, not the old error.
     this.loadError.set(null);
+    // Drops any rows request for the previous year (a late answer would show its ULBs under this year) and
+    // ends its spinner, so a failed lookup below shows its error and Retry.
+    this.requestId++;
+    this.isLoading.set(false);
+    this.rows.set([]);
+    this.total.set(0);
+    this.counts.set({});
     const requestId = ++this.formsRequestId;
     this.service.listForms(yearId).subscribe({
       next: (forms) => {

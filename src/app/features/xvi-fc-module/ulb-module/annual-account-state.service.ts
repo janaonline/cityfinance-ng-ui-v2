@@ -62,12 +62,19 @@ export class AnnualAccountStateService {
   readonly formStatus = signal<FormStatusData | null>(null);
   readonly loadError = signal<string | null>(null);
 
+  /** Only the latest load writes: a late answer for another ULB or year (e.g. SLB's post-submit refresh after the
+   *  user switched year) must not replace the current status. */
+  private latestRequest = 0;
+
   async loadFormStatus(ulbId: string, designYearId: string): Promise<void> {
+    const request = ++this.latestRequest;
     this.loadError.set(null);
     try {
       const result = await firstValueFrom(this.http.get<unknown>(`${API}xvi-fc/form-status/${ulbId}/${designYearId}`));
+      if (request !== this.latestRequest) return;
       this.formStatus.set(unwrap<FormStatusData>(result));
     } catch (err) {
+      if (request !== this.latestRequest) return;
       if (err instanceof HttpErrorResponse && err.status === 404) {
         // No record yet — leave formStatus null so UI shows pending state.
         return;

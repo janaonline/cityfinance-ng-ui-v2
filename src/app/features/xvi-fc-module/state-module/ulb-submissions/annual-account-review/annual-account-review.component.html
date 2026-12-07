@@ -113,6 +113,12 @@
             <p class="text-secondary py-4 mb-0 text-center">This ULB hasn't submitted PFMS bank account details yet.</p>
           } @else {
             <div class="pfms-details-panel mb-3">
+              @for (row of pfmsAgencyDetails(); track row.key) {
+                <div class="pfms-detail-row">
+                  <span class="pfms-detail-label">{{ row.label }}</span>
+                  <span class="pfms-detail-value" [class.text-muted]="!row.value">{{ row.value || 'Not provided yet' }}</span>
+                </div>
+              }
               <div class="pfms-detail-row">
                 <span class="pfms-detail-label">Bank Name</span>
                 <span class="pfms-detail-value">{{ bankAccountData()!.bankDetails.name }}</span>

@@ -27,6 +27,10 @@
       </div>
     }
 
+    @if (showStateProfileCards) {
+      <app-state-team-profile />
+    }
+
     <!-- ══ Action Bar ═════════════════════════════════════════════════════════════════ -->
     <div class="d-flex align-items-center justify-content-end gap-2 mb-3 flex-wrap">
       @for (btn of actionButtons(); track btn.label) {
