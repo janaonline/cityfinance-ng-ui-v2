@@ -94,13 +94,13 @@ describe('AdminUlbSubmissionsComponent', () => {
     fixture.detectChanges();
   });
 
-  it("loads the first configured form's Approved by State ULBs, newest update first, 10 a page", () => {
+  it("loads the first configured form's Under Review by MoHUA card (8 and 5), newest update first, 10 a page", () => {
     expect(component.filterForm.controls.formId.value).toBe(32);
-    expect(component.statusFilter()).toBe(FORM_STATUS.APPROVED_BY_STATE);
+    expect(component.statusFilter()).toBe('mohuaReview');
     expect(listUlbs).toHaveBeenCalledOnceWith(32, 'year-1', {
       stateId: undefined,
       search: '',
-      status: [FORM_STATUS.APPROVED_BY_STATE],
+      status: [FORM_STATUS.APPROVED_BY_STATE, FORM_STATUS.UNDER_REVIEW_BY_MOHUA],
       page: 1,
       pageSize: 10,
       sortField: 'lastUpdatedAt',
@@ -121,27 +121,34 @@ describe('AdminUlbSubmissionsComponent', () => {
       expect(component.canReset()).toBeFalse();
       expect(resetButton().disabled).toBeTrue();
 
-      component.toggleStatus(FORM_STATUS.APPROVED_BY_STATE);
+      // Clicking the selected card clears it.
+      component.toggleStatus('mohuaReview');
       fixture.detectChanges();
+      expect(component.statusFilter()).toBeNull();
       expect(component.canReset()).toBeTrue();
       expect(resetButton().disabled).toBeFalse();
     });
 
-    it('restores all States, no search and Approved by State with one request', () => {
+    it('restores all States, no search and Under Review by MoHUA with one request', () => {
       component.filterForm.patchValue({ stateId: 'state-1', search: 'khow' });
-      component.toggleStatus(FORM_STATUS.NOT_STARTED);
+      component.toggleStatus('notStarted');
       listUlbs.calls.reset();
 
       component.resetFilters();
       fixture.detectChanges();
 
       expect(component.filterForm.getRawValue()).toEqual(jasmine.objectContaining({ stateId: '', search: '' }));
-      expect(component.statusFilter()).toBe(FORM_STATUS.APPROVED_BY_STATE);
+      expect(component.statusFilter()).toBe('mohuaReview');
       expect(component.canReset()).toBeFalse();
       expect(listUlbs).toHaveBeenCalledOnceWith(
         32,
         'year-1',
-        jasmine.objectContaining({ stateId: undefined, search: '', status: [FORM_STATUS.APPROVED_BY_STATE], page: 1 }),
+        jasmine.objectContaining({
+          stateId: undefined,
+          search: '',
+          status: [FORM_STATUS.APPROVED_BY_STATE, FORM_STATUS.UNDER_REVIEW_BY_MOHUA],
+          page: 1,
+        }),
       );
     });
 
@@ -204,15 +211,49 @@ describe('AdminUlbSubmissionsComponent', () => {
     expect(element.querySelectorAll('.stat-cell').length).toBe(component.tiles().length);
   });
 
-  it("has a tile for the SO's return (16) and uses the form's configured labels", () => {
-    const tiles = component.tiles();
-    expect(tiles.find((t) => t.status === FORM_STATUS.RETURNED_BY_SO)).toEqual({
-      status: FORM_STATUS.RETURNED_BY_SO,
-      label: 'Returned for Correction',
-      count: 2,
+  it('shows six cards, grouping 8 + 5 and 4 + 16 under one label each, with the counts summed', () => {
+    // Counts from the API: 8 -> 3, 4 -> 1 (configured label "Returned"), 16 -> 2.
+    expect(component.tiles()).toEqual([
+      { key: 'notStarted', label: 'Not Started', count: 0 },
+      { key: 'inProgress', label: 'In Progress', count: 0 },
+      { key: 'mohuaReview', label: 'Under Review by MoHUA', count: 3 },
+      // A grouped card keeps its own label: the config's "Returned" for 4 doesn't rename it.
+      { key: 'returned', label: 'Returned for Correction', count: 3 },
+      { key: 'acknowledged', label: 'Acknowledged by MoHUA', count: 0 },
+      { key: 'exempted', label: 'Exempted', count: 0 },
+    ]);
+  });
+
+  it("filters by every status of the clicked card, and a one-status card keeps the form's configured label", () => {
+    listUlbs.calls.reset();
+    component.toggleStatus('returned');
+    expect(listUlbs).toHaveBeenCalledOnceWith(
+      32,
+      'year-1',
+      jasmine.objectContaining({ status: [FORM_STATUS.RETURNED_BY_STATE, FORM_STATUS.RETURNED_BY_SO] }),
+    );
+
+    component.statusLabels.set({ [FORM_STATUS.IN_PROGRESS]: 'Draft' });
+    expect(component.tiles()[1].label).toBe('Draft');
+  });
+
+  it("labels a row's pill like its card (display only), and keeps the real status for the return action", () => {
+    const at = (formStatus: number, formStatusLabel: string): AdminFormUlbRow => ({
+      ...row('X'),
+      formStatus,
+      formStatusLabel,
     });
-    expect(tiles.find((t) => t.status === FORM_STATUS.RETURNED_BY_STATE)?.label).toBe('Returned');
-    expect(tiles.reduce((sum, t) => sum + t.count, 0)).toBe(6);
+
+    expect(component.pillLabel(at(FORM_STATUS.APPROVED_BY_STATE, 'Approved by State'))).toBe('Under Review by MoHUA');
+    expect(component.pillLabel(at(FORM_STATUS.UNDER_REVIEW_BY_MOHUA, 'Under Review by MoHUA'))).toBe(
+      'Under Review by MoHUA',
+    );
+    expect(component.pillLabel(at(FORM_STATUS.RETURNED_BY_STATE, 'Returned'))).toBe('Returned for Correction');
+    expect(component.pillLabel(at(FORM_STATUS.RETURNED_BY_SO, 'Returned for Correction'))).toBe(
+      'Returned for Correction',
+    );
+    expect(component.pillLabel(at(FORM_STATUS.EXEMPTED_ACKNOWLEDGED, 'Exempted'))).toBe('Exempted');
+    expect(component.pillLabel(at(FORM_STATUS.IN_PROGRESS, 'In Progress'))).toBe('In Progress');
   });
 
   it('Retry after a failed forms lookup loads the forms, then their rows', () => {
@@ -316,6 +357,8 @@ describe('AdminUlbSubmissionsComponent', () => {
         bulkRow('Melaghar', { blockedReason: 'This ULB is in a claim letter.' }),
         bulkRow('Agartala', { formStatus: 4, formStatusLabel: 'Returned' }),
         bulkRow('Udaipur', { recordId: null }),
+        // Same card and pill as a row at 8, but already with MoHUA: not returnable.
+        bulkRow('Kailashahar', { formStatus: 5, formStatusLabel: 'Under Review by MoHUA' }),
       ];
       loadWith(rows);
 
@@ -323,9 +366,34 @@ describe('AdminUlbSubmissionsComponent', () => {
       // No S.No column: it took space and added nothing the paginator doesn't show.
       expect(component.displayedColumns()).not.toContain('serialNo');
       expect(component.selectableRows().map((r) => r.ulbName)).toEqual(['Khowai']);
+      // The server's reason wins; otherwise the tooltip says in plain words why the status doesn't qualify.
+      expect(component.rowBlockReason(rows[0])).toBe('');
       expect(component.rowBlockReason(rows[1])).toBe('This ULB is in a claim letter.');
-      expect(component.rowBlockReason(rows[2])).toContain('(Returned)');
-      expect(fixture.nativeElement.querySelectorAll('tbody mat-checkbox').length).toBe(4);
+      expect(component.rowBlockReason(rows[2])).toBe(
+        'Already returned to the ULB for correction. Waiting for the ULB to resubmit.',
+      );
+      expect(component.rowBlockReason(rows[4])).toBe(
+        "MoHUA is reviewing this form in a claim letter, so it can't be returned.",
+      );
+      expect(fixture.nativeElement.querySelectorAll('tbody mat-checkbox').length).toBe(5);
+    });
+
+    it('explains every other status in plain words, with a general sentence for one it has no text for', () => {
+      const at = (formStatus: number) => bulkRow('X', { formStatus });
+      loadWith([bulkRow('Khowai')]);
+
+      expect(component.rowBlockReason(at(FORM_STATUS.RETURNED_BY_SO))).toBe(
+        'Already returned to the ULB for correction. Waiting for the ULB to resubmit.',
+      );
+      expect(component.rowBlockReason(at(FORM_STATUS.EXEMPTED_ACKNOWLEDGED))).toBe(
+        'This ULB is exempted from this form, so there is nothing to return.',
+      );
+      expect(component.rowBlockReason(at(FORM_STATUS.IN_PROGRESS))).toBe(
+        "The ULB hasn't submitted this form yet, so there is nothing to return.",
+      );
+      expect(component.rowBlockReason(at(FORM_STATUS.RETURNED_BY_PMU))).toBe(
+        "Only a form the ULB has submitted, and that isn't in a claim letter, can be returned.",
+      );
     });
 
     it('has no checkbox column for a form without actions', () => {
@@ -383,6 +451,10 @@ describe('AdminUlbSubmissionsComponent', () => {
         { ulbId: 'Melaghar-id', ulbName: 'Melaghar', censusCode: '800001', expectedStatus: 8 },
       ]);
       expect(dialogData().excluded).toEqual([]);
+      // The dialog names the target as the cards do, not the configured "Returned" (display only).
+      const { action } = (dialogOpen.calls.mostRecent().args[1] as { data: { action: AdminFormBulkActionView } }).data;
+      expect(action.toStatusLabel).toBe('Returned for Correction');
+      expect(action.toStatus).toBe(4);
     });
 
     it("previews a picked State's eligible ULBs before opening the dialog, and only offers it with a State", () => {

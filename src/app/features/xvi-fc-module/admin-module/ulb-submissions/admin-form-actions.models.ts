@@ -1,9 +1,30 @@
 /** Mirrors cf-nest-api-v2 `xvi-fc/admin/form-actions` responses (Portal Admin actions, driven by formjsons). */
 
+import { FORM_STATUS } from '../../common/constants/form-status.constants';
+
 export type AdminFormActionType = 'RETURN_TO_ULB';
 
 /** The bulk buttons' verb ("Return Selected (3)"); keyed by type so a new action can't compile without one. */
 export const ADMIN_ACTION_VERB: Record<AdminFormActionType, string> = { RETURN_TO_ULB: 'Return' };
+
+/** Why a row can't be ticked for an action, by the row's status; the tooltip on its disabled checkbox. */
+export const ADMIN_ACTION_NOT_ALLOWED: Record<
+  AdminFormActionType,
+  { byStatus: Partial<Record<number, string>>; fallback: string }
+> = {
+  RETURN_TO_ULB: {
+    byStatus: {
+      [FORM_STATUS.NOT_STARTED]: "The ULB hasn't started this form, so there is nothing to return.",
+      [FORM_STATUS.IN_PROGRESS]: "The ULB hasn't submitted this form yet, so there is nothing to return.",
+      [FORM_STATUS.RETURNED_BY_STATE]: 'Already returned to the ULB for correction. Waiting for the ULB to resubmit.',
+      [FORM_STATUS.RETURNED_BY_SO]: 'Already returned to the ULB for correction. Waiting for the ULB to resubmit.',
+      [FORM_STATUS.UNDER_REVIEW_BY_MOHUA]: "MoHUA is reviewing this form in a claim letter, so it can't be returned.",
+      [FORM_STATUS.SUBMISSION_ACKNOWLEDGED_BY_MOHUA]: "MoHUA has acknowledged this form, so it can't be returned.",
+      [FORM_STATUS.EXEMPTED_ACKNOWLEDGED]: 'This ULB is exempted from this form, so there is nothing to return.',
+    },
+    fallback: "Only a form the ULB has submitted, and that isn't in a claim letter, can be returned.",
+  },
+};
 
 export interface ApiEnvelope<T> {
   success: boolean;

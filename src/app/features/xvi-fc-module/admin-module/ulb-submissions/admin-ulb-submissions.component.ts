@@ -30,6 +30,7 @@ import {
   AdminBulkActionDialogOutcome,
 } from './admin-bulk-action-dialog/admin-bulk-action-dialog.component';
 import {
+  ADMIN_ACTION_NOT_ALLOWED,
   ADMIN_ACTION_VERB,
   AdminFormBulkActionView,
   AdminFormBulkItem,
@@ -47,21 +48,45 @@ interface BulkTarget {
   yearId: string;
   stateId: string;
 }
-/** The tile selected on load and after Reset: the submitted (deemed approved) forms the admin acts on. */
-const DEFAULT_STATUS = FORM_STATUS.APPROVED_BY_STATE;
+interface StatusCard {
+  key: string;
+  label: string;
+  statuses: readonly number[];
+}
 
-/** Tiles shown on the page; labels are the defaults, the form's configured overrides win. */
-const STATUS_TILES: ReadonlyArray<{ status: number; label: string }> = [
-  { status: FORM_STATUS.NOT_STARTED, label: 'Not Started' },
-  { status: FORM_STATUS.IN_PROGRESS, label: 'In Progress' },
-  { status: FORM_STATUS.APPROVED_BY_STATE, label: 'Approved by State' },
-  { status: FORM_STATUS.RETURNED_BY_STATE, label: 'Returned by State' },
-  // Where the SO's claim-letter return puts a form.
-  { status: FORM_STATUS.RETURNED_BY_SO, label: 'Returned for Correction' },
-  { status: FORM_STATUS.UNDER_REVIEW_BY_MOHUA, label: 'Under Review by MoHUA' },
-  { status: FORM_STATUS.SUBMISSION_ACKNOWLEDGED_BY_MOHUA, label: 'Acknowledged by MoHUA' },
-  { status: FORM_STATUS.EXEMPTED_ACKNOWLEDGED, label: 'Exempted' },
+/**
+ * The status cards, kept to what the program team needs. A card can group statuses; this is display only, no status
+ * changes. A one-status card takes the form's configured label; a grouped card keeps its own.
+ */
+const STATUS_CARDS: readonly StatusCard[] = [
+  { key: 'notStarted', label: 'Not Started', statuses: [FORM_STATUS.NOT_STARTED] },
+  { key: 'inProgress', label: 'In Progress', statuses: [FORM_STATUS.IN_PROGRESS] },
+  // A submitted SLB is deemed approved (8) and then goes to MoHUA in a claim letter (5): one stage for the team.
+  {
+    key: 'mohuaReview',
+    label: 'Under Review by MoHUA',
+    statuses: [FORM_STATUS.APPROVED_BY_STATE, FORM_STATUS.UNDER_REVIEW_BY_MOHUA],
+  },
+  // The admin's return (4) and the SO's claim-letter return (16): both wait on the ULB.
+  {
+    key: 'returned',
+    label: 'Returned for Correction',
+    statuses: [FORM_STATUS.RETURNED_BY_STATE, FORM_STATUS.RETURNED_BY_SO],
+  },
+  { key: 'acknowledged', label: 'Acknowledged by MoHUA', statuses: [FORM_STATUS.SUBMISSION_ACKNOWLEDGED_BY_MOHUA] },
+  // SLB exemption is automatic only (a new ULB); a State can't request one for SLB.
+  { key: 'exempted', label: 'Exempted', statuses: [FORM_STATUS.EXEMPTED_ACKNOWLEDGED] },
 ];
+
+/** The card selected on load and after Reset: it holds the submitted (deemed approved) forms the admin acts on. */
+const DEFAULT_CARD = 'mohuaReview';
+
+/** A grouped card's label for each of its statuses, so the row pills match the cards. */
+const GROUPED_LABEL_BY_STATUS: ReadonlyMap<number, string> = new Map(
+  STATUS_CARDS.filter((card) => card.statuses.length > 1).flatMap((card) =>
+    card.statuses.map((status) => [status, card.label] as const),
+  ),
+);
 
 /**
  * Portal Admin "Review > ULB Submissions": one form's ULBs (State filter, search, status tiles), opening a ULB's
@@ -96,7 +121,8 @@ export class AdminUlbSubmissionsComponent implements OnInit {
   readonly total = signal(0);
   readonly page = signal(1);
   readonly pageSize = signal(ROWS_PAGE_SIZE);
-  readonly statusFilter = signal<number | null>(DEFAULT_STATUS);
+  /** The selected card's key; null shows every status. */
+  readonly statusFilter = signal<string | null>(DEFAULT_CARD);
   readonly isLoading = signal(false);
   readonly loadError = signal<string | null>(null);
   /** ULB ids ticked on this page; cleared whenever the rows reload (page, filter, tile or year change). */
@@ -147,14 +173,14 @@ export class AdminUlbSubmissionsComponent implements OnInit {
   /** Reset only does something when a filter differs from the page's defaults. */
   readonly canReset = computed(() => {
     const { stateId, search } = this.filterValues();
-    return !!stateId || !!search.trim() || this.statusFilter() !== DEFAULT_STATUS;
+    return !!stateId || !!search.trim() || this.statusFilter() !== DEFAULT_CARD;
   });
 
   readonly tiles = computed(() =>
-    STATUS_TILES.map((t) => ({
-      status: t.status,
-      label: this.statusLabels()[t.status] ?? t.label,
-      count: this.counts()[t.status] ?? 0,
+    STATUS_CARDS.map((card) => ({
+      key: card.key,
+      label: (card.statuses.length === 1 && this.statusLabels()[card.statuses[0]]) || card.label,
+      count: card.statuses.reduce((sum, status) => sum + (this.counts()[status] ?? 0), 0),
     })),
   );
 
@@ -201,17 +227,23 @@ export class AdminUlbSubmissionsComponent implements OnInit {
       .subscribe(() => this.reload());
   }
 
-  toggleStatus(status: number): void {
-    this.statusFilter.set(this.statusFilter() === status ? null : status);
+  /** Selects a card, or clears it (every status) when it is already selected. */
+  toggleStatus(key: string): void {
+    this.statusFilter.set(this.statusFilter() === key ? null : key);
     this.reload();
   }
 
-  /** Back to the defaults (all States, no search, Approved by State) with a single request. */
+  /** Back to the defaults (all States, no search, Under Review by MoHUA) with a single request. */
   resetFilters(): void {
     this.filterForm.patchValue({ stateId: '', search: '' }, { emitEvent: false });
     this.syncFilterValues();
-    this.statusFilter.set(DEFAULT_STATUS);
+    this.statusFilter.set(DEFAULT_CARD);
     this.reload();
+  }
+
+  /** The pill matches the card: a grouped status shows its card's label, any other its own. */
+  pillLabel(row: AdminFormUlbRow): string {
+    return GROUPED_LABEL_BY_STATUS.get(row.formStatus) ?? row.formStatusLabel;
   }
 
   onPageChange(event: PageEvent): void {
@@ -236,10 +268,14 @@ export class AdminUlbSubmissionsComponent implements OnInit {
     return !!action && !!row.recordId && !row.blockedReason && action.fromStatuses.includes(row.formStatus);
   }
 
-  /** Why a row's checkbox is off, for its tooltip. */
+  /** Why a row's checkbox is off, for its tooltip: the server's reason first, else why its status doesn't qualify. */
   rowBlockReason(row: AdminFormUlbRow): string {
     if (row.blockedReason) return row.blockedReason;
-    return this.isRowSelectable(row) ? '' : `Not at a status this action starts from (${row.formStatusLabel}).`;
+    const action = this.bulkAction();
+    if (!action || this.isRowSelectable(row)) return '';
+    // The pill can match a tickable row's (8 and 5 both read "Under Review by MoHUA"), so say what differs.
+    const copy = ADMIN_ACTION_NOT_ALLOWED[action.action];
+    return copy?.byStatus[row.formStatus] ?? copy?.fallback ?? '';
   }
 
   toggleRow(row: AdminFormUlbRow): void {
@@ -317,7 +353,7 @@ export class AdminUlbSubmissionsComponent implements OnInit {
 
     const requestId = ++this.requestId;
     const { stateId, search } = this.filterForm.getRawValue();
-    const status = this.statusFilter();
+    const card = STATUS_CARDS.find((c) => c.key === this.statusFilter());
     this.appliedSearch = search.trim();
     this.isLoading.set(true);
     this.loadError.set(null);
@@ -328,7 +364,7 @@ export class AdminUlbSubmissionsComponent implements OnInit {
       .listUlbs(formId, yearId, {
         stateId: stateId || undefined,
         search,
-        status: status === null ? undefined : [status],
+        status: card ? [...card.statuses] : undefined,
         page: this.page(),
         pageSize: this.pageSize(),
         sortField: 'lastUpdatedAt',
@@ -388,7 +424,8 @@ export class AdminUlbSubmissionsComponent implements OnInit {
       formId,
       formName: this.forms().find((f) => f.formId === formId)?.formName ?? '',
       yearId,
-      action,
+      // Names the target status as the cards do ("Returned for Correction", not the configured "Returned"): display only.
+      action: { ...action, toStatusLabel: GROUPED_LABEL_BY_STATUS.get(action.toStatus) ?? action.toStatusLabel },
       scopeLabel,
       items,
       excluded,
