@@ -338,3 +338,64 @@ export interface DigitizationJobTracker {
   notes: string | null;
   showResult: boolean;
 }
+
+/** One year of the progress table (Nest GET afs-digitization/metrics-progress). */
+export interface AfsProgressRow {
+  year: string;
+  counts: Record<string, number>;
+  total: number;
+  pages: number;
+}
+
+/** Quality scores of the digitized files in one slice. */
+export interface AfsMetricScores {
+  withScores: number;
+  avgAccuracy: number | null;
+  accuracyCount: number;
+  confidenceHigh: number;
+  confidenceLow: number;
+  arithmeticPass: number;
+  arithmeticFail: number;
+  arithmeticSkipped: number;
+  mismatches: number;
+}
+
+/** Totals, digitized / failed, scores and overall assessment of one slice (audit type, or year x docType x audit type). */
+export interface AfsAuditMetrics {
+  /** PDFs uploaded including duplicates; null until the uniqueness baseline is built. */
+  total: number | null;
+  unique: number | null;
+  uniquePages: number | null;
+  duplicates: number | null;
+  digitized: number;
+  digitizedPages: number;
+  failed: number;
+  failedPages: number;
+  scores: AfsMetricScores;
+  overall: { pass: number; partial: number; fail: number };
+}
+
+export interface AfsAuditYearDocTypeMetrics extends AfsAuditMetrics {
+  auditType: 'audited' | 'unAudited' | string;
+  year: string;
+  docType: string;
+}
+
+export interface AfsAuditTypeMetrics {
+  audited: AfsAuditMetrics;
+  unAudited: AfsAuditMetrics;
+  all: AfsAuditMetrics;
+}
+
+export interface AfsProgress {
+  docTypes: { key: string; label: string }[];
+  rows: AfsProgressRow[];
+  totals: { counts: Record<string, number>; total: number; pages: number };
+  updatedAt: string | null;
+  /** True until afs_metrics has a breakdown: refresh once to compute it. */
+  needsRefresh: boolean;
+  /** Audited vs un-audited (+ combined); null until computed. */
+  auditTypeMetrics: AfsAuditTypeMetrics | null;
+  /** Per audit type x year x docType; null until computed. */
+  auditYearDocTypeMetrics: AfsAuditYearDocTypeMetrics[] | null;
+}

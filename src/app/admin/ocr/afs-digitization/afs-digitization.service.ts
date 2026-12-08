@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
   DigitizationBulkArithmeticRequest,
@@ -10,6 +11,7 @@ import {
   DigitizationJobsListResponse,
   AfsDocumentType,
   DigitizationOcrEngine,
+  AfsProgress,
   DigitizationRedigitizeOptions,
 } from './afs-digitization-models';
 
@@ -327,5 +329,17 @@ export class AfsDigitizationService {
     return this.http.get<DigitizationJobsListResponse>(environment.api.url3 + 'afs-digitization/jobs', {
       params: queryParams,
     });
+  }
+
+  /** Digitized files by year x document type, read from afs_metrics (Nest API). */
+  getProgress(): Observable<AfsProgress> {
+    return this.http
+      .get<{ success: boolean; data: AfsProgress }>(environment.api.url2 + 'afs-digitization/metrics-progress')
+      .pipe(map((res) => res.data));
+  }
+
+  /** Recomputes afs_metrics (totals and the year breakdown) from the files collection. */
+  recomputeMetrics(): Observable<unknown> {
+    return this.http.get(environment.api.url2 + 'afs-digitization/metrics-afs');
   }
 }

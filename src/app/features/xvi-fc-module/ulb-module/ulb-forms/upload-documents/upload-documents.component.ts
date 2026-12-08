@@ -275,8 +275,9 @@ const MIN_FAILED_UPLOADS_FOR_MANUAL_REVIEW = 3;
 const MANUAL_REVIEW_COOLDOWN_HOURS = 24;
 /** Mirrors the backend's MANUAL_REVIEW_SUPPORT_EMAIL (annual-account-status-access.util.ts). */
 const MANUAL_REVIEW_SUPPORT_EMAIL = '16fc.grant@cityfinance.in';
-/** Mirrors the backend's MAX_PASSED_REPLACEMENTS (common/utils/manual-review-cooldown.util.ts). */
-const MAX_PASSED_REPLACEMENTS = 3;
+/** Mirrors the backend's MAX_PASSED_REPLACEMENTS (common/utils/manual-review-cooldown.util.ts):
+ *  0 = a passed document is locked as soon as it passes, until the State/SO returns it. */
+const MAX_PASSED_REPLACEMENTS = 0;
 
 /** Pure so it's directly unit-testable without going through pdf.js/checkPdfHasContent. */
 export function getMaxPageCountError(pageCount: number | null, maxPages = MAX_PDF_PAGES): string | null {
@@ -499,7 +500,6 @@ export class UploadDocumentsComponent implements OnInit, OnDestroy {
   }
 
   readonly maxManualReviewAttempts = MAX_MANUAL_REVIEW_ATTEMPTS;
-  readonly maxPassedReplacements = MAX_PASSED_REPLACEMENTS;
   readonly manualReviewCooldownHours = MANUAL_REVIEW_COOLDOWN_HOURS;
   readonly manualReviewSupportEmail = MANUAL_REVIEW_SUPPORT_EMAIL;
 
@@ -941,19 +941,11 @@ export class UploadDocumentsComponent implements OnInit, OnDestroy {
   }
 
   async removeDocument(docId: string): Promise<void> {
-    const target = this.documents().find((d) => d.id === docId);
-    // Delete is only offered on a passed, not-returned document, so every removal counts against the cap.
-    const left = target ? this.passedReplacementsLeft(target) : MAX_PASSED_REPLACEMENTS;
-    const capNote =
-      left <= 1
-        ? ' This is the last time you can remove it: after this, the passed document is locked and cannot be removed again.'
-        : ` You can remove a passed document ${left} more times; after that it is locked.`;
     const data: UlbFormsDialogData = {
       title: 'Remove this document?',
       icon: { name: 'warning_amber', color: '#e53935' },
       description:
-        'This document has already passed validation. Removing it will clear the current verification result — the system will run the checks again on your replacement file.' +
-        capNote,
+        'This document has already passed validation. Removing it will clear the current verification result — the system will run the checks again on your replacement file.',
       buttons: [
         { label: 'Cancel', result: 'cancel', variant: 'stroked' },
         { label: 'Remove and re-upload', result: 'remove', variant: 'flat', color: 'warn' },

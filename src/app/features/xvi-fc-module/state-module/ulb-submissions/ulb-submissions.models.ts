@@ -75,7 +75,8 @@ export const SYSTEM_CHECKS_CONTENT: Readonly<Record<ReviewFormId, SystemChecksCo
     ],
   },
   SERVICE_LEVEL_BENCHMARKS: {
-    caption: () => '28 indicators. Deemed approved on submission — no State review.',
+    caption: () =>
+      '28 indicators. Deemed approved on submission - no State review. The portal admin can return it to the ULB on request.',
     checkedAutomatically: [
       'Every indicator has both an actual and a target',
       'The 2026-27 target is greater than the 2025-26 actual',
@@ -161,12 +162,9 @@ export const STATUS_BUCKETS: readonly StatusBucket[] = [
 ];
 
 /** SLB is deemed approved on submission — no STATE approve/return workflow (same rationale as
- *  `isBulkReviewable` on the component) — so these three stat-card buckets never apply to it. */
-export const SLB_UNAVAILABLE_BUCKET_KEYS: ReadonlySet<string> = new Set([
-  'UNDER_STATE_REVIEW',
-  'RETURNED_BY_STATE',
-  'UNDER_REVIEW_BY_MOHUA',
-]);
+ *  `isBulkReviewable` on the component) — so these stat-card buckets never apply to it. The Returned
+ *  bucket stays: the Portal Admin can return an SLB to the ULB on request (shown as "Returned"). */
+export const SLB_UNAVAILABLE_BUCKET_KEYS: ReadonlySet<string> = new Set(['UNDER_STATE_REVIEW', 'UNDER_REVIEW_BY_MOHUA']);
 
 /** Forms with no exemption mechanism wired at all - the Exemption Status card/column is disabled
  *  for these regardless of which stat-card view is active. SLB (automatic only) and Audited/
@@ -218,6 +216,8 @@ export interface UlbSubmissionRow {
   readonly enteredReviewAt: string | null;
   /** The selected form's own record id (annual account doc, bank account doc, ...) — null if not started. */
   readonly recordId: string | null;
+  /** The form's configured label from the API (SLB: "Returned" for 4); wins over STATUS_LABELS. */
+  readonly formStatusLabel?: string;
 }
 
 export interface UlbSubmissionsListResponse {
@@ -226,6 +226,8 @@ export interface UlbSubmissionsListResponse {
   readonly pageSize: number;
   readonly rows: readonly UlbSubmissionRow[];
   readonly counts: Readonly<Record<ReviewStatus, number>>;
+  /** Configured label overrides for this form, e.g. SLB `{ RETURNED_BY_STATE: 'Returned' }`. */
+  readonly statusLabels?: Readonly<Partial<Record<ReviewStatus, string>>>;
 }
 
 export type UlbSubmissionSortField = 'ulbName' | 'formStatus';
