@@ -218,15 +218,15 @@
               <div class="col-md-6 cop-field">
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
                   <mat-label>Years of experience</mat-label>
+                  <!-- A text box, not type="number" (which accepts "1.5" and "1e2"): onYearsInput keeps whole numbers only. -->
                   <input
                     matInput
                     id="cop-years"
-                    type="number"
+                    type="text"
                     inputmode="numeric"
+                    autocomplete="off"
                     formControlName="yearsOfExperience"
-                    [min]="limits.yearsOfExperience.min"
-                    [max]="limits.yearsOfExperience.max"
-                    step="1"
+                    (input)="onYearsInput()"
                     required
                   />
                 </mat-form-field>

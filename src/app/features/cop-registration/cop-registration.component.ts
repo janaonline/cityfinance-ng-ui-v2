@@ -273,6 +273,19 @@ export class CopRegistrationComponent implements OnInit {
    * country code or trunk prefix first ("+91 98765 43210" or "098765 43210" becomes "9876543210"), then
    * keeping at most 10 digits.
    */
+  /**
+   * Years of experience takes whole numbers only, at most 2 digits: anything from a "." or "," on is
+   * dropped (so typing a decimal point does nothing and a pasted "2.5" becomes 2), as is any other
+   * character. The 0 to 60 range is still checked by the validators.
+   */
+  onYearsInput(): void {
+    const ctrl = this.form.controls.yearsOfExperience;
+    const raw = String(ctrl.value ?? '');
+    const digits = raw.split(/[.,]/)[0].replace(/\D/g, '').slice(0, 2);
+    const next = digits === '' ? null : Number(digits);
+    if (ctrl.value !== next) ctrl.setValue(next);
+  }
+
   onMobilePaste(event: ClipboardEvent): void {
     const text = event.clipboardData?.getData('text') ?? '';
     let digits = text.replace(/\D/g, '');
