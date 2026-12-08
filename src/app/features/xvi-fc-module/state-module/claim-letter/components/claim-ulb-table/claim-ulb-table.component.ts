@@ -182,6 +182,8 @@ export class ClaimUlbTableComponent {
   readonly varianceUpperPercent = input.required<number>();
   /** The last draft; passed to the picker, which then notes the ULBs still in no claim letter. */
   readonly isFinalBatch = input(false);
+  /** formjson 26 switch, passed to the picker for its note's wording. */
+  readonly lastLetterNeedsAllUlbs = input(true);
   /** Rows the last save refused, by ULB id: a refused ULB shows "Not accepted", a refused amount its
    *  message. */
   readonly rejectedRows = input<ReadonlyMap<string, ClaimRowRejection>>(new Map());
@@ -421,6 +423,7 @@ export class ClaimUlbTableComponent {
       excludeUlbIds,
       claimLetterId: this.claimLetterId(),
       isFinalBatch: this.isFinalBatch(),
+      lastLetterNeedsAllUlbs: this.lastLetterNeedsAllUlbs(),
     };
 
     const dialogRef = this.dialog.open(ClaimLetterUlbPickerDialogComponent, {
