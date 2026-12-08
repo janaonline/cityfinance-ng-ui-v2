@@ -164,6 +164,21 @@ describe('AdminBulkActionDialogComponent', () => {
     expect(dialogRef.close).toHaveBeenCalledWith({ sent: true, result: null });
   });
 
+  it("warns the same way for the interceptor's network error, which carries no status", async () => {
+    await create(baseData());
+    // customHttpInterceptor's status-0 branch: a message, no status.
+    performBulk.and.returnValue(throwError(() => ({ error: { message: 'Failed to connect with Server' } })));
+    fill();
+    component.submit();
+    fixture.detectChanges();
+
+    expect(text()).toContain(
+      'Failed to connect with Server Some ULBs may already have been changed; the list reloads when you close this.',
+    );
+    component.close();
+    expect(dialogRef.close).toHaveBeenCalledWith({ sent: true, result: null });
+  });
+
   it('offers no submit when a State has no eligible ULB, and cancelling hands back nothing', async () => {
     await create(baseData({ items: [] }));
     component.submit();

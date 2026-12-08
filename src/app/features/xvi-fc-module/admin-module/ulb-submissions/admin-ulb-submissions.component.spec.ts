@@ -522,6 +522,24 @@ describe('AdminUlbSubmissionsComponent', () => {
       expect(component.isPreviewing()).toBeFalse();
     });
 
+    it('drops a preview that answers after the admin has left the page, so no dialog opens over another page', () => {
+      loadWith([bulkRow('Khowai')]);
+      component.filterForm.controls.stateId.setValue('st-1');
+      const pending = new Subject<AdminFormBulkPreview>();
+      bulkPreview.and.returnValue(pending);
+
+      component.openStateWide();
+      fixture.destroy();
+      pending.next({
+        action: returnView,
+        eligible: [{ ulbId: 'u1', ulbName: 'Khowai', censusCode: '800001', expectedStatus: 8 }],
+        excluded: [],
+      });
+
+      expect(pending.observed).toBeFalse();
+      expect(dialogOpen).not.toHaveBeenCalled();
+    });
+
     it('opens the State-wide dialog for the form and year the preview was asked for', () => {
       loadWith([bulkRow('Khowai')]);
       component.filterForm.controls.stateId.setValue('st-1');

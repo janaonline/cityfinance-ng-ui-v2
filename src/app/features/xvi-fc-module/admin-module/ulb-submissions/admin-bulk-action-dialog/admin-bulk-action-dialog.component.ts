@@ -103,7 +103,8 @@ export class AdminBulkActionDialogComponent {
           const { status, error: body } = err as { status?: number; error?: { message?: string | string[] } };
           const message = Array.isArray(body?.message) ? body.message.join(' ') : body?.message;
           // A network error, timeout or 5xx may land after some chunks committed; a 400 or 409 writes nothing.
-          const mayHaveWritten = status === 0 || (status ?? 0) >= 500;
+          // The shared interceptor drops `status` from a network error (status 0), so no status counts as unknown too.
+          const mayHaveWritten = status === undefined || status === 0 || status >= 500;
           const base = message ?? `Unable to complete "${action.label}". Please try again.`;
           this.formError.set(mayHaveWritten ? `${base} ${MAY_HAVE_WRITTEN_NOTE}` : base);
         },
