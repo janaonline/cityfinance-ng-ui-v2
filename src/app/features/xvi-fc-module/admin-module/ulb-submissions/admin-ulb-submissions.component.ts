@@ -315,30 +315,34 @@ export class AdminUlbSubmissionsComponent implements OnInit {
 
     const requestId = ++this.previewRequestId;
     this.isPreviewing.set(true);
-    this.service.bulkPreview(clicked.formId, clicked.yearId, action.action, clicked.stateId).subscribe({
-      next: (preview) => {
-        if (requestId !== this.previewRequestId) return;
-        this.isPreviewing.set(false);
-        // The form, year or State changed while it loaded: the preview no longer matches the page, so no dialog.
-        if (!this.isPageTarget(clicked)) return;
-        this.openBulkDialog(
-          clicked,
-          preview.action,
-          `all eligible ULBs in ${stateName ?? 'this State'}`,
-          preview.eligible,
-          preview.excluded,
-        );
-      },
-      error: (err: unknown) => {
-        if (requestId !== this.previewRequestId) return;
-        this.isPreviewing.set(false);
-        // A toast, not the table's error state: the rows and ticks stay as they are.
-        this.utilityService.triggerSnackbar(
-          (err as { error?: { message?: string } })?.error?.message ?? 'Unable to load the ULBs for this State.',
-          'snackbar-danger',
-        );
-      },
-    });
+    this.service
+      .bulkPreview(clicked.formId, clicked.yearId, action.action, clicked.stateId)
+      // Leaving the page drops the preview, so its dialog never opens over another page.
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (preview) => {
+          if (requestId !== this.previewRequestId) return;
+          this.isPreviewing.set(false);
+          // The form, year or State changed while it loaded: the preview no longer matches the page, so no dialog.
+          if (!this.isPageTarget(clicked)) return;
+          this.openBulkDialog(
+            clicked,
+            preview.action,
+            `all eligible ULBs in ${stateName ?? 'this State'}`,
+            preview.eligible,
+            preview.excluded,
+          );
+        },
+        error: (err: unknown) => {
+          if (requestId !== this.previewRequestId) return;
+          this.isPreviewing.set(false);
+          // A toast, not the table's error state: the rows and ticks stay as they are.
+          this.utilityService.triggerSnackbar(
+            (err as { error?: { message?: string } })?.error?.message ?? 'Unable to load the ULBs for this State.',
+            'snackbar-danger',
+          );
+        },
+      });
   }
 
   open(row: AdminFormUlbRow): void {
@@ -436,6 +440,7 @@ export class AdminUlbSubmissionsComponent implements OnInit {
         { data, width: '640px', maxWidth: '95vw' },
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((outcome) => {
         // A sent request may have changed statuses, even one that failed after some chunks committed: reload from
         // page 1 so the counts and tiles match.
