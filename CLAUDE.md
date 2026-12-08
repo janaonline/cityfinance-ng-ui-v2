@@ -92,7 +92,7 @@ All environments (`src/environments/`) derive `baseUrl` from `window.location.or
 ## Code Conventions
 
 - **Selectors:** components use `app-` prefix (kebab-case); directives use `app` prefix (camelCase) — enforced by ESLint.
-- **Prettier:** single quotes, semicolons, trailing commas everywhere, 100-char line width.
+- **Prettier:** single quotes, semicolons, trailing commas everywhere, 120-char line width.
 - **Strict TypeScript:** `strict: true` plus `noImplicitOverride`, `noImplicitReturns`, `noPropertyAccessFromIndexSignature`.
 - CFR spec files (`src/app/features/cfr/**/*.spec.ts`) are excluded from the default Karma run.
 

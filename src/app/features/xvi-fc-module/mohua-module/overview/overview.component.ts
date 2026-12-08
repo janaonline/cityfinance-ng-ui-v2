@@ -16,6 +16,7 @@ import { Subscription } from 'rxjs';
 import { AuthPermissionService } from '../../../../core/auth/auth-permission.service';
 import { ClaimLettersStates } from '../claims-submission/claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
+import { UlbEligibilityComponent } from '../claims-submission/ulb-eligibility/ulb-eligibility.component';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { findRouteParam } from '../route-params.util';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
@@ -26,12 +27,19 @@ import { OverviewStatesGlanceComponent, StateFilter } from './states-glance/over
 
 const LOAD_ERROR = 'Could not load the overview. Please try again.';
 
-/** MoHUA overview: a briefing band with allocation and stage counts, and every state at a glance. */
+/** MoHUA overview: a briefing band with allocation and stage counts, every state at a glance, and (MoHUA and PMU) the
+ *  selected State's claim eligibility. */
 @Component({
   selector: 'app-mohua-overview',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MohuaPageLoaderComponent, OverviewBriefingComponent, OverviewStatesGlanceComponent],
+  imports: [
+    MatButtonModule,
+    MohuaPageLoaderComponent,
+    OverviewBriefingComponent,
+    OverviewStatesGlanceComponent,
+    UlbEligibilityComponent,
+  ],
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.scss',
 })
@@ -59,7 +67,15 @@ export class MohuaOverviewComponent {
   readonly claims = signal<ClaimLettersStates | null>(null);
   private claimsRequest?: Subscription;
 
+  /** MoHUA and PMU have the Claims & Submissions pages (PMU read-only); DoE has none, so no eligibility section. */
+  readonly canOpenClaims = this.permissions.isMohuaUser() || this.permissions.isPmuUser();
+  /** The State picked in States at a glance; null leaves its default (the earliest under review, ...). */
+  readonly selectedCode = signal<string | null>(null);
+
   private readonly statesSection = viewChild('states', { read: ElementRef<HTMLElement> });
+  private readonly glance = viewChild(OverviewStatesGlanceComponent);
+  /** The glance always has a State selected while it has rows; its own rule picks the default, so it isn't copied. */
+  readonly eligibilityStateId = computed(() => this.glance()?.selected()?.stateId ?? null);
 
   constructor() {
     this.load();
@@ -102,6 +118,12 @@ export class MohuaOverviewComponent {
     this.stateFilter.update((current) => (current === status ? null : status));
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     this.statesSection()?.nativeElement.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  /** A State picked in the eligibility section's menu selects its bubble, which hands the State back to the section. */
+  pickState(stateId: string): void {
+    const row = this.rows().find((r) => r.stateId === stateId);
+    if (row) this.selectedCode.set(row.code);
   }
 
   private readStored(key: string): string {
