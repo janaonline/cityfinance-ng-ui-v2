@@ -105,6 +105,9 @@
 
   <section class="cl-page">
     <p class="cl-para text-end">{{ doc.annexure.title }}</p>
+    @if (doc.annexure.note) {
+      <ng-container *ngTemplateOutlet="paragraphTpl; context: { $implicit: doc.annexure.note }"></ng-container>
+    }
     @for (list of doc.annexure.lists; track list.key) {
       @let page = pages()[list.key];
       <h6 class="cl-list-heading">{{ list.heading }}</h6>
