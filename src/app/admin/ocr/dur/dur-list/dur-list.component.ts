@@ -26,6 +26,7 @@ interface DurListRow {
   grantTypeMatch: boolean | null;
   formatValid: boolean | null;
   signaturePresent: boolean | null;
+  expenditureDetailsConsistent: boolean | null;
   overallValid: boolean | null;
   errorMessage: string;
   priceInr: number | null;
@@ -223,6 +224,7 @@ export class DurListComponent implements OnInit {
       grantTypeMatch: item.checks?.grant_type_match ?? null,
       formatValid: item.checks?.format_valid ?? null,
       signaturePresent: item.checks?.signature_present ?? null,
+      expenditureDetailsConsistent: item.checks?.expenditure_details_consistent ?? null,
       overallValid: item.checks?.overall_valid ?? null,
       errorMessage: item.error_message || '—',
       priceInr: item.price_inr ?? null,
