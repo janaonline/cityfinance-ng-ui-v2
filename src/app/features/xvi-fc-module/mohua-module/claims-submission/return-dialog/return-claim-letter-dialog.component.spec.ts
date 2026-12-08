@@ -398,6 +398,40 @@ describe('ReturnClaimLetterDialogComponent', () => {
       );
     });
 
+    it('words a rejected State exemption apart from a reopened form, alone and mixed', () => {
+      const stateForm = (formId: number, name: string, rejectsExemption: boolean) => ({
+        formId,
+        name,
+        returnable: true,
+        lockReason: null,
+        acceptedWithLetter: null,
+        rejectsExemption,
+        exemptionStatus: rejectsExemption ? 5 : null,
+      });
+      const host = create(
+        letterData({
+          stateForms: [stateForm(22, 'SFC Status', true), stateForm(35, 'Grant Transfer Certificate', false)],
+          otherLetters: [others[0]],
+        }),
+      );
+      const warning = () => host.querySelector('[data-cy="return-cascade-warning"]')?.textContent?.trim();
+
+      fixture.componentInstance.toggle(22);
+      fixture.detectChanges();
+      expect(warning()).toBe(
+        "Returning SFC Status rejects the State's exemption for it. Claim letter CF_TR_2026-27_1-2 of this State is " +
+          'also under review and relies on it, so it will be returned too. The State must file it and submit again.',
+      );
+
+      fixture.componentInstance.toggle(35);
+      fixture.detectChanges();
+      expect(warning()).toBe(
+        "Returning Grant Transfer Certificate reopens it for the State, and the State's exemption for SFC Status is " +
+          'rejected. Claim letter CF_TR_2026-27_1-2 of this State is also under review and relies on them, so it ' +
+          'will be returned too. The State must correct or file them and submit again.',
+      );
+    });
+
     it('gives no warning when only the claim letter is returned', () => {
       const host = create(letterData({ otherLetters: others }));
       tick(host, 'Claim Letter');

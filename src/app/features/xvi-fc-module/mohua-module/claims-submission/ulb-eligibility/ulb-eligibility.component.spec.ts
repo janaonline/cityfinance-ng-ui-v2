@@ -503,6 +503,33 @@ describe('UlbEligibilityComponent', () => {
     );
   });
 
+  it('drops the rows when a filter change fails, since they belong to the old filters', () => {
+    const host = create();
+    expect(host.querySelectorAll('tbody tr').length).toBe(3);
+
+    service.getUlbEligibility.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Server down' } })),
+    );
+    query$.next(convertToParamMap({ batch: '3' }));
+    fixture.detectChanges();
+
+    expect(host.querySelector('tbody')).toBeNull();
+    expect(text(host.querySelector('.cs-error'))).toContain('Server down');
+    expect(host.querySelector('.ue-error-reset')).not.toBeNull();
+  });
+
+  it('keeps the rows when a Refresh of the same filters fails', () => {
+    const host = create();
+    service.getUlbEligibility.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 500, error: { message: 'Server down' } })),
+    );
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('tbody tr').length).toBe(3);
+    expect(text(host.querySelector('.alert-danger'))).toContain('Server down');
+  });
+
   it('sends one request, for the new State, when the State changes with filters on', () => {
     query$.next(convertToParamMap({ batch: '1' }));
     create();
