@@ -174,6 +174,7 @@ describe('UlbDetailComponent', () => {
     const fixture = create(() => {
       const router = TestBed.inject(Router);
       spyOn(router, 'getCurrentNavigation').and.returnValue({
+        trigger: 'imperative',
         extras: { state: { ulbEligibilityUrl: ELIGIBILITY_URL } },
         previousNavigation: { finalUrl: router.parseUrl(ELIGIBILITY_URL) },
       } as unknown as Navigation);

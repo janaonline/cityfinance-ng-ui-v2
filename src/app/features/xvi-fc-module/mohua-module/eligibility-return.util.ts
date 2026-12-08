@@ -21,6 +21,8 @@ export function readEligibilityReturn(router: Router, location: Location): Eligi
   if (typeof url !== 'string' || !url.startsWith('/') || !url.includes('/ulb-eligibility')) {
     return { link: null, viaHistory: false };
   }
-  const previous = navigation?.previousNavigation?.finalUrl;
+  // Only a click into this page proves the entry before it is the eligibility page: on Back/Forward (popstate) the
+  // previous navigation is whichever page the user left, not the history entry before this one.
+  const previous = navigation?.trigger === 'imperative' ? navigation.previousNavigation?.finalUrl : undefined;
   return { link: router.parseUrl(url), viaHistory: !!previous && router.serializeUrl(previous) === url };
 }
