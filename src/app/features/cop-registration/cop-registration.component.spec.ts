@@ -140,6 +140,38 @@ describe('CopRegistrationComponent', () => {
     expect(component.errorFor('mobile')).toBe('');
   });
 
+  it('takes only whole numbers for years of experience', () => {
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#cop-years')!;
+    const type = (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      return component.form.controls.yearsOfExperience.value;
+    };
+
+    expect(input.type).toBe('text');
+    expect(type('12')).toBe(12);
+    expect(type('12.')).toBe(12); // the decimal point is dropped as it is typed
+    expect(input.value).toBe('12');
+    expect(type('2.5')).toBe(2); // a pasted decimal keeps its whole part
+    expect(type('1,5')).toBe(1);
+    expect(type('1e2')).toBe(12);
+    expect(type('-5')).toBe(5);
+    expect(type('123')).toBe(12);
+    expect(type('')).toBeNull();
+    expect(type('0')).toBe(0);
+  });
+
+  it('shows every required-field asterisk in red', () => {
+    fixture.detectChanges();
+    const markers = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      '.mat-mdc-form-field-required-marker, .cop-req',
+    );
+
+    expect(markers.length).toBeGreaterThan(5);
+    markers.forEach((m) => expect(getComputedStyle(m).color).toBe('rgb(198, 40, 40)'));
+  });
+
   it('keeps the ICAI number to 6 digits', () => {
     component.form.controls.qualification.setValue('Chartered Accountant');
     fixture.detectChanges();
