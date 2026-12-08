@@ -228,28 +228,41 @@ export class ReturnClaimLetterDialogComponent {
     return this.exemptionStateFormIds.has(formId) ? REJECT_STATE_EXEMPTION_NOTE : null;
   }
 
-  /** How a picked State item reads in the outcome and the cascade warning. */
-  private stateFormPhrase(option: ReturnFormOption): string {
-    return this.exemptionStateFormIds.has(option.formId) ? `${option.label} (its exemption is rejected)` : option.label;
-  }
-
-  /** Before confirming: a return that reopens a State form also returns the State's other letters under review. */
+  /**
+   * Before confirming: a return that reopens a State form, or rejects the State's own exemption for one, also returns
+   * the State's other letters under review. A reopened form is corrected; a rejected exemption means the State files
+   * the form, so the two are worded apart, as in `outcome`.
+   */
   readonly cascadeWarning = computed<string | null>(() => {
     if (this.data.mode !== 'letter' || !this.otherLetters.length) return null;
-    const forms = this.stateFormOptions
-      .filter((o) => o.formId !== CLAIM_LETTER_FORM_ID && this.selected().has(o.formId))
-      .map((o) => this.stateFormPhrase(o));
-    if (this.data.returnedRowUlbCount) forms.push('the State forms of the ULB rows marked for return');
-    if (!forms.length) return null;
+    const picked = this.stateFormOptions.filter(
+      (o) => o.formId !== CLAIM_LETTER_FORM_ID && this.selected().has(o.formId),
+    );
+    const reopened = picked.filter((o) => !this.exemptionStateFormIds.has(o.formId)).map((o) => o.label);
+    // "the State forms of the ULB rows..." is plural on its own.
+    if (this.data.returnedRowUlbCount) reopened.push('the State forms of the ULB rows marked for return');
+    const exempted = picked.filter((o) => this.exemptionStateFormIds.has(o.formId)).map((o) => o.label);
+    if (!reopened.length && !exempted.length) return null;
+
+    const pronoun = (n: number, plural = false) => (n > 1 || plural ? 'them' : 'it');
+    const rows = !!this.data.returnedRowUlbCount;
+    const reopens = `reopens ${pronoun(reopened.length, rows)} for the State`;
+    const lead = !exempted.length
+      ? `Returning ${joinWithAnd(reopened)} ${reopens}.`
+      : !reopened.length
+        ? `Returning ${joinWithAnd(exempted)} rejects the State's exemption for ${pronoun(exempted.length)}.`
+        : `Returning ${joinWithAnd(reopened)} ${reopens}, and the State's exemption for ${joinWithAnd(exempted)} ` +
+          'is rejected.';
+    const all = pronoun(reopened.length + exempted.length, rows);
+    const fix = !exempted.length ? 'correct' : !reopened.length ? 'file' : 'correct or file';
+
     const letters = this.otherLetters.map((l) => l.number);
     const many = letters.length > 1;
-    // "the State forms of the ULB rows..." is plural on its own.
-    const formsWord = forms.length > 1 || this.data.returnedRowUlbCount ? 'them' : 'it';
     return (
-      `Returning ${joinWithAnd(forms)} reopens ${formsWord} for the State. ` +
+      `${lead} ` +
       `${many ? 'Claim letters' : 'Claim letter'} ${joinWithAnd(letters)} of this State ${many ? 'are' : 'is'} also ` +
-      `under review and rel${many ? 'y' : 'ies'} on ${formsWord}, so ${many ? 'they' : 'it'} ` +
-      `will be returned too. The State must correct ${formsWord} and submit again.`
+      `under review and rel${many ? 'y' : 'ies'} on ${all}, so ${many ? 'they' : 'it'} ` +
+      `will be returned too. The State must ${fix} ${all} and submit again.`
     );
   });
 

@@ -90,6 +90,9 @@ interface Filters {
 
 type FilterKey = Exclude<keyof Filters, 'page'>;
 
+const sameFilters = (a: Filters, b: Filters | null): boolean =>
+  !!b && (Object.keys(a) as (keyof Filters)[]).every((key) => a[key] === b[key]);
+
 /** The API's own limits (its query DTO): a link outside them would get a 400, so they are dropped or cut here. */
 const BATCH_PATTERN = /^(NONE|[1-9]|10)$/;
 const SEARCH_MAX_LENGTH = 100;
@@ -171,6 +174,8 @@ export class UlbEligibilityComponent implements OnInit {
   readonly embedded = computed(() => this.hostStateId() !== undefined);
   /** Embedded only: the filters as query params would carry them, so `readFilters` validates both alike. */
   private localQuery: Params = {};
+  /** The filters the rows on screen were loaded with. */
+  private dataFilters: Filters | null = null;
 
   readonly stateId = signal('');
   /** Routed, read from the URL in ngOnInit; embedded, they start empty. */
@@ -333,6 +338,7 @@ export class UlbEligibilityComponent implements OnInit {
         }),
         switchMap((refresh) => {
           const f = this.filters();
+          const shown = this.dataFilters;
           return this.service
             .getUlbEligibility(this.stateId(), this.yearId, {
               search: f.search.trim() || undefined,
@@ -346,8 +352,12 @@ export class UlbEligibilityComponent implements OnInit {
               refresh,
             })
             .pipe(
+              map((data) => ({ data, f })),
               catchError((err: unknown) => {
                 this.error.set(err instanceof HttpErrorResponse ? (err.error?.message ?? LOAD_ERROR) : LOAD_ERROR);
+                // The rows on screen belong to other filters than the pills now show, so they go; a failed refresh
+                // or retry of the same filters keeps them.
+                if (!sameFilters(f, shown)) this.data.set(null);
                 this.loading.set(false);
                 return EMPTY;
               }),
@@ -355,8 +365,9 @@ export class UlbEligibilityComponent implements OnInit {
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((data) => {
+      .subscribe(({ data, f }) => {
         this.data.set(data);
+        this.dataFilters = f;
         this.loading.set(false);
       });
 
