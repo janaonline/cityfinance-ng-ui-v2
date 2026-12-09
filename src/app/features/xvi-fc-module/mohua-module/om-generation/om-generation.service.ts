@@ -5,7 +5,15 @@ import { environment } from '../../../../../environments/environment';
 import { UploadedFileMetadata } from '../../../../shared/dynamic-form/components/file/file-metadata.types';
 import { XviFcDownloadedFile, parseContentDispositionFileName } from '../../download-file-name.util';
 import { ApiEnvelope, unwrapResponse } from '../api-response.util';
-import { OM_INSTALLMENT, OmEditorValues, OmEditorView, OmHistoryRow, OmStates } from './om-generation.models';
+import type { JSONContent } from '@tiptap/core';
+import {
+  OM_INSTALLMENT,
+  OmDocumentSaved,
+  OmEditorValues,
+  OmEditorView,
+  OmHistoryRow,
+  OmStates,
+} from './om-generation.models';
 
 /** MoHUA's Office Memorandums: verified letters by State, the OM editor, Generate, the signed copy and history. */
 @Injectable({ providedIn: 'root' })
@@ -28,11 +36,30 @@ export class OmGenerationService {
       .pipe(map((response) => unwrapResponse(response)));
   }
 
-  /** Issues the OM and returns one PDF: the OM, then the claim letter's annexures (a repeat call returns the same OM). */
-  generate(claimLetterId: string): Observable<XviFcDownloadedFile> {
+  /** Issues the OM and returns its editor view (a repeat call returns the same OM). */
+  generate(claimLetterId: string): Observable<OmEditorView> {
     return this.http
-      .post(`${this.baseUrl}letter/${claimLetterId}/generate`, {}, { responseType: 'blob', observe: 'response' })
-      .pipe(map(toDownloadedFile));
+      .post<ApiEnvelope<OmEditorView> | OmEditorView>(`${this.baseUrl}letter/${claimLetterId}/generate`, {})
+      .pipe(map((response) => unwrapResponse(response)));
+  }
+
+  /** Saves the SO's edit of the OM (draft or generated); a 409 means someone saved since `revision`. */
+  saveDocument(claimLetterId: string, document: JSONContent, revision: number): Observable<OmDocumentSaved> {
+    return this.http
+      .put<ApiEnvelope<OmDocumentSaved> | OmDocumentSaved>(`${this.baseUrl}letter/${claimLetterId}/document`, {
+        document,
+        revision,
+      })
+      .pipe(map((response) => unwrapResponse(response)));
+  }
+
+  /** Puts the system OM text back. */
+  resetDocument(claimLetterId: string, revision: number): Observable<OmDocumentSaved> {
+    return this.http
+      .post<ApiEnvelope<OmDocumentSaved> | OmDocumentSaved>(`${this.baseUrl}letter/${claimLetterId}/document/reset`, {
+        revision,
+      })
+      .pipe(map((response) => unwrapResponse(response)));
   }
 
   downloadPdf(omId: string): Observable<XviFcDownloadedFile> {
@@ -41,9 +68,12 @@ export class OmGenerationService {
       .pipe(map(toDownloadedFile));
   }
 
-  uploadSignedFile(omId: string, file: UploadedFileMetadata): Observable<OmHistoryRow> {
+  /** `documentRevision` = the OM PDF that was signed; a 409 means the OM was edited after that download. */
+  uploadSignedFile(omId: string, file: UploadedFileMetadata, documentRevision: number): Observable<OmHistoryRow> {
     return this.http
-      .put<ApiEnvelope<OmHistoryRow> | OmHistoryRow>(`${this.baseUrl}${omId}/signed-file`, file)
+      .put<ApiEnvelope<OmHistoryRow> | OmHistoryRow>(`${this.baseUrl}${omId}/signed-file`, file, {
+        params: { documentRevision },
+      })
       .pipe(map((response) => unwrapResponse(response)));
   }
 
@@ -52,7 +82,9 @@ export class OmGenerationService {
   }
 
   private get<T>(path: string): Observable<T> {
-    return this.http.get<ApiEnvelope<T> | T>(`${this.baseUrl}${path}`).pipe(map((response) => unwrapResponse(response)));
+    return this.http
+      .get<ApiEnvelope<T> | T>(`${this.baseUrl}${path}`)
+      .pipe(map((response) => unwrapResponse(response)));
   }
 }
 
