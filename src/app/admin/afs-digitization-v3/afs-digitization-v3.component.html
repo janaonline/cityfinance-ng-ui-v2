@@ -184,6 +184,16 @@
             Digitize All Filtered ({{ totalCount() }})
             }
           </button>
+          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
+            [disabled]="downloading() || loading() || totalCount() === 0" (click)="downloadDump()"
+            matTooltip="Excel of every row matching the filters, not just this page">
+            @if (downloading()) {
+            <mat-spinner diameter="16" class="d-inline-block me-1" style="vertical-align: middle"></mat-spinner>
+            Preparing...
+            } @else {
+            <i class="bi bi-download me-1"></i>Download Dump ({{ totalCount() }})
+            }
+          </button>
         </div>
       </div>
 
