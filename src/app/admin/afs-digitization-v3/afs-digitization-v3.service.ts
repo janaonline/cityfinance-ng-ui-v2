@@ -214,6 +214,29 @@ export class AfsDigitizationV3Service {
     return this.http.post<DigitizationV3ListResponse>(`${this.base}/list`, query);
   }
 
+  /**
+   * Excel of every row matching `query` (all pages; send it without page / limit). `fileName` is the name the API
+   * chose (filters + date), or null when the Content-Disposition header could not be read.
+   */
+  downloadDump(query: DigitizationV3Query) {
+    return this.http.post(`${this.base}/dump`, query, { responseType: 'blob', observe: 'response' }).pipe(
+      map((res) => ({
+        blob: res.body as Blob,
+        fileName: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? null,
+      })),
+    );
+  }
+
+  /** Excel of every year, audit type and doc type (rows with a PDF), ignoring the filters. Can take a minute or two. */
+  downloadDumpAll() {
+    return this.http.post(`${this.base}/dump-all`, {}, { responseType: 'blob', observe: 'response' }).pipe(
+      map((res) => ({
+        blob: res.body as Blob,
+        fileName: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? null,
+      })),
+    );
+  }
+
   getOverallMetrics() {
     return this.http
       .get<{ success: boolean; data: DigitizationV3OverallMetrics }>(`${this.base}/metrics`)

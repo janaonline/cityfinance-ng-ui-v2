@@ -21,6 +21,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { saveAs } from 'file-saver';
 import { EMPTY, Subject, catchError, filter, switchMap } from 'rxjs';
 import { FileService } from '../../shared/dynamic-form/components/file/file.service';
 import {
@@ -172,6 +173,8 @@ export class AfsDigitizationV3Component implements OnInit {
   totalCount = signal(0);
   loading = signal(false);
   queueing = signal(false);
+  downloading = signal(false);
+  downloadingAll = signal(false);
   showSideBar = signal(false);
 
   pageIndex = 0;
@@ -517,6 +520,57 @@ export class AfsDigitizationV3Component implements OnInit {
       },
       () => this.enqueue(this.buildQuery({ paged: false, pageFilters: true })),
     );
+  }
+
+  /** "Download Dump": an Excel of every row matching the current filters (all pages, in the table's order). */
+  downloadDump(): void {
+    if (!this.totalCount() || this.downloading()) return;
+    this.downloading.set(true);
+    this.api
+      .downloadDump(this.buildQuery({ paged: false, pageFilters: true }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ blob, fileName }) => {
+          this.downloading.set(false);
+          saveAs(blob, fileName ?? `afs_dump_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`);
+        },
+        error: async (err: HttpErrorResponse) => {
+          this.downloading.set(false);
+          this.notify(await this.blobErrorMessage(err, 'Could not download the dump'));
+        },
+      });
+  }
+
+  /** "Download All": every year, audit type and document in one Excel, whatever the filters say. */
+  downloadDumpAll(): void {
+    if (this.downloadingAll()) return;
+    this.downloadingAll.set(true);
+    this.api
+      .downloadDumpAll()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ blob, fileName }) => {
+          this.downloadingAll.set(false);
+          saveAs(blob, fileName ?? `afs_dump_all_years_docs_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`);
+        },
+        error: async (err: HttpErrorResponse) => {
+          this.downloadingAll.set(false);
+          this.notify(await this.blobErrorMessage(err, 'Could not download the full dump'));
+        },
+      });
+  }
+
+  /** A blob request's error body is a Blob too: read the API's JSON message out of it */
+  private async blobErrorMessage(err: HttpErrorResponse, fallback: string): Promise<string> {
+    if (err.error instanceof Blob) {
+      try {
+        const message = JSON.parse(await err.error.text())?.message;
+        return Array.isArray(message) ? message.join(', ') : (message ?? fallback);
+      } catch {
+        return fallback;
+      }
+    }
+    return this.errorMessage(err, fallback);
   }
 
   private enqueue(query: DigitizationV3Query, which: 'ulb' | 'afs' = 'ulb'): void {
