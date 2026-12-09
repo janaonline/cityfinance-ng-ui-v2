@@ -130,7 +130,7 @@ export class OmHistoryComponent implements OnInit {
   download(row: OmHistoryRow): void {
     this.downloadingId.set(row.omId);
     this.service
-      .downloadPdf(row.omId)
+      .downloadPdf(row.omId, row.documentRevision)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (file) => {
@@ -158,7 +158,8 @@ export class OmHistoryComponent implements OnInit {
             omId: row.omId,
             refNo: row.refNo,
             ulbCount: row.ulbCount,
-            documentRevision: row.documentRevision,
+            // The revision of the PDF that was signed (not the list's, which moves with later edits).
+            documentRevision: this.service.downloadedRevision(row.omId, row.documentRevision),
           },
           width: '560px',
           maxWidth: '95vw',

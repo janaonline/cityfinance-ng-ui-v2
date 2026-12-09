@@ -75,4 +75,15 @@ describe('OmGenerationService', () => {
     expect(req.request.body).toEqual(file);
     req.flush({ success: true, data: {} });
   });
+
+  it('remembers the revision of the downloaded PDF for the signed upload, else falls back', () => {
+    localStorage.removeItem('xvifc-om-downloaded-revision:o9');
+    expect(service.downloadedRevision('o9', 7)).toBe(7);
+
+    service.downloadPdf('o9', 4).subscribe();
+    http.expectOne((r) => r.url.endsWith('xvi-fc/mohua/om/o9/pdf')).flush(new Blob(['%PDF']));
+
+    expect(service.downloadedRevision('o9', 7)).toBe(4);
+    localStorage.removeItem('xvifc-om-downloaded-revision:o9');
+  });
 });
