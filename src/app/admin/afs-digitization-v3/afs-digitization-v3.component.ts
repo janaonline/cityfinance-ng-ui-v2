@@ -40,6 +40,10 @@ import {
   DigitizationV3ConfirmDialogData,
 } from './afs-digitization-v3-confirm-dialog.component';
 import {
+  AfsDigitizationV3RedigitizeDialogComponent,
+  DigitizationV3RedigitizeDialogData,
+} from './afs-digitization-v3-redigitize-dialog.component';
+import {
   AfsDigitizationV3ResultDialogComponent,
   DigitizationV3ResultDialogData,
 } from './afs-digitization-v3-result-dialog.component';
@@ -50,6 +54,7 @@ import {
   DigitizationV3Query,
   DigitizationV3Info,
   DigitizationV3Row,
+  DigitizationV3RunOptions,
   DigitizationV3Status,
 } from './afs-digitization-v3.service';
 
@@ -293,16 +298,16 @@ export class AfsDigitizationV3Component implements OnInit {
   // Row selection
   // ---------------------------------------------------------------------------
 
-  /** Only files that have a PDF and are not already queued, processing or digitized can be queued. */
+  /** Files with a PDF that are not already queued or processing can be selected; digitized ones are re-run. */
   isSelectable(row: DigitizationV3Row): boolean {
     const status = row.digitization?.status;
-    return !!row.pdfUrl && status !== 'queued' && status !== 'processing' && status !== 'digitized';
+    return !!row.pdfUrl && status !== 'queued' && status !== 'processing';
   }
 
   disabledReason(row: DigitizationV3Row): string {
     if (!row.pdfUrl) return 'No PDF uploaded';
     const status = row.digitization?.status;
-    return status === 'queued' || status === 'processing' || status === 'digitized' ? `Already ${status}` : '';
+    return status === 'queued' || status === 'processing' ? `Already ${status}` : '';
   }
 
   allPageSelected(): boolean {
@@ -324,7 +329,21 @@ export class AfsDigitizationV3Component implements OnInit {
     const ulbIds = this.selection.selected;
     if (!ulbIds.length || this.queueing()) return;
 
-    this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: ulbIds });
+    this.askRunOptions(
+      {
+        title: `Digitize ${ulbIds.length} selected file(s)?`,
+        message:
+          'Already digitized files are processed again and their previous result is replaced. OCR and Gemini are charged for each file.',
+        confirmLabel: 'Digitize',
+      },
+      (options) =>
+        this.enqueue({
+          ...this.buildQuery({ paged: false, pageFilters: false }),
+          ulbId: ulbIds,
+          redigitize: true,
+          ...options,
+        }),
+    );
   }
 
   onPage(event: PageEvent): void {
@@ -700,27 +719,38 @@ export class AfsDigitizationV3Component implements OnInit {
     this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb] }, 'afs');
   }
 
-  /** Only a file that is already digitized can be re-digitized */
+  /** A digitized or failed file can be re-digitized (queued / processing ones are already running) */
   canRedigitize(row: DigitizationV3Row, which: 'ulb' | 'afs'): boolean {
-    return this.infoOf(row, which)?.status === 'digitized';
+    const status = this.infoOf(row, which)?.status;
+    return status === 'digitized' || status === 'failed';
   }
 
   /** "Redigitize" in the row menus: queues this row's already-digitized file again */
   redigitize(row: DigitizationV3Row, which: 'ulb' | 'afs'): void {
     if (!this.canRedigitize(row, which) || this.queueing()) return;
-    this.confirmThen(
+    this.askRunOptions(
       {
         title: `Re-digitize ${row.ulbName}?`,
-        message:
-          'The PDF is processed again (OCR and Gemini are charged again) and the previous result is replaced.',
+        message: 'The PDF is processed again (OCR and Gemini are charged again) and the previous result is replaced.',
         confirmLabel: 'Redigitize',
       },
-      () =>
+      (options) =>
         this.enqueue(
-          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true },
+          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true, ...options },
           which,
         ),
     );
+  }
+
+  /** Opens the engine / validations modal and runs `action` with the choice; nothing happens on cancel. */
+  private askRunOptions(data: DigitizationV3RedigitizeDialogData, action: (options: DigitizationV3RunOptions) => void): void {
+    this.dialog
+      .open(AfsDigitizationV3RedigitizeDialogComponent, { width: '480px', maxWidth: '95vw', data })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((options?: DigitizationV3RunOptions) => {
+        if (options) action(options);
+      });
   }
 
   /** Opens the confirm modal and runs `action` only if the user confirms. */
