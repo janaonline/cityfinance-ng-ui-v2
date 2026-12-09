@@ -49,43 +49,9 @@
     </div>
   }
 
-  <!-- The select-all messages; the tips fill the row while there is none. -->
-  <div
-    class="px-3 py-1 small border-bottom claim-letter-ulb-picker-select-all-bar"
-    data-cy="claim-letter-ulb-picker-select-all-bar"
-  >
-    <span aria-live="polite">
-      @if (selectAllBar() === 'offer') {
-        All {{ selectableOnPage().length }} eligible ULBs on this page are selected.
-        <button
-          type="button"
-          class="btn btn-link btn-sm p-0 align-baseline fw-semibold"
-          (click)="selectAllInView()"
-          data-cy="claim-letter-ulb-picker-select-all"
-        >
-          Select all {{ selectableInView().length }} eligible ULBs{{
-            searchTerm() ? ' matching "' + searchTerm() + '"' : ''
-          }}
-        </button>
-      } @else if (selectAllBar() === 'done') {
-        All {{ selectableInView().length }} eligible ULBs{{ searchTerm() ? ' matching "' + searchTerm() + '"' : '' }}
-        are selected.
-        <button
-          type="button"
-          class="btn btn-link btn-sm p-0 align-baseline fw-semibold"
-          (click)="clearInView()"
-          data-cy="claim-letter-ulb-picker-clear-selection"
-        >
-          Clear these {{ selectableInView().length }}
-        </button>
-      }
-    </span>
-    @if (!selectAllBar()) {
-      <span class="text-secondary" data-cy="claim-letter-ulb-picker-tips">
-        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Tips: hover a status pill for details &middot;
-        Shift+click to select a range
-      </span>
-    }
+  <div class="px-3 py-1 small border-bottom text-secondary" data-cy="claim-letter-ulb-picker-tips">
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Every eligible ULB not yet in this claim letter is selected
+    &middot; hover a status pill for details
   </div>
 
   <div class="table-responsive claim-letter-ulb-picker-table-wrap">
@@ -112,28 +78,15 @@
             <th scope="col" class="ps-3 small fw-semibold">ULB Name</th>
             <th scope="col" class="small fw-semibold">Census Code</th>
             <th scope="col" class="small fw-semibold text-end">Allocation</th>
-            <th scope="col" class="small fw-semibold text-center">Eligibility</th>
-            <th scope="col" class="small fw-semibold text-end pe-3">
-              <input
-                type="checkbox"
-                class="form-check-input mt-0"
-                [checked]="pageSelection() === 'all'"
-                [indeterminate]="pageSelection() === 'some'"
-                [disabled]="!selectableOnPage().length"
-                (click)="togglePage()"
-                aria-label="Select all eligible ULBs on this page"
-                data-cy="claim-letter-ulb-picker-select-page"
-              />
-            </th>
+            <th scope="col" class="small fw-semibold text-center pe-3">Eligibility</th>
           </tr>
         </thead>
         <tbody>
           @for (option of pageRows(); track option.ulbId) {
             <tr
-              [class.text-muted]="isDisabled(option)"
-              [class.claim-letter-ulb-picker-row-selectable]="!isDisabled(option)"
-              (mousedown)="onRowMouseDown($event)"
-              (click)="onRowClick(option, $event)"
+              [class.claim-letter-ulb-picker-row-selected]="isSelected(option.ulbId)"
+              [class.text-muted]="!isSelected(option.ulbId)"
+              [attr.aria-selected]="isSelected(option.ulbId)"
               data-cy="claim-letter-ulb-picker-row"
             >
               <td class="ps-3 small">{{ option.ulbName }}</td>
@@ -141,8 +94,16 @@
               <td class="small text-end" [title]="formatAmountExact(option.allocationAmount)">
                 {{ formatAmount(option.allocationAmount) }}
               </td>
-              <td class="small text-center">
-                @if (option.eligible) {
+              <td class="small text-center pe-3">
+                @if (isExcluded(option.ulbId)) {
+                  <span
+                    class="badge text-bg-light border"
+                    title="Already added to the table"
+                    data-cy="claim-letter-ulb-picker-added-badge"
+                  >
+                    Added
+                  </span>
+                } @else if (option.eligible) {
                   <span class="badge text-bg-success">Eligible</span>
                 } @else if (option.claimedInBatch) {
                   <span
@@ -165,22 +126,6 @@
                   </span>
                 }
               </td>
-              <td class="text-end pe-3">
-                <div class="d-inline-flex align-items-center justify-content-end gap-2">
-                  @if (isExcluded(option.ulbId)) {
-                    <span class="small text-secondary" title="Already added to the table">Added</span>
-                  }
-                  <input
-                    type="checkbox"
-                    class="form-check-input mt-0"
-                    [checked]="isSelected(option.ulbId)"
-                    [disabled]="isDisabled(option)"
-                    (click)="onCheckboxClick(option, $event)"
-                    [attr.aria-label]="checkboxLabel(option)"
-                    data-cy="claim-letter-ulb-picker-checkbox"
-                  />
-                </div>
-              </td>
             </tr>
           }
         </tbody>
@@ -202,17 +147,6 @@
         &middot; {{ selectedUnderReviewCount() }} {{ selectedUnderReviewCount() === 1 ? 'relies' : 'rely' }} on an
         exemption under review
       </span>
-    }
-    @if (selectedCount() > 0) {
-      &middot;
-      <button
-        type="button"
-        class="btn btn-link btn-sm p-0 align-baseline"
-        (click)="clearSelection()"
-        data-cy="claim-letter-ulb-picker-clear-all"
-      >
-        Clear all
-      </button>
     }
   </span>
 
