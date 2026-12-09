@@ -1,0 +1,319 @@
+<div class="om-rich" [class.om-rich--readonly]="!editable()">
+  @if (editable()) {
+    <div class="om-rich__toolbar" role="toolbar" aria-label="Formatting">
+      <div class="om-rich__group">
+        <button
+          type="button"
+          class="om-rich__btn"
+          [disabled]="!can('undo')"
+          (click)="undo()"
+          aria-label="Undo"
+          matTooltip="Undo (Ctrl+Z)"
+        >
+          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [disabled]="!can('redo')"
+          (click)="redo()"
+          aria-label="Redo"
+          matTooltip="Redo (Ctrl+Y)"
+        >
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="om-rich__group">
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('bold')"
+          [attr.aria-pressed]="isActive('bold')"
+          (click)="toggleBold()"
+          aria-label="Bold"
+          matTooltip="Bold (Ctrl+B)"
+        >
+          <i class="bi bi-type-bold" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('italic')"
+          [attr.aria-pressed]="isActive('italic')"
+          (click)="toggleItalic()"
+          aria-label="Italic"
+          matTooltip="Italic (Ctrl+I)"
+        >
+          <i class="bi bi-type-italic" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('underline')"
+          [attr.aria-pressed]="isActive('underline')"
+          (click)="toggleUnderline()"
+          aria-label="Underline"
+          matTooltip="Underline (Ctrl+U)"
+        >
+          <i class="bi bi-type-underline" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('strike')"
+          [attr.aria-pressed]="isActive('strike')"
+          (click)="toggleStrike()"
+          aria-label="Strikethrough"
+          matTooltip="Strikethrough"
+        >
+          <i class="bi bi-type-strikethrough" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="om-rich__group">
+        <button
+          type="button"
+          class="om-rich__btn"
+          [matMenuTriggerFor]="highlightMenu"
+          aria-label="Highlight colour"
+          matTooltip="Highlight"
+        >
+          <i class="bi bi-highlighter" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [matMenuTriggerFor]="colorMenu"
+          aria-label="Text colour"
+          matTooltip="Text colour"
+        >
+          <i class="bi bi-palette" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn om-rich__btn--wide"
+          [matMenuTriggerFor]="sizeMenu"
+          aria-label="Text size"
+          matTooltip="Text size"
+        >
+          <i class="bi bi-fonts" aria-hidden="true"></i> <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="om-rich__group">
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('bulletList')"
+          [attr.aria-pressed]="isActive('bulletList')"
+          (click)="toggleBulletList()"
+          aria-label="Bulleted list"
+          matTooltip="Bulleted list"
+        >
+          <i class="bi bi-list-ul" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('orderedList')"
+          [attr.aria-pressed]="isActive('orderedList')"
+          (click)="toggleOrderedList()"
+          aria-label="Numbered list"
+          matTooltip="Numbered list"
+        >
+          <i class="bi bi-list-ol" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('blockquote')"
+          [attr.aria-pressed]="isActive('blockquote')"
+          (click)="toggleQuote()"
+          aria-label="Quote"
+          matTooltip="Quote"
+        >
+          <i class="bi bi-quote" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('code')"
+          [attr.aria-pressed]="isActive('code')"
+          (click)="toggleCode()"
+          aria-label="Code"
+          matTooltip="Code"
+        >
+          <i class="bi bi-code" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="om-rich__btn"
+          [class.is-active]="isActive('link') || linkOpen()"
+          [attr.aria-expanded]="linkOpen()"
+          aria-controls="om-rich-link"
+          (click)="toggleLink()"
+          aria-label="Link"
+          matTooltip="Link"
+        >
+          <i class="bi bi-link-45deg" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="om-rich__group">
+        @for (a of aligns; track a.value) {
+          <button
+            type="button"
+            class="om-rich__btn"
+            [class.is-active]="isAligned(a.value)"
+            [attr.aria-pressed]="isAligned(a.value)"
+            (click)="align(a.value)"
+            [attr.aria-label]="a.label"
+            [matTooltip]="a.label"
+          >
+            <i [class]="'bi ' + a.icon" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+
+      <div class="om-rich__group">
+        <button
+          type="button"
+          class="om-rich__btn"
+          (click)="insertTable()"
+          aria-label="Insert table"
+          matTooltip="Insert table"
+        >
+          <i class="bi bi-table" aria-hidden="true"></i>
+        </button>
+        @if (inTable()) {
+          <button
+            type="button"
+            class="om-rich__btn"
+            (click)="addRowAfter()"
+            aria-label="Add row below"
+            matTooltip="Add row below"
+          >
+            <i class="bi bi-plus-square" aria-hidden="true"></i><span class="om-rich__tag">Row</span>
+          </button>
+          <button
+            type="button"
+            class="om-rich__btn"
+            (click)="deleteRow()"
+            aria-label="Delete row"
+            matTooltip="Delete row"
+          >
+            <i class="bi bi-dash-square" aria-hidden="true"></i><span class="om-rich__tag">Row</span>
+          </button>
+          <button
+            type="button"
+            class="om-rich__btn"
+            (click)="addColumnAfter()"
+            aria-label="Add column to the right"
+            matTooltip="Add column to the right"
+          >
+            <i class="bi bi-plus-square" aria-hidden="true"></i><span class="om-rich__tag">Col</span>
+          </button>
+          <button
+            type="button"
+            class="om-rich__btn"
+            (click)="deleteColumn()"
+            aria-label="Delete column"
+            matTooltip="Delete column"
+          >
+            <i class="bi bi-dash-square" aria-hidden="true"></i><span class="om-rich__tag">Col</span>
+          </button>
+          <button
+            type="button"
+            class="om-rich__btn om-rich__btn--danger"
+            (click)="deleteTable()"
+            aria-label="Delete table"
+            matTooltip="Delete table"
+          >
+            <i class="bi bi-trash3" aria-hidden="true"></i>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (linkOpen()) {
+      <form id="om-rich-link" class="om-rich__link" (ngSubmit)="applyLink()">
+        <label for="om-rich-link-href" class="small fw-semibold">Link address</label>
+        <input
+          id="om-rich-link-href"
+          name="href"
+          type="url"
+          class="form-control form-control-sm"
+          [(ngModel)]="linkHref"
+          placeholder="https://…"
+          aria-describedby="om-rich-link-hint"
+          [attr.aria-invalid]="linkError()"
+        />
+        <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+        @if (isActive('link')) {
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="removeLink()">Remove link</button>
+        }
+        <span
+          id="om-rich-link-hint"
+          class="small"
+          [class.text-danger]="linkError()"
+          [class.text-body-secondary]="!linkError()"
+          [attr.role]="linkError() ? 'alert' : null"
+        >
+          @if (linkError()) {
+            Enter a full address starting with https://, http:// or mailto:
+          } @else {
+            Starts with https://, http:// or mailto:
+          }
+        </span>
+      </form>
+    }
+  }
+
+  <div class="om-rich__scroll">
+    <div #content class="om-rich__content"></div>
+  </div>
+</div>
+
+<mat-menu #colorMenu="matMenu" class="om-rich__menu">
+  <div class="om-rich__swatches" role="group" aria-label="Text colour">
+    @for (color of textColors; track color) {
+      <button
+        type="button"
+        mat-menu-item
+        class="om-rich__swatch"
+        [style.background]="color"
+        [attr.aria-label]="'Text colour ' + color"
+        (click)="setColor(color)"
+      ></button>
+    }
+  </div>
+  <button type="button" mat-menu-item (click)="setColor(null)">
+    <i class="bi bi-x-circle me-2" aria-hidden="true"></i>Default colour
+  </button>
+</mat-menu>
+
+<mat-menu #highlightMenu="matMenu" class="om-rich__menu">
+  <div class="om-rich__swatches" role="group" aria-label="Highlight colour">
+    @for (color of highlightColors; track color) {
+      <button
+        type="button"
+        mat-menu-item
+        class="om-rich__swatch"
+        [style.background]="color"
+        [attr.aria-label]="'Highlight ' + color"
+        (click)="setHighlight(color)"
+      ></button>
+    }
+  </div>
+  <button type="button" mat-menu-item (click)="setHighlight(null)">
+    <i class="bi bi-x-circle me-2" aria-hidden="true"></i>No highlight
+  </button>
+</mat-menu>
+
+<mat-menu #sizeMenu="matMenu">
+  @for (size of fontSizes; track size) {
+    <button type="button" mat-menu-item (click)="setFontSize(size)">{{ size }} pt</button>
+  }
+  <button type="button" mat-menu-item (click)="setFontSize(null)">Default (12 pt)</button>
+</mat-menu>

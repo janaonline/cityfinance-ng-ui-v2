@@ -149,6 +149,8 @@ export interface ClaimLetterDetail {
   /** Under SO review only: ULBs marked returned with a State-form row picked (each reopens that whole form). */
   returnedRowUlbCount?: number;
   returnedWith?: ClaimLetterReturnedWith | null;
+  /** The letter's OM once generated (null while there is none, or only a draft). */
+  om?: { status: 'GENERATED' | 'SIGNED_UPLOADED'; refNo: string | null } | null;
 }
 
 /** A form the return reopened; `ulbCount` is how many ULBs' forms/rows it covers (0 for a State form with no rows). */

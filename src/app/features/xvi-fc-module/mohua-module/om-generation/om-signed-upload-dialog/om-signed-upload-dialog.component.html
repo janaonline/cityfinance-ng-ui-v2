@@ -1,16 +1,5 @@
 <div class="osu">
-  @if (data.justGenerated) {
-    <div class="osu-head">
-      <i class="bi bi-check-circle osu-icon" aria-hidden="true"></i>
-      <h2 mat-dialog-title class="osu-title">OM Generated Successfully</h2>
-      <p class="osu-lead">
-        <strong>{{ data.refNo }}</strong> has been created for {{ data.ulbCount }} {{ data.ulbCount === 1 ? 'ULB' : 'ULBs' }}. The PDF includes the claim letter's annexures.
-      </p>
-      <p class="osu-download" role="status"><i class="bi bi-download" aria-hidden="true"></i> Your download has started.</p>
-    </div>
-  } @else {
-    <h2 mat-dialog-title class="osu-title osu-title--left">Upload the signed OM — {{ data.refNo }}</h2>
-  }
+  <h2 mat-dialog-title class="osu-title">Upload the signed OM — {{ data.refNo }}</h2>
 
   <mat-dialog-content>
     <section class="osu-box" aria-labelledby="osu-upload-heading">
