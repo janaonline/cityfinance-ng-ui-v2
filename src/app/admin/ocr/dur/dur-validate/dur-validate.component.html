@@ -276,6 +276,26 @@
                           </td>
                         </tr>
                         }
+                        @if (job.result.extraction.seal_ulb_name) {
+                        <tr>
+                          <td class="text-secondary fw-medium ps-0">ULB on Seal</td>
+                          <td class="fw-medium pe-0">{{ job.result.extraction.seal_ulb_name }}</td>
+                        </tr>
+                        }
+                        @if (job.result.extraction.expenditure_incurred !== undefined) {
+                        <tr>
+                          <td class="text-secondary fw-medium ps-0">Expenditure (row 3)</td>
+                          <td class="fw-medium pe-0">{{ job.result.extraction.expenditure_incurred ?? 'Empty' }}</td>
+                        </tr>
+                        <tr>
+                          <td class="text-secondary fw-medium ps-0">Component rows filled</td>
+                          <td class="fw-medium pe-0">{{ filledComponentRows(job.result.extraction) }}</td>
+                        </tr>
+                        <tr>
+                          <td class="text-secondary fw-medium ps-0">Project rows filled</td>
+                          <td class="fw-medium pe-0">{{ filledProjectRows(job.result.extraction) }}</td>
+                        </tr>
+                        }
                       </tbody>
                     </table>
                     @if (job.result.extraction.format_issues.length) {
@@ -354,6 +374,13 @@
                             <i class="bi" [ngClass]="[getMatchIcon(job.result.checks.seal_present), getMatchClass(job.result.checks.seal_present)]"></i>
                           </td>
                         </tr>
+                        <tr>
+                          <td class="text-secondary ps-0">Expenditure vs Details</td>
+                          <td class="fw-medium">Must agree</td>
+                          <td class="text-center">
+                            <i class="bi" [ngClass]="[getMatchIcon(job.result.checks.expenditure_details_consistent ?? null), getMatchClass(job.result.checks.expenditure_details_consistent ?? null)]"></i>
+                          </td>
+                        </tr>
                       </tbody>
                     </table>
                     <div class="d-flex align-items-center gap-2 pt-2 border-top">
@@ -366,6 +393,50 @@
                 </div>
               </div>
             </div>
+
+            <!-- Expenditure vs details decision table (TS-1479) -->
+            @if (job.result.extraction.expenditure_incurred !== undefined) {
+            <div class="card border rounded-3">
+              <div class="card-body">
+                <h6 class="card-title fw-bold text-primary-emphasis mb-1">Expenditure vs Details Rule</h6>
+                <p class="text-secondary small mb-3">
+                  @if (job.result.extraction.is_dur_format === true) {
+                  Highlighted row(s) show where this document falls.
+                  } @else {
+                  Not applied: the document is not in the Annexure-VI format.
+                  }
+                </p>
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered align-middle mb-0 small expenditure-rule-table">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Row 3 value</th>
+                        <th>Component / activity section</th>
+                        <th>Project details section</th>
+                        <th style="width: 90px">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (rule of expenditureRules; track $index) {
+                      @let matched = matchesExpenditureRule(job.result.extraction, rule);
+                      <tr [class.table-success]="matched && rule.pass" [class.table-danger]="matched && !rule.pass" [class.fw-semibold]="matched">
+                        <td>{{ rule.expenditure === 'positive' ? 'More than 0' : '0 or empty' }}</td>
+                        <td>{{ sectionStateLabel(rule.component) }}</td>
+                        <td>{{ sectionStateLabel(rule.project) }}</td>
+                        <td>
+                          <span [class.text-success]="rule.pass" [class.text-danger]="!rule.pass">{{ rule.pass ? 'Pass' : 'Fail' }}</span>
+                          @if (matched) {
+                          <i class="bi bi-arrow-left-circle-fill ms-1"></i>
+                          }
+                        </td>
+                      </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            }
 
             <!-- Processing info -->
             <div class="row g-3">
