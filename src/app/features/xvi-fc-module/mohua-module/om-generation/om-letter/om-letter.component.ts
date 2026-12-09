@@ -148,10 +148,13 @@ export class OmLetterComponent implements OnInit {
   });
   /**
    * Generate, download, upload and reset wait for the latest edit to be saved, so what they act on is what is on
-   * screen. A conflict counts too: the text on screen is not what the server has.
+   * screen. A conflict counts too: the text on screen is not what the server has. So does a reset still running.
    */
   readonly editsPending = computed(
-    () => ['dirty', 'saving', 'failed', 'conflict'].includes(this.saveState()) || this.boxState() === 'saving',
+    () =>
+      ['dirty', 'saving', 'failed', 'conflict'].includes(this.saveState()) ||
+      this.boxState() === 'saving' ||
+      this.resetting(),
   );
   readonly canGenerate = computed(
     () => !this.issued() && this.filledCount() === this.requiredKeys().length && !this.editsPending(),
@@ -266,7 +269,8 @@ export class OmLetterComponent implements OnInit {
 
   /** The editor changed the OM: saved after a pause in typing. */
   onDocumentChange(document: JSONContent): void {
-    if (this.saveState() === 'conflict') return;
+    // During a reset the editor is locked; a change arriving anyway must not be saved over the reset.
+    if (this.saveState() === 'conflict' || this.resetting()) return;
     this.pending = document;
     this.saveState.set('dirty');
     this.clearAutosave();
@@ -335,7 +339,8 @@ export class OmLetterComponent implements OnInit {
   download(): void {
     const omId = this.view()?.omId;
     if (!omId || this.editsPending()) return;
-    this.saveFile(this.service.downloadPdf(omId), 'Office-Memorandum.pdf');
+    // Every edit is saved (editsPending), so the PDF prints this revision.
+    this.saveFile(this.service.downloadPdf(omId, this.revision), 'Office-Memorandum.pdf');
   }
 
   /** Opens the signed upload for an OM already issued. */
@@ -346,7 +351,8 @@ export class OmLetterComponent implements OnInit {
       omId: view.omId,
       refNo: view.refNo ?? '',
       ulbCount: view.content.ulbCount,
-      documentRevision: this.revision,
+      // The revision of the PDF that was signed: an edit made after that download is a 409.
+      documentRevision: this.service.downloadedRevision(view.omId, this.revision),
     });
   }
 

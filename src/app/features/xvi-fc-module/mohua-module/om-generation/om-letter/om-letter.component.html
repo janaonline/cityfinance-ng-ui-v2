@@ -238,7 +238,7 @@
           <app-om-rich-editor
             [document]="doc"
             [values]="v.values"
-            [editable]="editable() && saveState() !== 'conflict' && !generating()"
+            [editable]="editable() && saveState() !== 'conflict' && !generating() && !resetting()"
             (documentChange)="onDocumentChange($event)"
             (blurred)="flushDocument()"
           />

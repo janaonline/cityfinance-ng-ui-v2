@@ -51,6 +51,7 @@ describe('OmLetterComponent (OM editing)', () => {
       'downloadPdf',
       'generate',
       'saveDraft',
+      'downloadedRevision',
     ]);
     dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
     snackbar = jasmine.createSpy('triggerSnackbar');
@@ -168,6 +169,37 @@ describe('OmLetterComponent (OM editing)', () => {
 
     expect(dialog.open).not.toHaveBeenCalled();
     expect(service.resetDocument).not.toHaveBeenCalled();
+  });
+
+  it('ignores edits and holds download / upload while a reset runs, so no autosave overwrites the reset', fakeAsync(() => {
+    create('GENERATED');
+    dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+    service.resetDocument.and.returnValue(NEVER);
+
+    component.confirmReset();
+    expect(component.resetting()).toBeTrue();
+    component.onDocumentChange(doc('typed during reset'));
+    tick(5000);
+
+    expect(service.saveDocument).not.toHaveBeenCalled();
+    expect(component.editsPending()).toBeTrue();
+    component.download();
+    expect(service.downloadPdf).not.toHaveBeenCalled();
+  }));
+
+  it('downloads on the saved revision and uploads the signed copy with the downloaded revision', () => {
+    create('GENERATED');
+    service.downloadPdf.and.returnValue(NEVER);
+    service.downloadedRevision.and.returnValue(3);
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
+
+    component.download();
+    component.uploadSigned();
+
+    expect(service.downloadPdf).toHaveBeenCalledWith('o1', 4);
+    expect(service.downloadedRevision).toHaveBeenCalledWith('o1', 4);
+    const config = dialog.open.calls.mostRecent().args[1] as { data: { documentRevision: number } };
+    expect(config.data.documentRevision).toBe(3);
   });
 
   it('blocks Generate on a conflict until the page is reloaded', fakeAsync(() => {
