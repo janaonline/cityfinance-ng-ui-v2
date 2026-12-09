@@ -91,8 +91,10 @@ export const SYSTEM_CHECKS_CONTENT: Readonly<Record<ReviewFormId, SystemChecksCo
       'The ULB name and financial year (2025-26) match',
       'The correct grant type (tied/untied) matches the document uploaded',
       'A signature and seal are present',
+      'The ULB named on the seal matches the ULB name in the document',
+      'The expenditure reported agrees with the component and project sections',
     ],
-    notChecked: ['The figures inside. No arithmetic, no external record.'],
+    notChecked: ['Whether the component amounts add up to the expenditure. No other arithmetic, no external record.'],
   },
 };
 

@@ -74,6 +74,17 @@
         <mat-icon>refresh</mat-icon>
         }
       </button>
+      <!-- Not tied to the filters (like the Overall cards), so it sits on this row rather than with the City Documents actions -->
+      <button type="button" class="btn btn-sm btn-cfPrimary ms-auto" [disabled]="downloadingAll()"
+        (click)="downloadDumpAll()"
+        matTooltip="Excel of every year, audit type and document with a PDF, ignoring the filters. Can take a minute or two.">
+        @if (downloadingAll()) {
+        <mat-spinner diameter="16" class="d-inline-block me-1" style="vertical-align: middle"></mat-spinner>
+        Preparing...
+        } @else {
+        <i class="bi bi-download me-1"></i>Download All (Years &amp; Docs)
+        }
+      </button>
     </div>
     <!-- One overall card. A card with several numbers shows them side by side, each value over its label -->
     <ng-template #overallCardTpl let-card>
@@ -173,7 +184,7 @@
           </button>
           <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
             [disabled]="queueing() || loading() || selection.selected.length === 0" (click)="queueSelected()">
-            Digitize Selected ({{ selection.selected.length }})
+            Digitize / Re-run Selected ({{ selection.selected.length }})
           </button>
           <button type="button" class="mx-2 btn btn-sm btn-cfPrimary"
             [disabled]="queueing() || loading() || totalCount() === 0" (click)="queueAllMatching()">
@@ -182,6 +193,16 @@
             Queueing...
             } @else {
             Digitize All Filtered ({{ totalCount() }})
+            }
+          </button>
+          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
+            [disabled]="downloading() || loading() || totalCount() === 0" (click)="downloadDump()"
+            matTooltip="Excel of every row matching the filters, not just this page">
+            @if (downloading()) {
+            <mat-spinner diameter="16" class="d-inline-block me-1" style="vertical-align: middle"></mat-spinner>
+            Preparing...
+            } @else {
+            <i class="bi bi-download me-1"></i>Download Dump ({{ totalCount() }})
             }
           </button>
         </div>
@@ -567,4 +588,4 @@
       </mat-menu>
     </div>
   </div>
-</div>
+</div>

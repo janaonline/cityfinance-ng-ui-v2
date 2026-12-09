@@ -182,6 +182,16 @@ export interface AfsDigitizationJobLog {
   completedAt: string | null;
 }
 
+export type DigitizationV3OcrEngine = 'textract' | 'sarvam' | 'gemini';
+
+/** What the run-options modal asks: the OCR engine and which FastAPI stages to run. */
+export interface DigitizationV3RunOptions {
+  ocrEngine: DigitizationV3OcrEngine;
+  enableValidation: boolean;
+  enableArithmeticValidation: boolean;
+  enableDocumentClassification: boolean;
+}
+
 /** Body accepted by every afs-digitization-v3 endpoint. */
 export interface DigitizationV3Query {
   yearId: string;
@@ -195,6 +205,12 @@ export interface DigitizationV3Query {
   isMismatch?: boolean;
   /** Enqueue only: also queue files that are already digitized */
   redigitize?: boolean;
+  /** Enqueue only: OCR engine for the queued files; omitted = FastAPI default */
+  ocrEngine?: DigitizationV3OcrEngine;
+  /** Enqueue only: FastAPI stages; omitted = on */
+  enableValidation?: boolean;
+  enableArithmeticValidation?: boolean;
+  enableDocumentClassification?: boolean;
   /** ISO instants; the page sends the start / end of the picked local days */
   digitizedFrom?: string;
   digitizedTo?: string;
@@ -212,6 +228,29 @@ export class AfsDigitizationV3Service {
 
   list(query: DigitizationV3Query) {
     return this.http.post<DigitizationV3ListResponse>(`${this.base}/list`, query);
+  }
+
+  /**
+   * Excel of every row matching `query` (all pages; send it without page / limit). `fileName` is the name the API
+   * chose (filters + date), or null when the Content-Disposition header could not be read.
+   */
+  downloadDump(query: DigitizationV3Query) {
+    return this.http.post(`${this.base}/dump`, query, { responseType: 'blob', observe: 'response' }).pipe(
+      map((res) => ({
+        blob: res.body as Blob,
+        fileName: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? null,
+      })),
+    );
+  }
+
+  /** Excel of every year, audit type and doc type (rows with a PDF), ignoring the filters. Can take a minute or two. */
+  downloadDumpAll() {
+    return this.http.post(`${this.base}/dump-all`, {}, { responseType: 'blob', observe: 'response' }).pipe(
+      map((res) => ({
+        blob: res.body as Blob,
+        fileName: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? null,
+      })),
+    );
   }
 
   getOverallMetrics() {
