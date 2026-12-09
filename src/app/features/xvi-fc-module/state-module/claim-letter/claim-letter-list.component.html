@@ -148,13 +148,14 @@
                 <i class="bi bi-info-circle-fill flex-shrink-0 mt-1" aria-hidden="true"></i>
                 <ul class="small mb-0 ps-3">
                   <li>
-                    Click <strong>New Claim</strong> to start. Only ULBs meeting every eligibility criterion above will
-                    be selectable in the picker.
+                    Click <strong>New Claim</strong> to start. Only ULBs meeting every eligibility criterion above can
+                    be added to a claim letter.
                   </li>
                   @if (eligibility()?.claimAmountEditable) {
                     <li>
-                      Pick ULBs and select <strong>Add selected ULBs</strong> - each one starts pre-filled with its full
-                      allocation amount, which you can adjust from there.
+                      Click <strong>Add Eligible ULB</strong> and then <strong>Add selected ULBs</strong> - every
+                      eligible ULB is added, pre-filled with its full allocation amount, which you can adjust from
+                      there.
                     </li>
                     <li>
                       Each ULB's claim amount must stay within <strong>&plusmn;10%</strong> of its allocation - saving
@@ -162,8 +163,8 @@
                     </li>
                   } @else {
                     <li>
-                      Pick ULBs and select <strong>Add selected ULBs</strong> - each ULB is claimed at its full
-                      allocation amount.
+                      Click <strong>Add Eligible ULB</strong> and then <strong>Add selected ULBs</strong> - every
+                      eligible ULB is added and claimed at its full allocation amount.
                     </li>
                   }
                   <li>
