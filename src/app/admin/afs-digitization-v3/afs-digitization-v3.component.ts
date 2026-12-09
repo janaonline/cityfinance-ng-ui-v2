@@ -174,6 +174,7 @@ export class AfsDigitizationV3Component implements OnInit {
   loading = signal(false);
   queueing = signal(false);
   downloading = signal(false);
+  downloadingAll = signal(false);
   showSideBar = signal(false);
 
   pageIndex = 0;
@@ -536,6 +537,25 @@ export class AfsDigitizationV3Component implements OnInit {
         error: async (err: HttpErrorResponse) => {
           this.downloading.set(false);
           this.notify(await this.blobErrorMessage(err, 'Could not download the dump'));
+        },
+      });
+  }
+
+  /** "Download All": every year, audit type and document in one Excel, whatever the filters say. */
+  downloadDumpAll(): void {
+    if (this.downloadingAll()) return;
+    this.downloadingAll.set(true);
+    this.api
+      .downloadDumpAll()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ blob, fileName }) => {
+          this.downloadingAll.set(false);
+          saveAs(blob, fileName ?? `afs_dump_all_years_docs_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`);
+        },
+        error: async (err: HttpErrorResponse) => {
+          this.downloadingAll.set(false);
+          this.notify(await this.blobErrorMessage(err, 'Could not download the full dump'));
         },
       });
   }

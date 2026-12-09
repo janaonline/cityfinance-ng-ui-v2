@@ -227,6 +227,16 @@ export class AfsDigitizationV3Service {
     );
   }
 
+  /** Excel of every year, audit type and doc type (rows with a PDF), ignoring the filters. Can take a minute or two. */
+  downloadDumpAll() {
+    return this.http.post(`${this.base}/dump-all`, {}, { responseType: 'blob', observe: 'response' }).pipe(
+      map((res) => ({
+        blob: res.body as Blob,
+        fileName: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? null,
+      })),
+    );
+  }
+
   getOverallMetrics() {
     return this.http
       .get<{ success: boolean; data: DigitizationV3OverallMetrics }>(`${this.base}/metrics`)
