@@ -154,7 +154,12 @@ export class OmHistoryComponent implements OnInit {
         OmSignedUploadDialogComponent,
         {
           ...this.dialogConfig,
-          data: { omId: row.omId, refNo: row.refNo, ulbCount: row.ulbCount, justGenerated: false },
+          data: {
+            omId: row.omId,
+            refNo: row.refNo,
+            ulbCount: row.ulbCount,
+            documentRevision: row.documentRevision,
+          },
           width: '560px',
           maxWidth: '95vw',
         },
