@@ -128,7 +128,7 @@ export class AfsDigitizationV3Component implements OnInit {
   private readonly fileService = inject(FileService);
   private readonly afsService = inject(AfsService);
 
-  readonly displayedColumns = ['select', 'city', 'pdf', 'status', 'digitizedAt', 'scores', 'contents', 'flags', 'actions'];
+  readonly displayedColumns = ['select', 'city', 'status', 'digitizedAt', 'scores', 'contents', 'flags', 'actions'];
 
   readonly cards: MetricCard[] = [
     { key: 'total', title: 'ULBs', icon: 'bi bi-buildings', class: 'text-info' },

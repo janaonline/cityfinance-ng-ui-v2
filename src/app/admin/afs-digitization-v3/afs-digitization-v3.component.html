@@ -239,59 +239,57 @@
             </ng-container>
 
             <ng-container matColumnDef="city">
-              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 260px; min-width: 260px">City</th>
+              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 240px; min-width: 240px">City</th>
               <td mat-cell *matCellDef="let row">
-                <strong>{{ row.ulbCode }}</strong> <br />{{ row.ulbName }}
-                <br /><small class="text-muted">{{ row.stateName }}</small>
-              </td>
-            </ng-container>
-
-            <ng-container matColumnDef="pdf">
-              <th class="fw-bold text-center" mat-header-cell mat-sort-header="pages" start="desc" *matHeaderCellDef
-                style="width: 220px">
-                Uploaded PDF
-              </th>
-              <td mat-cell *matCellDef="let row" class="nowrap-cell" [class.split-cell]="!!row.afsPdfUrl">
-                <div class="split-half split-start">
-                  @if (row.afsPdfUrl) {
-                  <span class="split-label">ULB :</span>
-                  }
-                  @if (row.pdfUrlSigned) {
-                  <a [href]="row.pdfUrlSigned" target="_blank" rel="noopener" [matTooltip]="docLabel(row.docType)">
-                    <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
-                  </a>
-                  @if (row.pdfPageCount ?? row.digitization.noOfPages; as pages) {
-                  <strong>{{ pages }} {{ pages === 1 ? 'page' : 'pages' }}</strong>
-                  }
-                  @if (row.pdfSizeBytes) {
-                  <span class="text-muted small">· {{ formatBytes(row.pdfSizeBytes) }}</span>
-                  }
-                  } @else {
-                  <span class="text-muted">No PDF</span>
-                  }
-                  @if (!row.afsPdfUrl && isUploading(row)) {
-                  <mat-spinner diameter="16"></mat-spinner>
-                  }
+                <div class="d-flex align-items-start justify-content-start gap-2">
+                  <strong class="city-code">{{ row.ulbCode }}</strong>
+                  <div class="d-flex flex-column align-items-end gap-1 nowrap-cell">
+                    <div class="d-inline-flex align-items-center gap-1">
+                      @if (row.afsPdfUrl) {
+                      <span class="split-label">ULB :</span>
+                      }
+                      @if (row.pdfUrlSigned) {
+                      <a [href]="row.pdfUrlSigned" target="_blank" rel="noopener" [matTooltip]="docLabel(row.docType)">
+                        <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
+                      </a>
+                      @if (row.pdfPageCount ?? row.digitization.noOfPages; as pages) {
+                      <span class="text-muted small">·</span><strong>{{ pages }}p</strong>
+                      }
+                      @if (row.pdfSizeBytes) {
+                      <span class="text-muted small">· {{ formatBytes(row.pdfSizeBytes) }}</span>
+                      }
+                      } @else {
+                      <span class="text-muted">No PDF</span>
+                      }
+                      @if (!row.afsPdfUrl && isUploading(row)) {
+                      <mat-spinner diameter="16"></mat-spinner>
+                      }
+                    </div>
+                    @if (row.afsPdfUrl) {
+                    <div class="d-inline-flex align-items-center gap-1">
+                      <span class="split-label">AFS :</span>
+                      @if (row.afsPdfUrlSigned) {
+                      <a [href]="row.afsPdfUrlSigned" target="_blank" rel="noopener" matTooltip="Uploaded from this page">
+                        <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
+                      </a>
+                      @if (row.afsPdfPageCount; as afsPages) {
+                      <span class="text-muted small">·</span><strong>{{ afsPages }}p</strong>
+                      }
+                      @if (row.afsPdfSizeBytes) {
+                      <span class="text-muted small">· {{ formatBytes(row.afsPdfSizeBytes) }}</span>
+                      }
+                      }
+                      @if (isUploading(row)) {
+                      <mat-spinner diameter="16"></mat-spinner>
+                      }
+                    </div>
+                    }
+                  </div>
                 </div>
-                @if (row.afsPdfUrl) {
-                <div class="split-half split-start split-bottom">
-                  <span class="split-label">AFS :</span>
-                  @if (row.afsPdfUrlSigned) {
-                  <a [href]="row.afsPdfUrlSigned" target="_blank" rel="noopener" matTooltip="Uploaded from this page">
-                    <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
-                  </a>
-                  @if (row.afsPdfPageCount; as afsPages) {
-                  <strong>{{ afsPages }} {{ afsPages === 1 ? 'page' : 'pages' }}</strong>
-                  }
-                  @if (row.afsPdfSizeBytes) {
-                  <span class="text-muted small">· {{ formatBytes(row.afsPdfSizeBytes) }}</span>
-                  }
-                  }
-                  @if (isUploading(row)) {
-                  <mat-spinner diameter="16"></mat-spinner>
-                  }
+                <div class="text-nowrap">
+                  {{ row.ulbName }}
+                  <br /><small class="text-muted">{{ row.stateName }}</small>
                 </div>
-                }
               </td>
             </ng-container>
 
@@ -381,7 +379,7 @@
             </ng-container>
 
             <ng-container matColumnDef="contents">
-              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 180px; max-width: 180px">What the file contains</th>
+              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 180px; max-width: 180px">Classification</th>
               <td mat-cell *matCellDef="let row" [class.split-cell]="!!row.afsPdfUrl">
                 <div class="split-half split-start">
                   @if (row.digitization.isLegacy) {
