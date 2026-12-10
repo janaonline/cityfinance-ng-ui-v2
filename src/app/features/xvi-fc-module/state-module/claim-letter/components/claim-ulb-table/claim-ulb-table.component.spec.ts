@@ -5,7 +5,6 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { ClaimLetterUlbOption, ClaimLetterUlbRow } from '../../claim-letter.models';
-import { ConfirmDialogService } from '../../../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { ClaimLetterUlbPickerDialogComponent } from '../ulb-picker-dialog/claim-letter-ulb-picker-dialog.component';
 import { ClaimUlbRowGroup, ClaimUlbTableComponent, createClaimUlbRowGroup } from './claim-ulb-table.component';
 
@@ -239,7 +238,8 @@ describe('ClaimUlbTableComponent', () => {
       ]),
     );
 
-    component.removeRow(0);
+    // The page's "Remove this ULB" takes the row out, then the State adds it back.
+    rows.removeAt(0);
     component.addRow();
     fixture.detectChanges();
 
@@ -378,16 +378,18 @@ describe('ClaimUlbTableComponent', () => {
     expect(rows.at(1).controls.ulbId.value).toBe(ULB_OPTIONS[1].ulbId);
   });
 
-  it('removeRow removes the row at the given index', () => {
-    setupWithRows([
-      createClaimUlbRowGroup(true, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 }),
-      createClaimUlbRowGroup(true, { ulbId: ULB_OPTIONS[1].ulbId, claimedAmount: 8 }),
-    ]);
-
-    component.removeRow(0);
-
-    expect(rows.length).toBe(1);
-    expect(rows.at(0).controls.ulbId.value).toBe(ULB_OPTIONS[1].ulbId);
+  it('has no Remove column and no Remove all button, whether or not the table can be edited', () => {
+    for (const canEdit of [true, false]) {
+      setupWithRows([createClaimUlbRowGroup(canEdit, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 })], {
+        canEdit,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+      const headers = Array.from(host.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+      expect(headers).not.toContain('Remove');
+      expect(host.querySelector('[aria-label="Remove row"]')).toBeNull();
+      expect(host.querySelector('[data-cy="claim-ulb-table-remove-all"]')).toBeNull();
+      expect(host.querySelector('.bi-trash')).toBeNull();
+    }
   });
 
   // ─── Live ±10% variance preview ──────────────────────────────────────────────
@@ -576,7 +578,7 @@ describe('ClaimUlbTableComponent', () => {
 
   // ─── Read-only mode ────────────────────────────────────────────────────────────
 
-  it('disables Add/Remove buttons and row controls when canEdit is false', () => {
+  it('disables the Add button and row controls when canEdit is false', () => {
     setupWithRows([createClaimUlbRowGroup(false, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 })], {
       canEdit: false,
     });
@@ -610,7 +612,7 @@ describe('ClaimUlbTableComponent', () => {
     });
 
     it('shows only the allocation: no claim input and no difference column', () => {
-      expect(headerTexts().length).toBe(5);
+      expect(headerTexts().length).toBe(4);
       expect(headerTexts().some((text) => text.startsWith('Claim Amount'))).toBeFalse();
       expect(headerTexts()).not.toContain('Difference (%)');
       expect(fixture.debugElement.query(By.css('[data-cy="claim-ulb-table-claim-amount"]'))).toBeNull();
@@ -627,11 +629,11 @@ describe('ClaimUlbTableComponent', () => {
       expect(component.rowViewModels().every((row) => row.savedDifferencePercentage === null)).toBeTrue();
     });
 
-    it('spans the empty state over the five remaining columns', () => {
+    it('spans the empty state over the four remaining columns', () => {
       setupWithRows([], { claimAmountEditable: false });
       const empty = fixture.debugElement.query(By.css('[data-cy="claim-ulb-table-empty"]'))
         .nativeElement as HTMLTableCellElement;
-      expect(empty.getAttribute('colspan')).toBe('5');
+      expect(empty.getAttribute('colspan')).toBe('4');
     });
   });
 
@@ -713,17 +715,17 @@ describe('ClaimUlbTableComponent', () => {
       expect(byCy('claim-ulb-table-no-match')?.textContent?.trim()).toBe('No ULBs match your search.');
     });
 
-    it('removes the ULB clicked on page 2, and steps back a page once the last page empties', () => {
+    it('steps back a page once the page removes the only row on the last page', () => {
       addPicked(51);
       component.goToTablePage(2);
       fixture.detectChanges();
       expect(rowText(0)).toContain('ULB 050');
 
-      domRows()[0].query(By.css('button[aria-label="Remove row"]')).nativeElement.click();
+      // The page's "Remove this ULB" banner button, not the table, takes rows out.
+      rows.removeAt(rows.controls.findIndex((row) => row.controls.ulbId.value === pickedOption(50).ulbId));
       fixture.detectChanges();
 
       expect(rows.length).toBe(50);
-      expect(rows.controls.some((row) => row.controls.ulbId.value === pickedOption(50).ulbId)).toBeFalse();
       expect(component.currentTablePage()).toBe(1);
       expect(domRows().length).toBe(50);
     });
@@ -732,30 +734,6 @@ describe('ClaimUlbTableComponent', () => {
       addPicked(60);
       const footer = (fixture.nativeElement as HTMLElement).querySelector('tfoot')?.textContent ?? '';
       expect(footer).toContain('Total (all 60 ULBs)');
-    });
-
-    it('Remove all confirms, then empties the table; cancelling keeps every row', () => {
-      addPicked(3);
-      const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.returnValue(of(false));
-
-      byCy('claim-ulb-table-remove-all')!.click();
-      expect(confirm.calls.mostRecent().args[0]).toEqual(
-        jasmine.objectContaining({ title: 'Remove all ULBs?', confirmText: 'Remove all' }),
-      );
-      expect(rows.length).toBe(3);
-
-      confirm.and.returnValue(of(true));
-      byCy('claim-ulb-table-remove-all')!.click();
-      fixture.detectChanges();
-      expect(rows.length).toBe(0);
-      expect(byCy('claim-ulb-table-empty')).not.toBeNull();
-    });
-
-    it('hides Remove all when the table cannot be edited', () => {
-      setupWithRows([createClaimUlbRowGroup(false, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 })], {
-        canEdit: false,
-      });
-      expect(byCy('claim-ulb-table-remove-all')).toBeNull();
     });
 
     it('lists the rows known to be ineligible, for the page to offer removing them', () => {
@@ -786,33 +764,16 @@ describe('ClaimUlbTableComponent', () => {
       expect((badges()[0].nativeElement as HTMLElement).textContent?.trim()).toBe('Not accepted');
     });
 
-    it('adds, removes and clears nothing while a save is in flight', () => {
+    it('adds nothing while a save is in flight', () => {
       addPicked(3);
       fixture.componentRef.setInput('locked', true);
       fixture.detectChanges();
-      const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.returnValue(of(true));
 
       component.addRow();
-      component.removeRow(0);
-      component.removeAll();
 
       expect(dialog.open).toHaveBeenCalledTimes(1); // addPicked's own pick
-      expect(confirm).not.toHaveBeenCalled();
       expect(rows.length).toBe(3);
       expect(byCy('claim-ulb-table-add')?.hasAttribute('disabled')).toBeTrue();
-      expect(byCy('claim-ulb-table-remove-all')?.hasAttribute('disabled')).toBeTrue();
-    });
-
-    it('tells the page which ULBs the user removed', () => {
-      const picked = addPicked(3);
-      const removed: string[][] = [];
-      component.ulbsRemoved.subscribe((ulbIds) => removed.push(ulbIds));
-      spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.returnValue(of(true));
-
-      component.removeRow(0);
-      component.removeAll();
-
-      expect(removed).toEqual([[picked[0].ulbId], [picked[1].ulbId, picked[2].ulbId]]);
     });
 
     it('does not re-sort the rows when only a claim amount changes', () => {
