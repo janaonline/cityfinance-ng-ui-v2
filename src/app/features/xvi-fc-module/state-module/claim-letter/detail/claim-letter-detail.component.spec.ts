@@ -953,14 +953,12 @@ describe('ClaimLetterDetailComponent', () => {
       expect(component.rows.at(1).controls.ulbId.errors).toBeNull();
     });
 
-    it('locks adding and removing rows while a save is in flight', async () => {
+    it('locks adding rows while a save is in flight', async () => {
       const response$ = await setupPendingSave();
       const el = fixture.nativeElement as HTMLElement;
       const addButton = () => el.querySelector<HTMLButtonElement>('[data-cy="claim-ulb-table-add"]');
 
       expect(addButton()?.disabled).toBeTrue();
-      expect(el.querySelector<HTMLButtonElement>('[data-cy="claim-ulb-table-remove-all"]')?.disabled).toBeTrue();
-      expect(el.querySelector<HTMLButtonElement>('[aria-label="Remove row"]')?.disabled).toBeTrue();
       expect(el.querySelector<HTMLInputElement>('[data-cy="claim-ulb-table-claim-amount"]')?.readOnly).toBeTrue();
 
       response$.error({ success: false, message: 'Network down.' });
@@ -974,10 +972,14 @@ describe('ClaimLetterDetailComponent', () => {
       response$.error(lockedRowTwo);
       fixture.detectChanges();
 
-      // A-Z with unnamed rows last: ulb-1, ulb-2, ulb-3.
-      const removeButtons = fixture.debugElement.queryAll(By.css('[aria-label="Remove row"]'));
-      (removeButtons[1].nativeElement as HTMLButtonElement).click();
+      // The banner's "Remove this ULB" is the only way to take a row out; the table has no remove buttons.
+      const removeButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-cy="claim-letter-detail-remove-rejected"]',
+      );
+      expect(removeButton?.textContent?.trim()).toBe('Remove this ULB');
+      removeButton!.click();
       fixture.detectChanges();
+      expect(component.rows.controls.map((row) => row.controls.ulbId.value)).not.toContain('ulb-2');
       expect(component.rejectedRows().size).toBe(0);
 
       component.rows.push(createClaimUlbRowGroup(true, { ulbId: 'ulb-2', claimedAmount: 7 }));
