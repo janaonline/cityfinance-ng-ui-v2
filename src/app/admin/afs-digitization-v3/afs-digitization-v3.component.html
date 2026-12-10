@@ -243,10 +243,10 @@
               <td mat-cell *matCellDef="let row">
                 <div class="d-flex align-items-start justify-content-start gap-2">
                   <strong class="city-code">{{ row.ulbCode }}</strong>
-                  <div class="d-flex flex-column align-items-end gap-1 nowrap-cell">
+                  <div class="d-flex flex-column align-items-start gap-1 nowrap-cell">
                     <div class="d-inline-flex align-items-center gap-1">
                       @if (row.afsPdfUrl) {
-                      <span class="split-label">ULB :</span>
+                      <span class="split-label pdf-label">ULB :</span>
                       }
                       @if (row.pdfUrlSigned) {
                       <a [href]="row.pdfUrlSigned" target="_blank" rel="noopener" [matTooltip]="docLabel(row.docType)">
@@ -273,7 +273,7 @@
                     </div>
                     @if (row.afsPdfUrl) {
                     <div class="d-inline-flex align-items-center gap-1">
-                      <span class="split-label">AFS :</span>
+                      <span class="split-label pdf-label">AFS :</span>
                       @if (row.afsPdfUrlSigned) {
                       <a [href]="row.afsPdfUrlSigned" target="_blank" rel="noopener" matTooltip="Uploaded from this page">
                         <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
@@ -385,6 +385,11 @@
                   @if (row.digitization.isLegacy) {
                   <span class="text-muted" matTooltip="Digitized by the old flow; contents not analysed">Old flow</span>
                   } @else if (row.digitization.status === 'digitized') {
+                  <span class="d-inline-flex flex-column align-items-start gap-1">
+                    @if (row.digitization?.scores; as sc) {
+                    <span class="badge assess" [ngClass]="sc.isMismatch ? 'assess-fail' : 'assess-pass'"
+                      matTooltip="Whether the uploaded document type is found in the file">{{ sc.isMismatch ? 'Not match' : 'Match' }}</span>
+                    }
                   <span class="contents-clip" [matTooltip]="segmentsSummary(row.digitization.segments)">
                     @for (seg of row.digitization.segments; track $index) {
                     <span class="chip" [class.chip-duplicate]="seg.isDuplicate" [matTooltip]="seg.title || ''">
@@ -393,6 +398,7 @@
                     } @empty {
                     <span class="text-muted">Nothing identified</span>
                     }
+                  </span>
                   </span>
                   } @else {
                   <span class="text-muted">–</span>
@@ -403,6 +409,11 @@
                   @if (row.afsDigitization?.isLegacy) {
                   <span class="text-muted" matTooltip="Digitized by the old flow; contents not analysed">Old flow</span>
                   } @else if (row.afsDigitization?.status === 'digitized') {
+                  <span class="d-inline-flex flex-column align-items-start gap-1">
+                    @if (row.afsDigitization?.scores; as sc) {
+                    <span class="badge assess" [ngClass]="sc.isMismatch ? 'assess-fail' : 'assess-pass'"
+                      matTooltip="Whether the uploaded document type is found in the file">{{ sc.isMismatch ? 'Not match' : 'Match' }}</span>
+                    }
                   <span class="contents-clip" [matTooltip]="segmentsSummary(row.afsDigitization?.segments)">
                     @for (seg of row.afsDigitization?.segments; track $index) {
                     <span class="chip" [class.chip-duplicate]="seg.isDuplicate" [matTooltip]="seg.title || ''">
@@ -411,6 +422,7 @@
                     } @empty {
                     <span class="text-muted">Nothing identified</span>
                     }
+                  </span>
                   </span>
                   } @else {
                   <span class="text-muted">–</span>
@@ -491,21 +503,9 @@
       <ng-template #scoresTpl let-info>
         @if (info?.status === 'digitized' && info?.scores; as s) {
         <div class="score-list">
-          @if (s.ocrConfidenceScore != null) {
-          <div matTooltip="OCR confidence: how sure the OCR engine was about the text it read">
-            <span class="score-label">OCR confidence</span>
-            <span [ngClass]="scoreClass(s.ocrConfidenceScore)">{{ formatScore(s.ocrConfidenceScore) }}</span>
-          </div>
-          }
-          <div matTooltip="Whether the uploaded document type is found in the file">
-            <span class="score-label">Doc match</span>
-            @if (s.isMismatch) {
-            <span class="badge assess assess-fail">No</span>
-            } @else { <span class="badge assess assess-pass">Yes</span> }
-          </div>
           <div matTooltip="Share of extracted values that match the source PDF (Gemini check)">
             <span class="score-label">Confidence</span>
-            <span [ngClass]="scoreClass(s.accuracyScore)">{{ formatScore(s.accuracyScore) }}</span>
+            <span class="badge" [ngClass]="scoreClass(s.accuracyScore)">{{ formatScore(s.accuracyScore) }}</span>
           </div>
           <div matTooltip="Whether the totals and sums in the statement add up">
             <span class="score-label">Accuracy</span>
@@ -514,7 +514,7 @@
               assessLabel(s.arithmeticAssessment) }}</span>
             } @else { <span class="text-muted">–</span> }
           </div>
-          <div matTooltip="Overall result: fails on a document mismatch or low OCR confidence, otherwise from the confidence and accuracy results">
+          <div class="score-overall" matTooltip="Overall result: fails on a document mismatch or low OCR confidence, otherwise from the confidence and accuracy results">
             <span class="score-label">Overall</span>
             @if (s.overallAssessment) {
             <span class="badge assess" [ngClass]="assessClass(s.overallAssessment)">{{
