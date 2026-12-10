@@ -21,6 +21,15 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Error</mat-label>
+        <mat-select [(ngModel)]="errorTypeFilter" (selectionChange)="onPageFilterChanged()">
+          @for (o of errorTypeOptions; track o.value) {
+          <mat-option [value]="o.value">{{ o.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Contents</mat-label>
         <mat-select [(ngModel)]="contentFilter" (selectionChange)="onPageFilterChanged()">
           <mat-option value="">All</mat-option>
@@ -588,4 +597,4 @@
       </mat-menu>
     </div>
   </div>
-</div>
+</div>
