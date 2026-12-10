@@ -178,7 +178,9 @@ export class AfsDigitizationV3Component implements OnInit {
 
   // Filters specific to this page
   digitizationV3Status: DigitizationV3Status | '' = '';
+  /** Applied error filter; the dropdown edits `errorTypeDraft`, which is copied here when Apply Filter is pressed */
   errorTypeFilter: DigitizationV3ErrorType[] = [];
+  errorTypeDraft: DigitizationV3ErrorType[] = [];
   contentFilter: '' | 'consolidated' | 'single' = '';
   mismatchFilter: '' | 'mismatch' | 'match' = '';
 
@@ -243,7 +245,7 @@ export class AfsDigitizationV3Component implements OnInit {
 
   private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch'): void {
     if (which === 'status') this.digitizationV3Status = '';
-    else if (which === 'error') this.errorTypeFilter = [];
+    else if (which === 'error') this.errorTypeFilter = this.errorTypeDraft = [];
     else if (which === 'content') this.contentFilter = '';
     else this.mismatchFilter = '';
     this.onPageFilterChanged();
@@ -298,6 +300,7 @@ export class AfsDigitizationV3Component implements OnInit {
 
   onFiltersChanged(filters: FilterValues): void {
     this.filters = { ...filters };
+    this.errorTypeFilter = [...this.errorTypeDraft];
     this.pageIndex = 0;
     this.selection.clear();
     this.showSideBar.set(false);

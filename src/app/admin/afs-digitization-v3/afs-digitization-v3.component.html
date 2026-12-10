@@ -6,11 +6,10 @@
 
   <div id="filter-sidebar" class="sideBar" [class.sideBar_open]="showSideBar()">
     <app-afs-filter (filtersChanged)="onFiltersChanged($event)">
-      <!-- Applies as soon as a value is picked, like the filters below -->
+      <!-- Applies with the Apply Filter button, like the filters above -->
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100 my-2">
         <mat-label>Error</mat-label>
-        <mat-select multiple placeholder="All" [(ngModel)]="errorTypeFilter" [ngModelOptions]="{ standalone: true }"
-          (selectionChange)="onPageFilterChanged()">
+        <mat-select multiple placeholder="All" [(ngModel)]="errorTypeDraft" [ngModelOptions]="{ standalone: true }">
           @for (o of errorTypeOptions; track o.value) {
           <mat-option [value]="o.value">{{ o.label }}</mat-option>
           }
