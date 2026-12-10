@@ -119,6 +119,8 @@ export class ClaimLetterDetailComponent implements OnInit {
   private readonly isMohua = this.auth.isMohuaUser();
   /** MoHUA admin and reviewer may approve / return; a MoHUA viewer only reads (the API would refuse it with a 403). */
   private readonly canDecide = this.isMohua && this.auth.canApproveStateSubmissions();
+  /** The OM page is a MoHUA route (any MoHUA user may read it); PMU sees only the letter's OM status. */
+  readonly canOpenOm = this.isMohua;
   private readonly search$ = new Subject<string>();
 
   /** Parent (MoHUA module) route — links are built from it, so they never depend on how many URL segments this route has. */
