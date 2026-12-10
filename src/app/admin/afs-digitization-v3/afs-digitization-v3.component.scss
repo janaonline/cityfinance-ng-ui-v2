@@ -193,21 +193,47 @@
   background-color: #6c757d;
 }
 
+/* Scores: label on the left, value on the right, every row on the same two columns */
 .score-list {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: stretch;
+  gap: 5px;
+  padding: 6px 0;
   font-size: 0.8rem;
   line-height: 1.3;
   text-align: left;
   white-space: normal;
+
+  > div {
+    display: grid;
+    grid-template-columns: 6.5rem 3.75rem;
+    align-items: center;
+    column-gap: 0.5rem;
+  }
+
+  /* Values and pills share one width and centre, so the column reads as a tidy stack */
+  .badge,
+  .score-good,
+  .score-mid,
+  .score-bad,
+  .text-muted {
+    min-width: 3.75rem;
+    text-align: center;
+  }
+
+  .badge {
+    padding: 0.3em 0.55em;
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+  }
 }
 
 .score-label {
-  margin-right: 6px;
+  font-size: 0.72rem;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   color: #6c757d;
 }
 
@@ -344,6 +370,33 @@ mat-card {
   .mat-mdc-cell:last-child,
   .mat-mdc-footer-cell:last-child {
     border-right: none;
+  }
+
+  /* Header stays visible while the rows scroll */
+  .mat-mdc-header-cell {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 12px 14px;
+    background: #f4f6fa;
+    color: #3b4452;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+  }
+
+  .mat-mdc-cell {
+    padding: 10px 14px;
+    vertical-align: middle;
+  }
+
+  .mat-mdc-row {
+    transition: background-color 0.15s;
+  }
+
+  .mat-mdc-row:hover {
+    background: #f8faff;
   }
 }
 /* Each row is split into a ULB half (top) and an AFS half (bottom), aligned across every column */
