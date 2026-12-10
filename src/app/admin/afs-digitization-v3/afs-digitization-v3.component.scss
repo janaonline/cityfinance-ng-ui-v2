@@ -364,6 +364,11 @@ mat-card {
   min-height: 56px;
 }
 
+.split-half--stack {
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
 .split-start {
   justify-content: flex-start;
 }

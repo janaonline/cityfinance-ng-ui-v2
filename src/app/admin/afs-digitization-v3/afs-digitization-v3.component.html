@@ -184,19 +184,19 @@
       <div class="row justify-content-between mb-2">
         <h3 class="fw-bold col mb-0">City Documents</h3>
 
-        <div class="col text-end">
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary" (click)="toggleSideBar(true)">
-            Filters
+        <div class="col-auto d-flex flex-wrap align-items-center justify-content-end gap-2">
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary" (click)="toggleSideBar(true)">
+            <i class="bi bi-funnel me-1"></i>Filters
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary" [disabled]="loading() || queueing()"
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary" [disabled]="loading() || queueing()"
             (click)="reload()">
-            Reload
+            <i class="bi bi-arrow-clockwise me-1"></i>Reload
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary"
             [disabled]="queueing() || loading() || selection.selected.length === 0" (click)="queueSelected()">
             Digitize / Re-run Selected ({{ selection.selected.length }})
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-cfPrimary"
+          <button type="button" class="btn btn-sm btn-cfPrimary"
             [disabled]="queueing() || loading() || totalCount() === 0" (click)="queueAllMatching()">
             @if (queueing()) {
             <mat-spinner diameter="16" class="d-inline-block me-1" style="vertical-align: middle"></mat-spinner>
@@ -205,7 +205,7 @@
             Digitize All Filtered ({{ totalCount() }})
             }
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary"
             [disabled]="downloading() || loading() || totalCount() === 0" (click)="downloadDump()"
             matTooltip="Excel of every row matching the filters, not just this page">
             @if (downloading()) {
@@ -298,19 +298,26 @@
             <ng-container matColumnDef="status">
               <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Job status</th>
               <td mat-cell *matCellDef="let row" class="text-center nowrap-cell" [class.split-cell]="!!row.afsPdfUrl">
-                <div class="split-half">
+                <div class="split-half split-half--stack">
+                  <div>
                   <span class="badge" [ngClass]="'status-' + row.digitization.status"
                     [matTooltip]="row.digitization.error || ''">
                     {{ row.digitization.status }}
-                  </span> @if (row.excelUrlSigned) {
+                  </span>
+                  @if (row.excelUrlSigned) {
                   <a [href]="row.excelUrlSigned" target="_blank" rel="noopener" class="ms-2"
                     matTooltip="Download digitized Excel">
                     <i class="bi bi-file-earmark-excel fs-5 text-success align-middle"></i>
                   </a>
                   }
+                  </div>
+                  @if (errorLabel(row.digitization); as err) {
+                  <div class="small text-danger" [matTooltip]="row.digitization.error || ''">{{ err }}</div>
+                  }
                 </div>
                 @if (row.afsPdfUrl) {
-                <div class="split-half split-bottom">
+                <div class="split-half split-half--stack split-bottom">
+                  <div>
                   <span class="badge" [ngClass]="'status-' + (row.afsDigitization?.status || 'not-digitized')"
                     [matTooltip]="row.afsDigitization?.error || ''">
                     {{ row.afsDigitization?.status || 'not-digitized' }}
@@ -320,6 +327,10 @@
                     matTooltip="Download digitized Excel">
                     <i class="bi bi-file-earmark-excel fs-5 text-success align-middle"></i>
                   </a>
+                  }
+                  </div>
+                  @if (errorLabel(row.afsDigitization); as err) {
+                  <div class="small text-danger" [matTooltip]="row.afsDigitization?.error || ''">{{ err }}</div>
                   }
                 </div>
                 }

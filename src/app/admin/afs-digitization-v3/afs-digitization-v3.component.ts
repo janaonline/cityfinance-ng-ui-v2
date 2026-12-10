@@ -61,6 +61,15 @@ import {
 
 import { docTypeShort } from '../ocr/doc-type-short';
 
+/** Same patterns the API uses for the Error filter; anything matching none is 'other' */
+const ERROR_TYPE_PATTERNS: [DigitizationV3ErrorType, RegExp][] = [
+  ['exhausted', /exhaust/i],
+  ['no_table', /no tables?\b/i],
+  ['recitation', /recitation/i],
+  ['invalid_json', /invalid json/i],
+  ['illegal_character', /illegal ?character/i],
+];
+
 const DOC_TYPE_LABELS: Record<string, string> = {
   bal_sheet: 'Balance Sheet',
   bal_sheet_schedules: 'Balance Sheet Schedules',
@@ -811,6 +820,14 @@ export class AfsDigitizationV3Component implements OnInit {
       maxWidth: '95vw',
       data: { ulbName: row.ulbName, afsDigitizationJobId },
     });
+  }
+
+  /** Short name of why a file failed, shown after its status; same categories as the Error filter */
+  errorLabel(info?: { status?: string; error?: string }): string {
+    if (info?.status !== 'failed' || !info.error) return '';
+    const hit = ERROR_TYPE_PATTERNS.find(([, pattern]) => pattern.test(info.error as string));
+    const type = hit ? hit[0] : 'other';
+    return this.errorTypeOptions.find((o) => o.value === type)?.label ?? 'Others';
   }
 
   docLabel(key: string): string {
