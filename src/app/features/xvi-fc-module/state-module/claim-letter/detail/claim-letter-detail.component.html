@@ -192,7 +192,6 @@
             [lastLetterNeedsAllUlbs]="lastLetterNeedsAllUlbs()"
             [rejectedRows]="rejectedRows()"
             [locked]="isSaving() || isAbandoning() || isSubmitting()"
-            (ulbsRemoved)="forgetRejected($event)"
           ></app-claim-ulb-table>
         </mat-card-content>
       </mat-card>
