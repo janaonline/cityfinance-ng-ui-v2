@@ -232,4 +232,16 @@ describe('OmLetterComponent (OM editing)', () => {
     create('SIGNED_UPLOADED');
     expect(component.editable()).toBeFalse();
   });
+
+  it('shows the boxes in the text as typed, and saves a picked date as that calendar day', () => {
+    create('DRAFT');
+    service.saveDraft.and.returnValue(of(view('DRAFT')));
+    const omDate = new FormControl<unknown>(new Date(2026, 11, 9));
+    component.editor.set({ fields: {}, controls: { omNumber: new FormControl('F-9'), omDate } } as never);
+
+    expect(component.chipValues()).toEqual({ omNumber: 'F-9', omDate: '2026-12-09T00:00:00.000Z' });
+
+    component.onFieldCommitted('omDate');
+    expect(service.saveDraft).toHaveBeenCalledWith('c1', { omDate: '2026-12-09T00:00:00.000Z' });
+  });
 });
