@@ -20,6 +20,7 @@ import FileSaver from 'file-saver';
 import type { JSONContent } from '@tiptap/core';
 import { Observable } from 'rxjs';
 import { UtilityService } from '../../../../../core/services/utility.service';
+import { toUtcIsoDateString } from '../../../../../shared/dynamic-form/components/date/utc-iso-date-adapter';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -40,7 +41,7 @@ import {
   OmGenerateDialogData,
   OmGenerateDialogResult,
 } from '../om-generate-dialog/om-generate-dialog.component';
-import { OM_STATUS_LABEL, OmEditorView, OmHistoryRow, isIssued } from '../om-generation.models';
+import { OM_STATUS_LABEL, OmEditorValues, OmEditorView, OmHistoryRow, isIssued } from '../om-generation.models';
 import { OmGenerationService } from '../om-generation.service';
 import {
   OmSignedUploadDialogComponent,
@@ -134,6 +135,15 @@ export class OmLetterComponent implements OnInit {
     this.tick();
     const controls = this.editor()?.controls ?? {};
     return this.requiredKeys().filter((key) => !isBlankValue(controls[key]?.value)).length;
+  });
+  /** What the No. / Dated chips in the text show: the boxes as typed, before they are saved. */
+  readonly chipValues = computed<OmEditorValues>(() => {
+    this.tick();
+    const saved = this.view()?.values ?? { omNumber: null, omDate: null };
+    const controls = this.editor()?.controls;
+    if (!controls) return saved;
+    const live = (key: keyof OmEditorValues) => (controls[key] ? serialize(controls[key].value) : saved[key]);
+    return { omNumber: live('omNumber'), omDate: live('omDate') };
   });
   readonly issued = computed(() => isIssued(this.view()?.status ?? null));
   /** Set when the SO clicks Generate OM on this page: only then is the OM editable. */
@@ -470,9 +480,9 @@ export class OmLetterComponent implements OnInit {
   }
 }
 
-/** Blank → null; a picked date (Date) → ISO; text as typed. */
+/** Blank → null; a picked date (Date) → that calendar day at UTC midnight, as the PDF prints it; text as typed. */
 function serialize(value: unknown): string | null {
   if (isBlankValue(value)) return null;
-  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Date) return toUtcIsoDateString(value) ?? null;
   return typeof value === 'string' ? value : String(value);
 }
