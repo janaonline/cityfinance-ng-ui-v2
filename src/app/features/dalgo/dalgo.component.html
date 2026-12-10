@@ -5,5 +5,157 @@
   @if (status() === 'error') {
     <p class="dalgo__message dalgo__message--error" role="alert">{{ errorMessage() }}</p>
   }
-  <div #mountPoint class="dalgo__container" [class.dalgo__container--hidden]="status() === 'error'"></div>
+
+  <div class="dalgo__frame" [class.dalgo__container--hidden]="status() === 'error'">
+    @if (hasFilterBar() && status() !== 'error') {
+      <!-- A copy of Dalgo's horizontal filter bar: drives the dashboard and the Property Tax download alike. -->
+      <form class="dh-bar" aria-label="Dashboard filters" (submit)="$event.preventDefault(); applyFilters()">
+        <div class="dh-bar__filters">
+          @if (canPickState()) {
+            <div class="dh-filter">
+              <h4 class="dh-filter__label">State</h4>
+              <app-dalgo-select
+                ariaLabel="State"
+                [multiple]="true"
+                [options]="stateOptions()"
+                [value]="selectedStates()"
+                [disabled]="!filterOptions()"
+                (valueChange)="onStatesChange($event)"
+              />
+            </div>
+          }
+          <div class="dh-filter">
+            <h4 class="dh-filter__label">Year</h4>
+            <app-dalgo-select
+              ariaLabel="Year"
+              [options]="yearOptions()"
+              [multiple]="true"
+              [value]="selectedYears()"
+              [disabled]="!filterOptions()"
+              (valueChange)="onYearChange($event)"
+            />
+          </div>
+          <div class="dh-filter">
+            <h4 class="dh-filter__label">City</h4>
+            <app-dalgo-select
+              ariaLabel="City"
+              [multiple]="true"
+              [options]="cityOptions()"
+              [value]="selectedCities()"
+              [disabled]="!filterOptions()"
+              (valueChange)="selectedCities.set($event)"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="dh-more"
+            cdkOverlayOrigin
+            #moreOrigin="cdkOverlayOrigin"
+            [attr.aria-expanded]="moreFiltersOpen()"
+            (click)="moreFiltersOpen.set(!moreFiltersOpen())"
+          >
+            <svg class="dh-more__icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M3 6h18M6 12h12M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <span>More filters</span>
+            <span class="dh-more__count" [class.dh-more__count--active]="moreFiltersCount() > 0">{{
+              moreFiltersCount()
+            }}</span>
+            <svg
+              class="dh-more__arrow"
+              viewBox="64 64 896 896"
+              width="12"
+              height="12"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                d="M884 256h-75c-5.1 0-9.9 2.5-12.9 6.6L512 654.2 227.9 262.6c-3-4.1-7.8-6.6-12.9-6.6h-75c-6.5 0-10.3 7.4-6.5 12.7l352.6 486.1c12.8 17.6 39 17.6 51.7 0l352.6-486.1c3.9-5.3.1-12.7-6.4-12.7z"
+              />
+            </svg>
+          </button>
+          <ng-template
+            cdkConnectedOverlay
+            [cdkConnectedOverlayOrigin]="moreOrigin"
+            [cdkConnectedOverlayOpen]="moreFiltersOpen()"
+            [cdkConnectedOverlayPositions]="morePositions"
+            cdkConnectedOverlayHasBackdrop
+            cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+            (backdropClick)="moreFiltersOpen.set(false)"
+            (detach)="moreFiltersOpen.set(false)"
+          >
+            <div class="dh-more-panel" role="dialog" aria-label="More filters">
+              <div class="dh-filter dh-filter--stacked">
+                <h4 class="dh-filter__label">Indicator</h4>
+                <app-dalgo-select
+                  ariaLabel="Indicator"
+                  [multiple]="true"
+                  [options]="indicatorOptions()"
+                  [value]="selectedIndicators()"
+                  (valueChange)="selectedIndicators.set($event)"
+                />
+              </div>
+              <div class="dh-filter dh-filter--stacked">
+                <h4 class="dh-filter__label">Revenue/Expenditure</h4>
+                <app-dalgo-select
+                  ariaLabel="Revenue/Expenditure"
+                  [multiple]="true"
+                  [options]="headOptions()"
+                  [value]="selectedHeads()"
+                  (valueChange)="selectedHeads.set($event)"
+                />
+              </div>
+            </div>
+          </ng-template>
+        </div>
+
+        <div class="dh-bar__actions">
+          <button
+            type="submit"
+            class="dh-btn dh-btn--apply"
+            [disabled]="!hasPendingChanges() || applying() || status() !== 'ready'"
+          >
+            Apply
+          </button>
+          <button
+            type="button"
+            class="dh-btn dh-btn--clear"
+            [disabled]="!hasAnyFilter() || applying()"
+            (click)="clearFilters()"
+          >
+            Clear all
+          </button>
+          @if (showPropertyTaxDownload()) {
+            <span class="dh-bar__divider" aria-hidden="true"></span>
+            <button
+              type="button"
+              class="dh-btn dh-btn--download"
+              (click)="downloadPropertyTaxReport()"
+              [disabled]="downloading() || hasPendingChanges()"
+              [attr.aria-busy]="downloading()"
+              [title]="
+                hasPendingChanges()
+                  ? 'Apply your filter changes first'
+                  : 'Download the Property Tax data for the applied filters (₹ crore)'
+              "
+            >
+              <i
+                class="bi"
+                [class.bi-download]="!downloading()"
+                [class.bi-arrow-repeat]="downloading()"
+                aria-hidden="true"
+              ></i>
+              {{ downloading() ? 'Preparing…' : 'Download Report' }}
+            </button>
+          }
+        </div>
+      </form>
+      @if (downloadError()) {
+        <p class="dh-error" role="alert">{{ downloadError() }}</p>
+      }
+    }
+
+    <div #mountPoint class="dalgo__container"></div>
+  </div>
 </div>
