@@ -204,7 +204,7 @@ export interface DigitizationV3Query {
   ulbId?: string[];
   populationCategory?: string;
   digitizationV3Status?: DigitizationV3Status;
-  errorType?: DigitizationV3ErrorType;
+  errorType?: DigitizationV3ErrorType[];
   isConsolidated?: boolean;
   isMismatch?: boolean;
   /** Enqueue only: also queue files that are already digitized */

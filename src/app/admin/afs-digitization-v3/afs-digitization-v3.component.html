@@ -9,7 +9,7 @@
       <!-- Applies as soon as a value is picked, like the filters below -->
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100 my-2">
         <mat-label>Error</mat-label>
-        <mat-select [(ngModel)]="errorTypeFilter" [ngModelOptions]="{ standalone: true }"
+        <mat-select multiple placeholder="All" [(ngModel)]="errorTypeFilter" [ngModelOptions]="{ standalone: true }"
           (selectionChange)="onPageFilterChanged()">
           @for (o of errorTypeOptions; track o.value) {
           <mat-option [value]="o.value">{{ o.label }}</mat-option>

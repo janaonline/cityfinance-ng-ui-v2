@@ -157,8 +157,7 @@ export class AfsDigitizationV3Component implements OnInit {
     { value: 'failed', label: 'Failed' },
   ];
 
-  readonly errorTypeOptions: { value: DigitizationV3ErrorType | ''; label: string }[] = [
-    { value: '', label: 'All' },
+  readonly errorTypeOptions: { value: DigitizationV3ErrorType; label: string }[] = [
     { value: 'exhausted', label: 'Exhausted' },
     { value: 'no_table', label: 'No table' },
     { value: 'recitation', label: 'Recitation' },
@@ -179,7 +178,7 @@ export class AfsDigitizationV3Component implements OnInit {
 
   // Filters specific to this page
   digitizationV3Status: DigitizationV3Status | '' = '';
-  errorTypeFilter: DigitizationV3ErrorType | '' = '';
+  errorTypeFilter: DigitizationV3ErrorType[] = [];
   contentFilter: '' | 'consolidated' | 'single' = '';
   mismatchFilter: '' | 'mismatch' | 'match' = '';
 
@@ -225,9 +224,9 @@ export class AfsDigitizationV3Component implements OnInit {
       const label = this.statusOptions.find((o) => o.value === status)?.label ?? status;
       chips.push({ label: 'Job Status', value: label, clear: this.digitizationV3Status ? () => this.clearPageFilter('status') : undefined });
     }
-    if (this.errorTypeFilter) {
-      const label = this.errorTypeOptions.find((o) => o.value === this.errorTypeFilter)?.label ?? this.errorTypeFilter;
-      chips.push({ label: 'Error', value: label, clear: () => this.clearPageFilter('error') });
+    if (this.errorTypeFilter.length) {
+      const labels = this.errorTypeFilter.map((v) => this.errorTypeOptions.find((o) => o.value === v)?.label ?? v);
+      chips.push({ label: 'Error', value: labels.join(', '), clear: () => this.clearPageFilter('error') });
     }
     if (this.contentFilter) {
       chips.push({ label: 'Contents', value: this.contentFilter === 'consolidated' ? 'Consolidated' : 'Single type', clear: () => this.clearPageFilter('content') });
@@ -244,7 +243,7 @@ export class AfsDigitizationV3Component implements OnInit {
 
   private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch'): void {
     if (which === 'status') this.digitizationV3Status = '';
-    else if (which === 'error') this.errorTypeFilter = '';
+    else if (which === 'error') this.errorTypeFilter = [];
     else if (which === 'content') this.contentFilter = '';
     else this.mismatchFilter = '';
     this.onPageFilterChanged();
@@ -896,7 +895,7 @@ export class AfsDigitizationV3Component implements OnInit {
       const sidebarStatus = f.digitizationStatus as DigitizationV3Status | '' | undefined;
       const status = this.digitizationV3Status || sidebarStatus;
       if (status) query.digitizationV3Status = status;
-      if (this.errorTypeFilter) query.errorType = this.errorTypeFilter;
+      if (this.errorTypeFilter.length) query.errorType = this.errorTypeFilter;
       if (this.contentFilter) query.isConsolidated = this.contentFilter === 'consolidated';
       if (this.mismatchFilter) query.isMismatch = this.mismatchFilter === 'mismatch';
     }
