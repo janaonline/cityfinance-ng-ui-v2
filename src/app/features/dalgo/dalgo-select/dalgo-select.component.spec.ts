@@ -1,0 +1,108 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { DalgoSelectComponent } from './dalgo-select.component';
+
+describe('DalgoSelectComponent', () => {
+  let fixture: ComponentFixture<DalgoSelectComponent>;
+  let component: DalgoSelectComponent;
+  let emitted: string[][];
+
+  function create(inputs: { options?: string[]; multiple?: boolean; value?: string[]; disabled?: boolean }): void {
+    TestBed.configureTestingModule({ imports: [DalgoSelectComponent] });
+    fixture = TestBed.createComponent(DalgoSelectComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('options', inputs.options ?? ['Andhra Pradesh', 'Kerala', 'Telangana']);
+    fixture.componentRef.setInput('multiple', inputs.multiple ?? false);
+    fixture.componentRef.setInput('value', inputs.value ?? []);
+    fixture.componentRef.setInput('disabled', inputs.disabled ?? false);
+    emitted = [];
+    component.valueChange.subscribe((v) => emitted.push(v));
+    fixture.detectChanges();
+  }
+
+  const triggerText = () => (fixture.nativeElement.querySelector('.ds-trigger') as HTMLElement).textContent!.trim();
+
+  it('shows "N options" when nothing is picked, like Dalgo', () => {
+    create({});
+    expect(triggerText()).toBe('3 options');
+  });
+
+  it('shows a "+ N ..." tag for a multi-select with picks, and the value for a single select', () => {
+    create({ multiple: true, value: ['Kerala', 'Telangana'] });
+    expect(triggerText()).toBe('+ 2 ...');
+
+    fixture.componentRef.setInput('multiple', false);
+    fixture.componentRef.setInput('value', ['Kerala']);
+    fixture.detectChanges();
+    expect(triggerText()).toBe('Kerala');
+  });
+
+  it('lists a "Select All (N)" row first for a multi-select', () => {
+    create({ multiple: true });
+    expect(component.rows().map((r) => r.label)).toEqual(['Select All (3)', 'Andhra Pradesh', 'Kerala', 'Telangana']);
+    expect(component.rows()[0].kind).toBe('all');
+  });
+
+  it('filters options by the search text, case-insensitively', () => {
+    create({ multiple: true });
+    component.onSearch('ker');
+    expect(component.rows().map((r) => r.label)).toEqual(['Select All (1)', 'Kerala']);
+  });
+
+  it('toggles a value in a multi-select and keeps the list open', () => {
+    create({ multiple: true, value: ['Kerala'] });
+    component.show();
+
+    component.pick({ kind: 'option', label: 'Telangana' });
+    component.pick({ kind: 'option', label: 'Kerala' });
+
+    expect(emitted).toEqual([['Kerala', 'Telangana'], []]);
+    expect(component.open()).toBeTrue();
+  });
+
+  it('Select All picks every matching option, and clears them when all are picked', () => {
+    create({ multiple: true, value: ['Andhra Pradesh'] });
+    component.onSearch('a'); // every option contains "a"
+    component.pick({ kind: 'all', label: '' });
+    expect(emitted.at(-1)).toEqual(['Andhra Pradesh', 'Kerala', 'Telangana']);
+
+    fixture.componentRef.setInput('value', ['Andhra Pradesh', 'Kerala', 'Telangana']);
+    component.pick({ kind: 'all', label: '' });
+    expect(emitted.at(-1)).toEqual([]);
+  });
+
+  it('picks one value in a single select and closes', () => {
+    create({});
+    component.show();
+    component.pick({ kind: 'option', label: 'Kerala' });
+    expect(emitted).toEqual([['Kerala']]);
+    expect(component.open()).toBeFalse();
+  });
+
+  it('does not open while disabled', () => {
+    create({ disabled: true });
+    component.show();
+    expect(component.open()).toBeFalse();
+  });
+
+  it('the clear button empties the selection without opening the list', () => {
+    create({ multiple: true, value: ['Kerala'] });
+    (fixture.nativeElement.querySelector('.ds-trigger__clear') as HTMLButtonElement).click();
+    expect(emitted).toEqual([[]]);
+    expect(component.open()).toBeFalse();
+  });
+
+  it('supports the keyboard: arrows move, Enter picks, Escape closes', () => {
+    create({});
+    const key = (k: string) => component.onKeydown(new KeyboardEvent('keydown', { key: k }));
+    key('ArrowDown'); // opens
+    expect(component.open()).toBeTrue();
+    key('ArrowDown');
+    key('Enter');
+    expect(emitted).toEqual([['Kerala']]);
+
+    key('ArrowDown'); // reopen
+    key('Escape');
+    expect(component.open()).toBeFalse();
+  });
+});

@@ -1,0 +1,174 @@
+// Values measured from Dalgo's filter bar (Superset 5 + antd) so this select is indistinguishable from it.
+$border: #e3e9f3;
+$border-hover: #c9d3e3;
+$focus-border: #e57d15;
+$focus-ring: rgb(32 167 201 / 20%);
+$text: rgb(0 0 0 / 85%);
+$placeholder: #bfbfbf;
+$icon: rgb(0 0 0 / 25%);
+$font: Montserrat, 'Segoe UI', Verdana, sans-serif;
+
+:host {
+  display: inline-block;
+  width: 164px;
+  vertical-align: middle;
+}
+
+.ds-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 1px 24px 1px 11px;
+  border: 1px solid $border;
+  border-radius: 8px;
+  background: #fff;
+  color: $text;
+  font-family: $font;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+
+  &:hover {
+    border-color: $border-hover;
+  }
+
+  &:focus-visible,
+  &--open {
+    border-color: $focus-border;
+    box-shadow: 0 0 0 2px $focus-ring;
+    outline: none;
+  }
+
+  &--disabled {
+    background: #f5f5f5;
+    color: rgb(0 0 0 / 25%);
+    cursor: not-allowed;
+
+    &:hover {
+      border-color: $border;
+    }
+  }
+
+  &__content {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__placeholder {
+    color: $placeholder;
+  }
+
+  &__value {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__search {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: $text;
+    font: inherit;
+
+    &::placeholder {
+      color: $placeholder;
+    }
+  }
+
+  &__icon,
+  &__clear {
+    position: absolute;
+    top: 50%;
+    right: 11px;
+    display: inline-flex;
+    margin-top: -6px;
+    color: $icon;
+    line-height: 1;
+  }
+
+  &__clear {
+    padding: 0;
+    border: 0;
+    background: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s;
+
+    &:hover {
+      color: rgb(0 0 0 / 45%);
+    }
+  }
+
+  &--has-value:hover &__clear,
+  &--has-value:focus-within &__clear {
+    opacity: 1;
+  }
+}
+
+.ds-tag {
+  display: inline-block;
+  height: 24px;
+  margin-left: -7px;
+  padding: 0 8px;
+  border: 1px solid #f0f0f0;
+  border-radius: 2px;
+  background: #f5f5f5;
+  line-height: 22px;
+}
+
+// The dropdown renders in the CDK overlay container (outside this component), hence ::ng-deep-free
+// global-ish selectors via the panel class below.
+.ds-panel {
+  box-sizing: border-box;
+  padding: 4px 0;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow:
+    0 3px 6px -4px rgb(0 0 0 / 12%),
+    0 6px 16px 0 rgb(0 0 0 / 8%),
+    0 9px 28px 8px rgb(0 0 0 / 5%);
+  font-family: $font;
+  font-size: 14px;
+  color: $text;
+
+  &__viewport {
+    width: 100%;
+  }
+
+  &__empty {
+    padding: 5px 12px;
+    color: $placeholder;
+  }
+}
+
+.ds-option {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 5px 12px;
+  line-height: 22px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &--active {
+    background: #f5f5f5;
+  }
+
+  &--selected {
+    background: #f0feff;
+    font-weight: 600;
+  }
+}
