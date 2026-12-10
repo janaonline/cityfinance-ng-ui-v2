@@ -258,6 +258,12 @@
                       @if (row.pdfSizeBytes) {
                       <span class="text-muted small">· {{ formatBytes(row.pdfSizeBytes) }}</span>
                       }
+                      @if (row.excelUrlSigned) {
+                      <span class="text-muted small">·</span>
+                      <a [href]="row.excelUrlSigned" target="_blank" rel="noopener" matTooltip="Download digitized Excel">
+                        <i class="bi bi-file-earmark-excel fs-4 text-success"></i>
+                      </a>
+                      }
                       } @else {
                       <span class="text-muted">No PDF</span>
                       }
@@ -277,6 +283,12 @@
                       }
                       @if (row.afsPdfSizeBytes) {
                       <span class="text-muted small">· {{ formatBytes(row.afsPdfSizeBytes) }}</span>
+                      }
+                      @if (row.afsExcelUrlSigned) {
+                      <span class="text-muted small">·</span>
+                      <a [href]="row.afsExcelUrlSigned" target="_blank" rel="noopener" matTooltip="Download digitized Excel">
+                        <i class="bi bi-file-earmark-excel fs-4 text-success"></i>
+                      </a>
                       }
                       }
                       @if (isUploading(row)) {
@@ -302,12 +314,6 @@
                     [matTooltip]="row.digitization.error || ''">
                     {{ row.digitization.status }}
                   </span>
-                  @if (row.excelUrlSigned) {
-                  <a [href]="row.excelUrlSigned" target="_blank" rel="noopener" class="ms-2"
-                    matTooltip="Download digitized Excel">
-                    <i class="bi bi-file-earmark-excel fs-5 text-success align-middle"></i>
-                  </a>
-                  }
                   </div>
                   @if (errorLabel(row.digitization); as err) {
                   <div class="small text-danger" [matTooltip]="row.digitization.error || ''">{{ err }}</div>
@@ -320,12 +326,6 @@
                     [matTooltip]="row.afsDigitization?.error || ''">
                     {{ row.afsDigitization?.status || 'not-digitized' }}
                   </span>
-                  @if (row.afsExcelUrlSigned) {
-                  <a [href]="row.afsExcelUrlSigned" target="_blank" rel="noopener"
-                    matTooltip="Download digitized Excel">
-                    <i class="bi bi-file-earmark-excel fs-5 text-success align-middle"></i>
-                  </a>
-                  }
                   </div>
                   @if (errorLabel(row.afsDigitization); as err) {
                   <div class="small text-danger" [matTooltip]="row.afsDigitization?.error || ''">{{ err }}</div>
