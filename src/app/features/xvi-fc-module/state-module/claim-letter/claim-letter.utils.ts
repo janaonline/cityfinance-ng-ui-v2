@@ -209,8 +209,6 @@ export interface BatchNarrativeInput {
   totalInstallmentAllocation: number;
   /** State-wide remainder at this batch's live claim total. */
   remainingAfterThisBatch: number;
-  /** Batches that could still be created after this one; 0 or less means none. */
-  slotsRemaining: number;
   installment: ClaimLetterInstallment;
   /** Passed in because this file has no DI access to `AmountDisplayModeService`. */
   formatAmount: (value: number) => string;
@@ -228,15 +226,12 @@ export function buildBatchNarrative(input: BatchNarrativeInput): string[] {
     input.totalInstallmentAllocation > 0
       ? formatPercent((input.liveClaimedTotal / input.totalInstallmentAllocation) * 100)
       : '0.0';
-  const slotsRemaining = Math.max(input.slotsRemaining, 0);
-  const batchWord = slotsRemaining === 1 ? 'batch' : 'batches';
 
   return [
     `This batch includes ${input.rowCount} of ${input.expectedUlbCount} eligible ULBs (${ulbPercent}%).`,
     `You're claiming ${input.formatAmount(input.liveClaimedTotal)} - ${claimPercent}% of the state's total ` +
       `Installment ${input.installment} allocation (${input.formatAmount(input.totalInstallmentAllocation)}).`,
-    `${input.formatAmount(input.remainingAfterThisBatch)} will remain available for other ULBs after this batch - ` +
-      `enough for ${slotsRemaining} more ${batchWord}.`,
+    `${input.formatAmount(input.remainingAfterThisBatch)} will remain available for other ULBs after this batch.`,
   ];
 }
 

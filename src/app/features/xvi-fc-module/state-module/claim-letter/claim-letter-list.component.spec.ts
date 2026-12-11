@@ -171,7 +171,7 @@ describe('ClaimLetterListComponent', () => {
     expect(banner.nativeElement.textContent).toContain('33');
     expect(banner.nativeElement.textContent).toContain('5');
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
-      'must all be in a claim letter before the last of your 3 claim letters can be submitted',
+      '28 of 33 eligible ULBs have been included in claim letters submitted so far. 5 ULBs are yet to be included in a claim letter. You may include these ULBs in subsequent claim letters.',
     );
   });
 
@@ -186,11 +186,9 @@ describe('ClaimLetterListComponent', () => {
 
     const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
     const text = (banner.nativeElement.textContent as string).replace(/\s+/g, ' ');
-    expect(text).toContain(
-      '5 ULBs are in no claim letter yet. The last of your 3 claim letters can be submitted without them, but ' +
-        'any ULB left out then has no place for this installment unless a letter is returned.',
-    );
-    expect(text).not.toContain('must all be in a claim letter');
+    expect(text).toContain('5 ULBs are yet to be included in a claim letter.');
+    expect(text).not.toContain('no place for this installment');
+    expect(text).not.toContain('3 claim letters');
   });
 
   it('words the switched-off warning for a single ULB', () => {
@@ -204,7 +202,7 @@ describe('ClaimLetterListComponent', () => {
 
     const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
-      '1 ULB is in no claim letter yet. The last of your 3 claim letters can be submitted without it, but',
+      '1 ULB is yet to be included in a claim letter. You may include this ULB in subsequent claim letters.',
     );
   });
 
@@ -221,7 +219,7 @@ describe('ClaimLetterListComponent', () => {
 
     const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
-      'must all be in a claim letter before the last of your 3 claim letters can be submitted',
+      '5 ULBs are yet to be included in a claim letter.',
     );
   });
 
@@ -415,7 +413,7 @@ describe('ClaimLetterListComponent', () => {
 
     expect(component.canCreateNewClaim()).toBeFalse();
     expect(component.newClaimDisabledReason()).toBe(
-      'All 3 claim letters for this installment are in use. A letter that is discarded or returned frees its place.',
+      'All claim letters for this installment are in use. A letter that is discarded or returned frees its place.',
     );
   });
 
