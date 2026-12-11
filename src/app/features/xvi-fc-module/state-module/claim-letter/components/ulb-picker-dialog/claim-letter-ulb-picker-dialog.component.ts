@@ -63,8 +63,9 @@ function matchesSearch(option: ClaimLetterUlbOption, lowerTerm: string): boolean
   return [option.ulbName, option.censusCode, option.sbCode].some((v) => !!v && v.toLowerCase().includes(lowerTerm));
 }
 
-/** Multi-select picker over every ULB of the State, loaded in one call (at most `CLAIM_LETTER_MAX_ULBS`)
- *  and then searched, filtered, paged and selected locally, so "select all" counts are exact. */
+/** Review list over every ULB of the State, loaded in one call (at most `CLAIM_LETTER_MAX_ULBS`) and then
+ *  searched, filtered and paged locally. Every eligible ULB not already in the draft's table is selected on
+ *  load and cannot be unticked (TS-1516): a claim letter takes all of them, and confirming adds them all. */
 @Component({
   selector: 'app-claim-letter-ulb-picker-dialog',
   imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatButtonToggleModule, MatTooltipModule],
@@ -120,7 +121,7 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
   readonly hasNext = computed(() => this.page() < this.totalPages());
   readonly pageRows = computed(() => this.filtered().slice((this.page() - 1) * this.limit, this.page() * this.limit));
 
-  /** Keeps selection order, and survives search, page and filter changes. */
+  /** Every selectable ULB, set once the list loads, in the backend's order. */
   readonly selectedUlbs = signal<ReadonlyMap<string, ClaimLetterUlbOption>>(new Map());
   readonly selectedCount = computed(() => this.selectedUlbs().size);
   readonly selectedTotalAmount = computed(() => {
@@ -138,28 +139,9 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
   });
 
   private readonly excludeSet = new Set(this.data.excludeUlbIds);
-  readonly selectableInView = computed(() => this.filtered().filter((o) => this.isSelectable(o)));
-  readonly selectableOnPage = computed(() => this.pageRows().filter((o) => this.isSelectable(o)));
-
-  /** The header checkbox: how many of this page's selectable rows are ticked. */
-  readonly pageSelection = computed<'none' | 'some' | 'all'>(() => {
-    const rows = this.selectableOnPage();
-    const selected = this.selectedUlbs();
-    const ticked = rows.filter((o) => selected.has(o.ulbId)).length;
-    if (ticked === 0) return 'none';
-    return ticked === rows.length ? 'all' : 'some';
-  });
-  /** The bar under the toolbar: offers every selectable row in view once the page is ticked, then
-   *  confirms it. Hidden when the view fits on this page. */
-  readonly selectAllBar = computed<'offer' | 'done' | null>(() => {
-    const inView = this.selectableInView();
-    if (this.pageSelection() !== 'all' || inView.length <= this.selectableOnPage().length) return null;
-    const selected = this.selectedUlbs();
-    return inView.every((o) => selected.has(o.ulbId)) ? 'done' : 'offer';
-  });
 
   /** The last draft only: the ULBs still in no letter, which keep it from being submitted while the rule is on, and
-   *  lose their place if it is off. ULBs ticked here count as added, since confirming adds them. */
+   *  lose their place if it is off. ULBs selected here count as added, since confirming adds them. */
   readonly finalBatchNote = computed<string | null>(() => {
     if (!this.data.isFinalBatch) return null;
     const selected = this.selectedUlbs();
@@ -185,13 +167,6 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
   readonly formatAmountExact = (value: number | null | undefined) => this.amountDisplay.formatExact(value);
   readonly humanizeToken = humanizeToken;
 
-  /** Last row ticked or unticked; a shift-click applies the same change to every row in between on
-   *  this page. A new page, search or filter drops it, so a range never reaches rows not in view. */
-  private readonly anchorUlbId = linkedSignal<unknown, string | null>({
-    source: () => [this.page(), this.searchTerm(), this.eligibilityFilter()],
-    computation: () => null,
-  });
-
   ngOnInit(): void {
     this.loadOptions();
   }
@@ -210,6 +185,9 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
       .subscribe({
         next: (result) => {
           this.allOptions.set(result.options);
+          this.selectedUlbs.set(
+            new Map(result.options.filter((o) => this.isSelectable(o)).map((o) => [o.ulbId, o] as const)),
+          );
           this.loadedOfTotal.set(
             result.total > result.options.length ? { loaded: result.options.length, total: result.total } : null,
           );
@@ -236,10 +214,6 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
     return option.eligible && !this.excludeSet.has(option.ulbId);
   }
 
-  isDisabled(option: ClaimLetterUlbOption): boolean {
-    return !this.isSelectable(option);
-  }
-
   isExcluded(ulbId: string): boolean {
     return this.excludeSet.has(ulbId);
   }
@@ -257,75 +231,10 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
     return batchNumber ? `Already in Claim Batch #${batchNumber}` : 'Already in another claim batch';
   }
 
-  checkboxLabel(option: ClaimLetterUlbOption): string {
-    if (option.claimedInBatch) return `${option.ulbName} is already in ${this.claimedBatchName(option)}`;
-    return this.isDisabled(option) ? `${option.ulbName} cannot be selected` : `Select ${option.ulbName}`;
-  }
-
   /** "Batch #1", or "another batch" when the backend could not read it. */
   private claimedBatchName(option: ClaimLetterUlbOption): string {
     const batchNumber = option.claimedInBatch?.batchNumber;
     return batchNumber ? `Batch #${batchNumber}` : 'another batch';
-  }
-
-  /** With `range`, every selectable row between the anchor and this one (on this page) takes this
-   *  row's new state; otherwise only this row flips. */
-  toggle(option: ClaimLetterUlbOption, range = false): void {
-    if (!this.isSelectable(option)) return;
-    const select = !this.isSelected(option.ulbId);
-
-    let targets = [option];
-    const anchor = this.anchorUlbId();
-    if (range && anchor) {
-      const rows = this.pageRows();
-      const from = rows.findIndex((o) => o.ulbId === anchor);
-      const to = rows.findIndex((o) => o.ulbId === option.ulbId);
-      if (from !== -1 && to !== -1) {
-        targets = rows.slice(Math.min(from, to), Math.max(from, to) + 1).filter((o) => this.isSelectable(o));
-      }
-    }
-
-    this.setSelected(targets, select);
-    this.anchorUlbId.set(option.ulbId);
-  }
-
-  /** Keeps a shift-click from selecting the page text between the anchor and this row; a plain
-   *  drag still selects text, so names and codes can be copied. */
-  onRowMouseDown(event: MouseEvent): void {
-    if (event.shiftKey) event.preventDefault();
-  }
-
-  onCheckboxClick(option: ClaimLetterUlbOption, event: MouseEvent): void {
-    this.toggle(option, event.shiftKey);
-  }
-
-  /** Ignores clicks on the checkbox, whose own click handler already toggled the row. */
-  onRowClick(option: ClaimLetterUlbOption, event: MouseEvent): void {
-    if (event.target instanceof HTMLInputElement) return;
-    this.toggle(option, event.shiftKey);
-  }
-
-  /** Header checkbox: ticks this page's selectable rows, or unticks them when all are ticked. */
-  togglePage(): void {
-    this.setSelected(this.selectableOnPage(), this.pageSelection() !== 'all');
-  }
-
-  /** Every selectable row matching the current search and filter, across all pages. */
-  selectAllInView(): void {
-    this.setSelected(this.selectableInView(), true);
-  }
-
-  /** The bar's "Clear these N": unticks only the rows matching the current search and filter, so
-   *  picks made under another search stay. */
-  clearInView(): void {
-    this.setSelected(this.selectableInView(), false);
-    this.anchorUlbId.set(null);
-  }
-
-  /** The footer's "Clear all". */
-  clearSelection(): void {
-    this.selectedUlbs.set(new Map());
-    this.anchorUlbId.set(null);
   }
 
   confirm(): void {
@@ -336,17 +245,5 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
 
   cancel(): void {
     this.dialogRef.close(undefined);
-  }
-
-  /** One signal write for the whole set, so ticking hundreds of rows recomputes once. */
-  private setSelected(options: readonly ClaimLetterUlbOption[], select: boolean): void {
-    this.selectedUlbs.update((current) => {
-      const next = new Map(current);
-      for (const option of options) {
-        if (select) next.set(option.ulbId, option);
-        else next.delete(option.ulbId);
-      }
-      return next;
-    });
   }
 }

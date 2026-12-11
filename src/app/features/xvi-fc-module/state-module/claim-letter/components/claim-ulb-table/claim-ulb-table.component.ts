@@ -3,16 +3,14 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  DestroyRef,
   Injector,
   computed,
   inject,
   input,
   linkedSignal,
-  output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -22,11 +20,7 @@ import { AmountDisplayModeService } from '../../../../../../core/services/amount
 import { DecimalLimitDirective } from '../../../../../../core/directives/decimal-limit.directive';
 import { ZeroOnStepChangeDirective } from '../../../../../../core/directives/zero-on-step-change.directive';
 import { decimalPlacesValidator } from '../../../../../../core/validators/decimal-places.validator';
-import {
-  resolveThemeClass,
-  themedDialogConfig,
-} from '../../../../../../shared/components/confirm-dialog/confirm-dialog.component';
-import { ConfirmDialogService } from '../../../../../../shared/components/confirm-dialog/confirm-dialog.service';
+import { resolveThemeClass } from '../../../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { InfoIconComponent } from '../../../../../../shared/components/info-icon/info-icon.component';
 import {
   CLAIM_LETTER_INSTALLMENT,
@@ -156,9 +150,6 @@ function claimedAmountErrorText(control: AbstractControl): string | null {
 })
 export class ClaimUlbTableComponent {
   private readonly dialog = inject(MatDialog);
-  private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly dialogConfig = themedDialogConfig();
-  private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly amountDisplay = inject(AmountDisplayModeService);
   private readonly themeClass = resolveThemeClass();
@@ -189,11 +180,9 @@ export class ClaimUlbTableComponent {
   readonly rejectedRows = input<ReadonlyMap<string, ClaimRowRejection>>(new Map());
   /** ULBs the SO returned with this letter, by ULB id: the row is red and its forms and remark show on hover. */
   readonly returnedUlbs = input<ReadonlyMap<string, ClaimLetterReturnedUlb>>(new Map());
-  /** A save is in flight: the rows it sent must not change under it, so adding and removing wait.
-   *  Separate from `canEdit`, which also decides whether the row controls are disabled. */
+  /** A save is in flight: the rows it sent must not change under it, so adding waits. Separate from
+   *  `canEdit`, which also decides whether the row controls are disabled. */
   readonly locked = input(false);
-  /** ULB ids taken out by the user (Remove or Remove all), so the page can forget their refusals. */
-  readonly ulbsRemoved = output<string[]>();
 
   /** Data for ULBs re-picked since `savedRows` last changed. Takes priority over saved data and can be reset because rows are rebuilt from `savedRows`. */
   readonly pickedUlbByUlbId = linkedSignal<readonly ClaimLetterUlbRow[], ReadonlyMap<string, ClaimLetterUlbOption>>({
@@ -362,41 +351,6 @@ export class ClaimUlbTableComponent {
       }
       rows.updateValueAndValidity();
     });
-  }
-
-  removeRow(index: number): void {
-    if (this.locked()) return;
-    const ulbId = this.rows().at(index).controls.ulbId.value;
-    this.rows().removeAt(index);
-    if (ulbId) this.ulbsRemoved.emit([ulbId]);
-  }
-
-  /** Confirms, then empties the table; nothing is saved until the page saves. */
-  removeAll(): void {
-    const count = this.rows().length;
-    if (!this.canEdit() || this.locked() || count === 0) return;
-
-    this.confirmDialogService
-      .confirm(
-        {
-          title: 'Remove all ULBs?',
-          message: `All ${count} ${count === 1 ? 'ULB' : 'ULBs'} will be removed from the table. Nothing is saved until you save.`,
-          confirmText: 'Remove all',
-          cancelText: 'Cancel',
-          confirmButtonColor: 'warn',
-          icon: 'bi-trash',
-        },
-        this.dialogConfig,
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((confirmed) => {
-        if (!confirmed || this.locked()) return;
-        const ulbIds = this.currentUlbIds();
-        this.rows().clear();
-        this.tableSearch.set('');
-        this.ulbsRemoved.emit(ulbIds);
-        this.cdr.markForCheck();
-      });
   }
 
   onTableSearch(event: Event): void {
