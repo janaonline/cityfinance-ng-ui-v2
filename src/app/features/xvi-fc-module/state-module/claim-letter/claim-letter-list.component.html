@@ -80,11 +80,6 @@
               ULBs meeting all requirements:
               <b>{{ eligibilitySummary.ulbReadiness.eligible }}/{{ eligibilitySummary.ulbReadiness.total }}</b>
             </span>
-            &middot;
-            <span class="small">
-              Batch slots used:
-              <b>{{ eligibilitySummary.batchSlotsUsed }}/ {{ eligibilitySummary.batchSlotsMax }}</b>
-            </span>
             @if (eligibilitySummary.nextBatchNumber !== null) {
               &middot;
               <span class="small">
@@ -111,18 +106,11 @@
               <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1" aria-hidden="true"></i>
               <span class="small">
                 <b>{{ eligibilitySummary.expectedUlbCount - eligibilitySummary.remainingUlbCount }}</b> of
-                <b>{{ eligibilitySummary.expectedUlbCount }}</b> ULBs claimed so far. The remaining
-                @if (eligibilitySummary.lastLetterNeedsAllUlbs !== false) {
-                  <b>{{ eligibilitySummary.remainingUlbCount }}</b> ULB(s) must all be in a claim letter before the last
-                  of your {{ eligibilitySummary.batchSlotsMax }} claim letters can be submitted - any ULB left out
-                  cannot be claimed after that.
-                } @else {
-                  <b>{{ eligibilitySummary.remainingUlbCount }}</b>
-                  {{ eligibilitySummary.remainingUlbCount === 1 ? 'ULB is' : 'ULBs are' }} in no claim letter yet. The
-                  last of your {{ eligibilitySummary.batchSlotsMax }} claim letters can be submitted without
-                  {{ eligibilitySummary.remainingUlbCount === 1 ? 'it' : 'them' }}, but any ULB left out then has no
-                  place for this installment unless a letter is returned.
-                }
+                <b>{{ eligibilitySummary.expectedUlbCount }}</b> eligible ULBs have been included in claim letters
+                submitted so far. <b>{{ eligibilitySummary.remainingUlbCount }}</b>
+                {{ eligibilitySummary.remainingUlbCount === 1 ? 'ULB is' : 'ULBs are' }} yet to be included in a claim
+                letter. You may include {{ eligibilitySummary.remainingUlbCount === 1 ? 'this ULB' : 'these ULBs' }} in
+                subsequent claim letters.
               </span>
             </div>
           }

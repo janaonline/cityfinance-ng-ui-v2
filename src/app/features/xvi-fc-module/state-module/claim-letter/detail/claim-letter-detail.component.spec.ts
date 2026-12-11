@@ -1421,28 +1421,22 @@ describe('ClaimLetterDetailComponent', () => {
 
     describe('the last draft with the last-letter rule switched off (ADR 0010)', () => {
       const lastDraft = { isLastPlace: true, remainingUlbCount: 2, lastLetterNeedsAllUlbs: false };
-      const warning =
-        '2 ULBs are in no claim letter. Every place for this installment is in use, so if you submit without them, ' +
-        'they will have no place for this installment unless a letter is returned.';
+      const warning = '2 ULBs are yet to be included in a claim letter.';
 
-      it('warns instead of blocking, and keeps Submit on', async () => {
+      it('does not block or show a banner (TS-1540), and keeps Submit on', async () => {
         await setupSigned(lastDraft);
 
         expect(component.finalBatchIncomplete()).toBeFalse();
         expect(fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-blocked"]'))).toBeNull();
-        const note = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'));
-        expect((note.nativeElement.textContent as string).replace(/\s+/g, ' ').trim()).toBe(warning);
+        expect(fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'))).toBeNull();
+        expect(component.finalBatchLeavesUlbsOutWarning()).toBe(warning);
         expect(submitButton().disabled).toBeFalse();
       });
 
       it('words the warning for a single ULB', async () => {
         await setupSigned({ ...lastDraft, remainingUlbCount: 1 });
 
-        const note = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'));
-        expect((note.nativeElement.textContent as string).replace(/\s+/g, ' ').trim()).toBe(
-          '1 ULB is in no claim letter. Every place for this installment is in use, so if you submit without it, it ' +
-            'will have no place for this installment unless a letter is returned.',
-        );
+        expect(component.finalBatchLeavesUlbsOutWarning()).toBe('1 ULB is yet to be included in a claim letter.');
       });
 
       it('repeats the warning in the submit dialog and sends the count it showed', async () => {
@@ -1876,8 +1870,8 @@ describe('ClaimLetterDetailComponent', () => {
       const warning = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-blocked"]'));
       expect(warning).not.toBeNull();
       expect((warning.nativeElement.textContent as string).replace(/\s+/g, ' ').trim()).toBe(
-        '4 ULB(s) are in no claim letter yet. This is the last draft and all 3 places for this installment are in ' +
-          'use, so every ULB must be in a claim letter before you can submit it.',
+        '4 ULB(s) are in no claim letter yet. This is the last draft, so every ULB must be in a claim letter ' +
+          'before you can submit it.',
       );
     });
 
