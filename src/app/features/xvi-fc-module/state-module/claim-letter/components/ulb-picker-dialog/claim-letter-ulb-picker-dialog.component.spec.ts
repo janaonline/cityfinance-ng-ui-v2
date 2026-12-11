@@ -407,7 +407,7 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
   it('shows one tips line above the table, with its info icon, and no Shift+click tip', () => {
     const tips = byCy('claim-letter-ulb-picker-tips');
     expect(tips?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Every eligible ULB not yet in this claim letter is selected · hover a status pill for details',
+      'Every loaded eligible ULB not yet in this claim letter is selected · hover a status pill for details',
     );
     expect(tips?.querySelector('i.bi-info-circle')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Shift+click');

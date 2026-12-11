@@ -532,7 +532,7 @@ describe('ClaimLetterListComponent', () => {
     fixture.detectChanges();
 
     expect(instructionsText()).not.toContain('±10%');
-    expect(instructionsText()).toContain('every eligible ULB is added and claimed at its full');
+    expect(instructionsText()).toContain('every loaded eligible ULB is added and claimed at its full');
   });
 
   it('goToPage ignores out-of-range page numbers', () => {
