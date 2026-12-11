@@ -114,7 +114,7 @@
 
     <section class="bg-white border rounded-3 p-3 p-md-4">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <h2 class="h5 mb-0">Year × statement</h2>
+        <h2 class="h5 mb-0">Digitized · year × statement</h2>
         @if (statementGrid()) {
         <div class="d-flex align-items-center gap-3">
           <div class="form-check form-switch mb-0">
@@ -192,6 +192,55 @@
         }
       </p>
     </section>
+
+    @if (pendingGrid(); as p) {
+    <section class="bg-white border rounded-3 p-3 p-md-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h5 mb-0">Pending · year × statement</h2>
+        <select class="form-select form-select-sm w-auto" aria-label="Pending audit type" (change)="onPendingAudit($event)">
+          <option value="audited" [selected]="pendingAudit() === 'audited'">Audited</option>
+          <option value="unAudited" [selected]="pendingAudit() === 'unAudited'">Un-audited</option>
+          <option value="" [selected]="!pendingAudit()">All audit types</option>
+        </select>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 progress-table">
+          <thead>
+            <tr>
+              <th>Year</th>
+              @for (t of d.docTypes; track t.key) {
+              <th class="text-end">{{ docTypeLabel(t.key) }}</th>
+              }
+              <th class="text-end">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of p.rows; track r.label) {
+            <tr>
+              <td>{{ r.label }}</td>
+              @for (t of d.docTypes; track t.key) {
+              <td class="text-end" [class.text-muted]="!r.cells[t.key]">{{ show(r.cells[t.key]) }}</td>
+              }
+              <td class="text-end fw-semibold">{{ show(r.sum) }}</td>
+            </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="fw-semibold">
+              <td>Total</td>
+              @for (t of d.docTypes; track t.key) {
+              <td class="text-end">{{ show(p.totals.cells[t.key]) }}</td>
+              }
+              <td class="text-end">{{ show(p.totals.sum) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="small text-muted mt-2 mb-0">
+        Pending = unique PDFs − digitized − failed. Shows a dash until the uniqueness baseline is built.
+      </p>
+    </section>
+    }
 
     <section class="bg-white border rounded-3 p-3 p-md-4">
       <h2 class="h5 mb-3">Audited vs un-audited</h2>

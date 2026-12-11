@@ -155,6 +155,39 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     return { rows: [...byYear.values()].sort((a, b) => a.label.localeCompare(b.label)), totals };
   });
 
+  /** Audit type of the pending table ('' = both). Audited by default. */
+  readonly pendingAudit = signal('audited');
+
+  /**
+   * Year x statement table of files still to digitize: unique PDFs - digitized - failed (never below 0). A cell is null
+   * where the unique count is not known yet (no uniqueness baseline); null until the detailed metrics are computed.
+   */
+  readonly pendingGrid = computed<{
+    rows: { label: string; cells: Record<string, number | null | undefined>; sum: number | null }[];
+    totals: { cells: Record<string, number | null | undefined>; sum: number | null };
+  } | null>(() => {
+    const cells = this.data()?.auditYearDocTypeMetrics;
+    if (!cells) return null;
+    const add = (a: number | null | undefined, b: number | null) => (a === undefined ? b : a === null || b === null ? null : a + b);
+    const byYear = new Map<string, { label: string; cells: Record<string, number | null | undefined>; sum: number | null }>();
+    const totals: { cells: Record<string, number | null | undefined>; sum: number | null } = { cells: {}, sum: 0 };
+    for (const c of cells) {
+      if (this.pendingAudit() && c.auditType !== this.pendingAudit()) continue;
+      const pending = c.unique === null ? null : Math.max(0, c.unique - c.digitized - c.failed);
+      const row = byYear.get(c.year) ?? { label: c.year, cells: {}, sum: 0 };
+      row.cells[c.docType] = add(row.cells[c.docType], pending);
+      row.sum = add(row.sum, pending);
+      totals.cells[c.docType] = add(totals.cells[c.docType], pending);
+      totals.sum = add(totals.sum, pending);
+      byYear.set(c.year, row);
+    }
+    return { rows: [...byYear.values()].sort((a, b) => a.label.localeCompare(b.label)), totals };
+  });
+
+  onPendingAudit(event: Event): void {
+    this.pendingAudit.set((event.target as HTMLSelectElement).value);
+  }
+
   /** "59 / 70", or just "59" where the total is not known or hidden. */
   gridText(c: GridCell | undefined): string {
     if (!c) return '—';
