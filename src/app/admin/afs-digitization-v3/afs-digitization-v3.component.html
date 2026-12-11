@@ -5,7 +5,23 @@
   }
 
   <div id="filter-sidebar" class="sideBar" [class.sideBar_open]="showSideBar()">
-    <app-afs-filter (filtersChanged)="onFiltersChanged($event)"></app-afs-filter>
+    <app-afs-filter (filtersChanged)="onFiltersChanged($event)">
+      <!-- Applies with the Apply Filter button, like the filters above -->
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100 my-2">
+        <mat-label>Error</mat-label>
+        <mat-select multiple placeholder="All" [(ngModel)]="errorTypeDraft" [ngModelOptions]="{ standalone: true }">
+          @for (o of errorTypeOptions; track o.value) {
+          <mat-option [value]="o.value">{{ o.label }}</mat-option>
+          }
+        </mat-select>
+        @if (errorTypeDraft.length) {
+        <button type="button" matSuffix class="btn btn-sm border-0 p-0 me-2 text-muted" aria-label="Clear error filter"
+          matTooltip="Clear" (click)="errorTypeDraft = []; $event.stopPropagation()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+        }
+      </mat-form-field>
+    </app-afs-filter>
 
     <!-- These apply as soon as a value is picked; they have no Apply button of their own -->
     <section class="v3-filters" aria-label="Digitization filters">
@@ -174,19 +190,19 @@
       <div class="row justify-content-between mb-2">
         <h3 class="fw-bold col mb-0">City Documents</h3>
 
-        <div class="col text-end">
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary" (click)="toggleSideBar(true)">
-            Filters
+        <div class="col-auto d-flex flex-wrap align-items-center justify-content-end gap-2">
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary" (click)="toggleSideBar(true)">
+            <i class="bi bi-funnel me-1"></i>Filters
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary" [disabled]="loading() || queueing()"
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary" [disabled]="loading() || queueing()"
             (click)="reload()">
-            Reload
+            <i class="bi bi-arrow-clockwise me-1"></i>Reload
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary"
             [disabled]="queueing() || loading() || selection.selected.length === 0" (click)="queueSelected()">
             Digitize / Re-run Selected ({{ selection.selected.length }})
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-cfPrimary"
+          <button type="button" class="btn btn-sm btn-cfPrimary"
             [disabled]="queueing() || loading() || totalCount() === 0" (click)="queueAllMatching()">
             @if (queueing()) {
             <mat-spinner diameter="16" class="d-inline-block me-1" style="vertical-align: middle"></mat-spinner>
@@ -195,7 +211,7 @@
             Digitize All Filtered ({{ totalCount() }})
             }
           </button>
-          <button type="button" class="mx-2 btn btn-sm btn-outline-cfPrimary"
+          <button type="button" class="btn btn-sm btn-outline-cfPrimary"
             [disabled]="downloading() || loading() || totalCount() === 0" (click)="downloadDump()"
             matTooltip="Excel of every row matching the filters, not just this page">
             @if (downloading()) {
@@ -229,87 +245,96 @@
             </ng-container>
 
             <ng-container matColumnDef="city">
-              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 260px; min-width: 260px">City</th>
+              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 240px; min-width: 240px">City</th>
               <td mat-cell *matCellDef="let row">
-                <strong>{{ row.ulbCode }}</strong> <br />{{ row.ulbName }}
-                <br /><small class="text-muted">{{ row.stateName }}</small>
-              </td>
-            </ng-container>
-
-            <ng-container matColumnDef="pdf">
-              <th class="fw-bold text-center" mat-header-cell mat-sort-header="pages" start="desc" *matHeaderCellDef
-                style="width: 220px">
-                Uploaded PDF
-              </th>
-              <td mat-cell *matCellDef="let row" class="nowrap-cell" [class.split-cell]="!!row.afsPdfUrl">
-                <div class="split-half split-start">
-                  @if (row.afsPdfUrl) {
-                  <span class="split-label">ULB :</span>
-                  }
-                  @if (row.pdfUrlSigned) {
-                  <a [href]="row.pdfUrlSigned" target="_blank" rel="noopener" [matTooltip]="docLabel(row.docType)">
-                    <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
-                  </a>
-                  @if (row.pdfPageCount ?? row.digitization.noOfPages; as pages) {
-                  <strong>{{ pages }} {{ pages === 1 ? 'page' : 'pages' }}</strong>
-                  }
-                  @if (row.pdfSizeBytes) {
-                  <span class="text-muted small">· {{ formatBytes(row.pdfSizeBytes) }}</span>
-                  }
-                  } @else {
-                  <span class="text-muted">No PDF</span>
-                  }
-                  @if (!row.afsPdfUrl && isUploading(row)) {
-                  <mat-spinner diameter="16"></mat-spinner>
-                  }
+                <div class="d-flex align-items-start justify-content-start gap-2">
+                  <strong class="city-code">{{ row.ulbCode }}</strong>
+                  <div class="d-flex flex-column align-items-start gap-1 nowrap-cell">
+                    <div class="d-inline-flex align-items-center gap-1">
+                      @if (row.afsPdfUrl) {
+                      <span class="split-label pdf-label">ULB :</span>
+                      }
+                      @if (row.pdfUrlSigned) {
+                      <a [href]="row.pdfUrlSigned" target="_blank" rel="noopener" [matTooltip]="docLabel(row.docType)">
+                        <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
+                      </a>
+                      @if (row.pdfPageCount ?? row.digitization.noOfPages; as pages) {
+                      <span class="text-muted small">·</span><strong>{{ pages }}p</strong>
+                      }
+                      @if (row.pdfSizeBytes) {
+                      <span class="text-muted small">· {{ formatBytes(row.pdfSizeBytes) }}</span>
+                      }
+                      @if (row.excelUrlSigned) {
+                      <span class="text-muted small">·</span>
+                      <a [href]="row.excelUrlSigned" target="_blank" rel="noopener" matTooltip="Download digitized Excel">
+                        <i class="bi bi-file-earmark-excel fs-4 text-success"></i>
+                      </a>
+                      }
+                      } @else {
+                      <span class="text-muted">No PDF</span>
+                      }
+                      @if (!row.afsPdfUrl && isUploading(row)) {
+                      <mat-spinner diameter="16"></mat-spinner>
+                      }
+                    </div>
+                    @if (row.afsPdfUrl) {
+                    <div class="d-inline-flex align-items-center gap-1">
+                      <span class="split-label pdf-label">AFS :</span>
+                      @if (row.afsPdfUrlSigned) {
+                      <a [href]="row.afsPdfUrlSigned" target="_blank" rel="noopener" matTooltip="Uploaded from this page">
+                        <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
+                      </a>
+                      @if (row.afsPdfPageCount; as afsPages) {
+                      <span class="text-muted small">·</span><strong>{{ afsPages }}p</strong>
+                      }
+                      @if (row.afsPdfSizeBytes) {
+                      <span class="text-muted small">· {{ formatBytes(row.afsPdfSizeBytes) }}</span>
+                      }
+                      @if (row.afsExcelUrlSigned) {
+                      <span class="text-muted small">·</span>
+                      <a [href]="row.afsExcelUrlSigned" target="_blank" rel="noopener" matTooltip="Download digitized Excel">
+                        <i class="bi bi-file-earmark-excel fs-4 text-success"></i>
+                      </a>
+                      }
+                      }
+                      @if (isUploading(row)) {
+                      <mat-spinner diameter="16"></mat-spinner>
+                      }
+                    </div>
+                    }
+                  </div>
                 </div>
-                @if (row.afsPdfUrl) {
-                <div class="split-half split-start split-bottom">
-                  <span class="split-label">AFS :</span>
-                  @if (row.afsPdfUrlSigned) {
-                  <a [href]="row.afsPdfUrlSigned" target="_blank" rel="noopener" matTooltip="Uploaded from this page">
-                    <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
-                  </a>
-                  @if (row.afsPdfPageCount; as afsPages) {
-                  <strong>{{ afsPages }} {{ afsPages === 1 ? 'page' : 'pages' }}</strong>
-                  }
-                  @if (row.afsPdfSizeBytes) {
-                  <span class="text-muted small">· {{ formatBytes(row.afsPdfSizeBytes) }}</span>
-                  }
-                  }
-                  @if (isUploading(row)) {
-                  <mat-spinner diameter="16"></mat-spinner>
-                  }
+                <div class="text-nowrap">
+                  {{ row.ulbName }}
+                  <br /><small class="text-muted">{{ row.stateName }}</small>
                 </div>
-                }
               </td>
             </ng-container>
 
             <ng-container matColumnDef="status">
               <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Job status</th>
               <td mat-cell *matCellDef="let row" class="text-center nowrap-cell" [class.split-cell]="!!row.afsPdfUrl">
-                <div class="split-half">
+                <div class="split-half split-half--stack">
+                  <div>
                   <span class="badge" [ngClass]="'status-' + row.digitization.status"
                     [matTooltip]="row.digitization.error || ''">
                     {{ row.digitization.status }}
-                  </span> @if (row.excelUrlSigned) {
-                  <a [href]="row.excelUrlSigned" target="_blank" rel="noopener" class="ms-2"
-                    matTooltip="Download digitized Excel">
-                    <i class="bi bi-file-earmark-excel fs-5 text-success align-middle"></i>
-                  </a>
+                  </span>
+                  </div>
+                  @if (errorLabel(row.digitization); as err) {
+                  <div class="small text-danger" [matTooltip]="row.digitization.error || ''">{{ err }}</div>
                   }
                 </div>
                 @if (row.afsPdfUrl) {
-                <div class="split-half split-bottom">
+                <div class="split-half split-half--stack split-bottom">
+                  <div>
                   <span class="badge" [ngClass]="'status-' + (row.afsDigitization?.status || 'not-digitized')"
                     [matTooltip]="row.afsDigitization?.error || ''">
                     {{ row.afsDigitization?.status || 'not-digitized' }}
                   </span>
-                  @if (row.afsExcelUrlSigned) {
-                  <a [href]="row.afsExcelUrlSigned" target="_blank" rel="noopener"
-                    matTooltip="Download digitized Excel">
-                    <i class="bi bi-file-earmark-excel fs-5 text-success align-middle"></i>
-                  </a>
+                  </div>
+                  @if (errorLabel(row.afsDigitization); as err) {
+                  <div class="small text-danger" [matTooltip]="row.afsDigitization?.error || ''">{{ err }}</div>
                   }
                 </div>
                 }
@@ -360,12 +385,17 @@
             </ng-container>
 
             <ng-container matColumnDef="contents">
-              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 180px; max-width: 180px">What the file contains</th>
+              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 180px; max-width: 180px">Classification</th>
               <td mat-cell *matCellDef="let row" [class.split-cell]="!!row.afsPdfUrl">
                 <div class="split-half split-start">
                   @if (row.digitization.isLegacy) {
                   <span class="text-muted" matTooltip="Digitized by the old flow; contents not analysed">Old flow</span>
                   } @else if (row.digitization.status === 'digitized') {
+                  <span class="d-inline-flex flex-column align-items-start gap-1">
+                    @if (row.digitization?.scores; as sc) {
+                    <span class="badge assess" [ngClass]="sc.isMismatch ? 'assess-fail' : 'assess-pass'"
+                      matTooltip="Whether the uploaded document type is found in the file">{{ sc.isMismatch ? 'Not match' : 'Match' }}</span>
+                    }
                   <span class="contents-clip" [matTooltip]="segmentsSummary(row.digitization.segments)">
                     @for (seg of row.digitization.segments; track $index) {
                     <span class="chip" [class.chip-duplicate]="seg.isDuplicate" [matTooltip]="seg.title || ''">
@@ -374,6 +404,7 @@
                     } @empty {
                     <span class="text-muted">Nothing identified</span>
                     }
+                  </span>
                   </span>
                   } @else {
                   <span class="text-muted">–</span>
@@ -384,6 +415,11 @@
                   @if (row.afsDigitization?.isLegacy) {
                   <span class="text-muted" matTooltip="Digitized by the old flow; contents not analysed">Old flow</span>
                   } @else if (row.afsDigitization?.status === 'digitized') {
+                  <span class="d-inline-flex flex-column align-items-start gap-1">
+                    @if (row.afsDigitization?.scores; as sc) {
+                    <span class="badge assess" [ngClass]="sc.isMismatch ? 'assess-fail' : 'assess-pass'"
+                      matTooltip="Whether the uploaded document type is found in the file">{{ sc.isMismatch ? 'Not match' : 'Match' }}</span>
+                    }
                   <span class="contents-clip" [matTooltip]="segmentsSummary(row.afsDigitization?.segments)">
                     @for (seg of row.afsDigitization?.segments; track $index) {
                     <span class="chip" [class.chip-duplicate]="seg.isDuplicate" [matTooltip]="seg.title || ''">
@@ -392,6 +428,7 @@
                     } @empty {
                     <span class="text-muted">Nothing identified</span>
                     }
+                  </span>
                   </span>
                   } @else {
                   <span class="text-muted">–</span>
@@ -472,21 +509,9 @@
       <ng-template #scoresTpl let-info>
         @if (info?.status === 'digitized' && info?.scores; as s) {
         <div class="score-list">
-          @if (s.ocrConfidenceScore != null) {
-          <div matTooltip="OCR confidence: how sure the OCR engine was about the text it read">
-            <span class="score-label">OCR confidence</span>
-            <span [ngClass]="scoreClass(s.ocrConfidenceScore)">{{ formatScore(s.ocrConfidenceScore) }}</span>
-          </div>
-          }
-          <div matTooltip="Whether the uploaded document type is found in the file">
-            <span class="score-label">Doc match</span>
-            @if (s.isMismatch) {
-            <span class="badge assess assess-fail">No</span>
-            } @else { <span class="badge assess assess-pass">Yes</span> }
-          </div>
           <div matTooltip="Share of extracted values that match the source PDF (Gemini check)">
             <span class="score-label">Confidence</span>
-            <span [ngClass]="scoreClass(s.accuracyScore)">{{ formatScore(s.accuracyScore) }}</span>
+            <span class="badge" [ngClass]="scoreClass(s.accuracyScore)">{{ formatScore(s.accuracyScore) }}</span>
           </div>
           <div matTooltip="Whether the totals and sums in the statement add up">
             <span class="score-label">Accuracy</span>
@@ -495,7 +520,7 @@
               assessLabel(s.arithmeticAssessment) }}</span>
             } @else { <span class="text-muted">–</span> }
           </div>
-          <div matTooltip="Overall result: fails on a document mismatch or low OCR confidence, otherwise from the confidence and accuracy results">
+          <div class="score-overall" matTooltip="Overall result: fails on a document mismatch or low OCR confidence, otherwise from the confidence and accuracy results">
             <span class="score-label">Overall</span>
             @if (s.overallAssessment) {
             <span class="badge assess" [ngClass]="assessClass(s.overallAssessment)">{{
@@ -588,4 +613,4 @@
       </mat-menu>
     </div>
   </div>
-</div>
+</div>

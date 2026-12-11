@@ -159,6 +159,17 @@ describe('ClaimLetterDetailComponent', () => {
     expect(link().getAttribute('href')).toBe('/claims-submission/s1/ulb-eligibility?batch=3');
   });
 
+  it('shows "OM generated" and View OM instead of Generate OM once the letter has an OM', () => {
+    service.getClaimLetter.and.returnValue(
+      of({ ...detail, status: 5, statusLabel: 'Verified', om: { status: 'GENERATED', refNo: 'OM/TR/2026-27/1' } }),
+    );
+    const host = create();
+
+    expect(host.querySelector('.cl-om-btn')).toBeNull();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM generated');
+    expect(host.textContent).toContain('View OM');
+  });
+
   it('opens the whole State from a returned letter, whose ULBs are in no batch there', () => {
     service.getClaimLetter.and.returnValue(of({ ...detail, status: 16, statusLabel: 'Returned' }));
     const link = create().querySelector('[data-cy="claim-letter-eligibility-link"]') as HTMLAnchorElement;
@@ -187,6 +198,23 @@ describe('ClaimLetterDetailComponent', () => {
 
     expect(fixture.componentInstance.canReview()).toBeFalse();
     expect(host.querySelector('.cl-actions')).toBeNull();
+  });
+
+  it('shows the OM status to a MoHUA viewer (with View OM) and to PMU (status only)', () => {
+    const withOm = { ...detail, status: 5, statusLabel: 'Verified', om: { status: 'SIGNED_UPLOADED', refNo: 'OM/1' } };
+    canApprove = false;
+    service.getClaimLetter.and.returnValue(of(withOm as typeof detail));
+    let host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).not.toBeNull();
+
+    fixture.destroy();
+    isMohuaUser = false;
+    host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    // The OM page is a MoHUA route, so PMU gets no link to it.
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).toBeNull();
+    expect(host.querySelector('.cl-om-btn')).toBeNull();
   });
 
   it('shows a MoHUA viewer no Generate OM on a verified letter', () => {

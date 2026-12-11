@@ -202,7 +202,7 @@ export class ClaimLetterListComponent implements OnInit {
       return 'No ULBs currently meet every eligibility criterion, so there is nothing to include in a new claim yet.';
     }
     if (eligibility.batchSlotsUsed >= eligibility.batchSlotsMax) {
-      return `All ${eligibility.batchSlotsMax} claim letters for this installment are in use. A letter that is discarded or returned frees its place.`;
+      return 'All claim letters for this installment are in use. A letter that is discarded or returned frees its place.';
     }
     return 'New claims are currently unavailable.';
   });

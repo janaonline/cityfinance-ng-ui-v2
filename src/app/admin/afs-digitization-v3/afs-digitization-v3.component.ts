@@ -55,10 +55,20 @@ import {
   DigitizationV3Info,
   DigitizationV3Row,
   DigitizationV3RunOptions,
+  DigitizationV3ErrorType,
   DigitizationV3Status,
 } from './afs-digitization-v3.service';
 
 import { docTypeShort } from '../ocr/doc-type-short';
+
+/** Same patterns the API uses for the Error filter; anything matching none is 'other' */
+const ERROR_TYPE_PATTERNS: [DigitizationV3ErrorType, RegExp][] = [
+  ['exhausted', /exhaust/i],
+  ['no_table', /no tables?\b/i],
+  ['recitation', /recitation/i],
+  ['invalid_json', /invalid json/i],
+  ['illegal_character', /illegal ?character/i],
+];
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   bal_sheet: 'Balance Sheet',
@@ -118,7 +128,7 @@ export class AfsDigitizationV3Component implements OnInit {
   private readonly fileService = inject(FileService);
   private readonly afsService = inject(AfsService);
 
-  readonly displayedColumns = ['select', 'city', 'pdf', 'status', 'digitizedAt', 'scores', 'contents', 'flags', 'actions'];
+  readonly displayedColumns = ['select', 'city', 'status', 'digitizedAt', 'scores', 'contents', 'flags', 'actions'];
 
   readonly cards: MetricCard[] = [
     { key: 'total', title: 'ULBs', icon: 'bi bi-buildings', class: 'text-info' },
@@ -156,6 +166,15 @@ export class AfsDigitizationV3Component implements OnInit {
     { value: 'failed', label: 'Failed' },
   ];
 
+  readonly errorTypeOptions: { value: DigitizationV3ErrorType; label: string }[] = [
+    { value: 'exhausted', label: 'Exhausted' },
+    { value: 'no_table', label: 'No table' },
+    { value: 'recitation', label: 'Recitation' },
+    { value: 'invalid_json', label: 'Invalid JSON' },
+    { value: 'illegal_character', label: 'Illegal character' },
+    { value: 'other', label: 'Others' },
+  ];
+
   // Filters coming from the shared AFS filter sidebar
   filters: FilterValues = {
     docType: DEFAULT_DOC_TYPE,
@@ -168,6 +187,9 @@ export class AfsDigitizationV3Component implements OnInit {
 
   // Filters specific to this page
   digitizationV3Status: DigitizationV3Status | '' = '';
+  /** Applied error filter; the dropdown edits `errorTypeDraft`, which is copied here when Apply Filter is pressed */
+  errorTypeFilter: DigitizationV3ErrorType[] = [];
+  errorTypeDraft: DigitizationV3ErrorType[] = [];
   contentFilter: '' | 'consolidated' | 'single' = '';
   mismatchFilter: '' | 'mismatch' | 'match' = '';
 
@@ -213,6 +235,10 @@ export class AfsDigitizationV3Component implements OnInit {
       const label = this.statusOptions.find((o) => o.value === status)?.label ?? status;
       chips.push({ label: 'Job Status', value: label, clear: this.digitizationV3Status ? () => this.clearPageFilter('status') : undefined });
     }
+    if (this.errorTypeFilter.length) {
+      const labels = this.errorTypeFilter.map((v) => this.errorTypeOptions.find((o) => o.value === v)?.label ?? v);
+      chips.push({ label: 'Error', value: labels.join(', '), clear: () => this.clearPageFilter('error') });
+    }
     if (this.contentFilter) {
       chips.push({ label: 'Contents', value: this.contentFilter === 'consolidated' ? 'Consolidated' : 'Single type', clear: () => this.clearPageFilter('content') });
     }
@@ -226,8 +252,9 @@ export class AfsDigitizationV3Component implements OnInit {
     return chips;
   }
 
-  private clearPageFilter(which: 'status' | 'content' | 'mismatch'): void {
+  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch'): void {
     if (which === 'status') this.digitizationV3Status = '';
+    else if (which === 'error') this.errorTypeFilter = this.errorTypeDraft = [];
     else if (which === 'content') this.contentFilter = '';
     else this.mismatchFilter = '';
     this.onPageFilterChanged();
@@ -282,6 +309,7 @@ export class AfsDigitizationV3Component implements OnInit {
 
   onFiltersChanged(filters: FilterValues): void {
     this.filters = { ...filters };
+    this.errorTypeFilter = [...this.errorTypeDraft];
     this.pageIndex = 0;
     this.selection.clear();
     this.showSideBar.set(false);
@@ -794,6 +822,14 @@ export class AfsDigitizationV3Component implements OnInit {
     });
   }
 
+  /** Short name of why a file failed, shown after its status; same categories as the Error filter */
+  errorLabel(info?: { status?: string; error?: string }): string {
+    if (info?.status !== 'failed' || !info.error) return '';
+    const hit = ERROR_TYPE_PATTERNS.find(([, pattern]) => pattern.test(info.error as string));
+    const type = hit ? hit[0] : 'other';
+    return this.errorTypeOptions.find((o) => o.value === type)?.label ?? 'Others';
+  }
+
   docLabel(key: string): string {
     return docTypeShort(key, DOC_TYPE_LABELS[key] ?? key);
   }
@@ -879,6 +915,7 @@ export class AfsDigitizationV3Component implements OnInit {
       const sidebarStatus = f.digitizationStatus as DigitizationV3Status | '' | undefined;
       const status = this.digitizationV3Status || sidebarStatus;
       if (status) query.digitizationV3Status = status;
+      if (this.errorTypeFilter.length) query.errorType = this.errorTypeFilter;
       if (this.contentFilter) query.isConsolidated = this.contentFilter === 'consolidated';
       if (this.mismatchFilter) query.isMismatch = this.mismatchFilter === 'mismatch';
     }

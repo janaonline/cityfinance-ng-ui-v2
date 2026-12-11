@@ -14,8 +14,8 @@ export interface OmSignedUploadDialogData {
   omId: string;
   refNo: string;
   ulbCount: number;
-  /** Opened right after Generate: shows the success header and that the download has started. */
-  justGenerated: boolean;
+  /** The revision of the OM PDF on screen; the upload is refused (409) if the OM was edited since. */
+  documentRevision: number;
 }
 
 const UPLOAD_ERROR = 'Could not save the signed OM. Please try again.';
@@ -65,7 +65,7 @@ export class OmSignedUploadDialogComponent {
     this.saving.set(true);
     this.error.set(null);
     this.service
-      .uploadSignedFile(this.data.omId, file)
+      .uploadSignedFile(this.data.omId, file, this.data.documentRevision)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (row) => this.dialogRef.close(row),
