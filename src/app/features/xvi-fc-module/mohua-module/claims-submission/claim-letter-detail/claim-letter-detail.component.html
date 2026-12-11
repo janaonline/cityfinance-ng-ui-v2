@@ -44,14 +44,35 @@
           >
             <i class="bi bi-clipboard-check" aria-hidden="true"></i> Claim eligibility
           </a>
-          <!-- A letter the SO verified gets its OM; the OM page shows it instead if it is already generated. -->
-          @if (canGenerateOm()) {
+          <!-- A letter the SO verified gets its OM. Its status shows to everyone who reads the letter (PMU too);
+               View OM (read-only) is MoHUA's, whose module has the OM page; Generate OM needs the issue permission. -->
+          @if (l.om; as om) {
+            <span class="badge rounded-pill cs-tint" data-cy="claim-letter-om-status">
+              <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+              {{ om.status === 'SIGNED_UPLOADED' ? 'OM issued' : 'OM generated' }}
+              @if (om.refNo) {
+                · {{ om.refNo }}
+              }
+            </span>
+            @if (canOpenOm) {
+              <a
+                mat-stroked-button
+                class="cs-view-btn"
+                [routerLink]="['om-generation', 'letter', l.id]"
+                [relativeTo]="mohuaRoute"
+                [attr.aria-label]="'View OM ' + (om.refNo ?? '')"
+                data-cy="claim-letter-view-om"
+              >
+                <i class="bi bi-eye" aria-hidden="true"></i> View OM
+              </a>
+            }
+          } @else if (canGenerateOm()) {
             <a
               mat-flat-button
               class="cl-om-btn"
               [routerLink]="['om-generation', 'letter', l.id]"
               [relativeTo]="mohuaRoute"
-              matTooltip="Opens this letter's Office Memorandum (shown read-only if it is already generated)"
+              matTooltip="Opens this letter's Office Memorandum to edit and generate"
             >
               <i class="bi bi-file-earmark-plus" aria-hidden="true"></i> Generate OM
             </a>

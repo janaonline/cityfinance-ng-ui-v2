@@ -39,13 +39,6 @@
   .col-pct {
     width: 140px;
   }
-
-  .col-action {
-    width: 72px;
-    min-width: 72px;
-    max-width: 72px;
-    white-space: nowrap;
-  }
 }
 
 // Reserves the exact footprint of the warning icon so a row with no alert doesn't shift width/
@@ -59,16 +52,6 @@
   text-align: right;
 }
 
-// !important on min-width overrides Material's global .mat-mdc-button-base { min-width: 64px }
-// which would otherwise win over this component-scoped class.
-.claim-ulb-row-btn {
-  width: 32px;
-  min-width: 32px !important;
-  height: 28px;
-  min-height: 28px;
-  padding: 0;
-  line-height: 1;
-}
 .claim-ulb-table-search {
   max-width: 320px;
 }
