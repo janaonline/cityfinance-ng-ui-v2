@@ -135,13 +135,34 @@
         <div class="flex-grow-1">
           <h2 class="oml-heading fw-bold mb-0">Office Memorandum</h2>
           <p class="small text-body-secondary mb-0" aria-live="polite">
-            @if (issued()) {
+            @if (issued() && !editable()) {
               <i class="bi bi-lock" aria-hidden="true"></i> {{ statusLabel[v.status] }} — read-only
             } @else {
               {{ saveText() }}
             }
           </p>
         </div>
+        <!-- Shared by the draft and the generated OM: recovering a failed save, and the reset. -->
+        @if (saveState() === 'conflict') {
+          <button mat-stroked-button type="button" class="cs-view-btn" (click)="load()">
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Reload
+          </button>
+        } @else if (saveState() === 'failed') {
+          <button mat-stroked-button type="button" class="cs-view-btn" (click)="flushDocument()">
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Retry save
+          </button>
+        }
+        @if (editable() && v.document) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="cs-view-btn"
+            [disabled]="resetting() || editsPending() || generating()"
+            (click)="confirmReset()"
+          >
+            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset to system draft
+          </button>
+        }
         @if (!issued()) {
           <span class="badge rounded-pill cs-tint">
             Required: {{ filledCount() }} of {{ requiredKeys().length }} filled
@@ -155,7 +176,7 @@
           >
             Next empty box <i class="bi bi-arrow-down" aria-hidden="true"></i>
           </button>
-          <span [matTooltip]="canGenerate() ? '' : 'Fill in the OM No. first'">
+          <span [matTooltip]="generateHint()">
             <button
               mat-flat-button
               type="button"
@@ -173,10 +194,24 @@
           </span>
         } @else {
           <div class="d-flex flex-wrap gap-2">
-            <button mat-stroked-button type="button" class="cs-view-btn" (click)="download()">
-              <i class="bi bi-download" aria-hidden="true"></i> Download OM (PDF)
-            </button>
-            <button mat-flat-button type="button" class="oml-primary" (click)="uploadSigned()">
+            <span [matTooltip]="editsPending() ? 'Waiting for your latest changes to save' : ''">
+              <button
+                mat-stroked-button
+                type="button"
+                class="cs-view-btn"
+                [disabled]="editsPending()"
+                (click)="download()"
+              >
+                <i class="bi bi-download" aria-hidden="true"></i> Download OM (PDF)
+              </button>
+            </span>
+            <button
+              mat-flat-button
+              type="button"
+              class="oml-primary"
+              [disabled]="editsPending()"
+              (click)="uploadSigned()"
+            >
               <i class="bi bi-upload" aria-hidden="true"></i>
               {{ v.status === 'SIGNED_UPLOADED' ? 'Replace signed OM' : 'Upload signed OM' }}
             </button>
@@ -184,7 +219,32 @@
         }
       </header>
       <div class="om-editor__body">
-        <app-om-document [content]="v.content" [editor]="editor()" (fieldCommitted)="onFieldCommitted($event)" />
+        @if (document(); as doc) {
+          @if (!issued() && editor(); as boxes) {
+            <!-- The No. and Dated boxes: shown in the text as locked chips, filled in here. -->
+            <div class="oml-boxes d-flex flex-wrap align-items-center gap-3 mb-2">
+              @for (field of v.fields; track field.key) {
+                <span class="d-inline-flex align-items-center gap-2">
+                  <span class="small fw-semibold">{{ field.label }}</span>
+                  <app-claim-letter-letter-field
+                    [field]="boxes.fields[field.key]"
+                    [control]="boxes.controls[field.key]"
+                    (committed)="onFieldCommitted($event)"
+                  ></app-claim-letter-letter-field>
+                </span>
+              }
+            </div>
+          }
+          <app-om-rich-editor
+            [document]="doc"
+            [values]="chipValues()"
+            [editable]="editable() && saveState() !== 'conflict' && !generating() && !resetting()"
+            (documentChange)="onDocumentChange($event)"
+            (blurred)="flushDocument()"
+          />
+        } @else {
+          <app-om-document [content]="v.content" [editor]="editor()" (fieldCommitted)="onFieldCommitted($event)" />
+        }
       </div>
     </mat-card>
   }

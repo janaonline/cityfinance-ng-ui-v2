@@ -17,7 +17,11 @@ const STEPS: readonly OmStep[] = [
   template: `
     <ol class="om-steps" aria-label="OM steps">
       @for (step of steps; track step.title; let i = $index) {
-        <li class="om-step" [class.om-step--current]="i + 1 === current()" [attr.aria-current]="i + 1 === current() ? 'step' : null">
+        <li
+          class="om-step"
+          [class.om-step--current]="i + 1 === current()"
+          [attr.aria-current]="i + 1 === current() ? 'step' : null"
+        >
           <span class="om-step__eyebrow">Step {{ i + 1 }}{{ i + 1 === current() ? ' — current' : '' }}</span>
           <span class="om-step__title">{{ step.title }}</span>
           <span class="om-step__note">{{ step.note }}</span>
