@@ -387,6 +387,21 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
       XLSX.utils.book_append_sheet(wb, styledSheet(rows), 'Year x statement x audit');
     }
 
+    // Pending files (unique - digitized - failed) per year and statement, for the audit type chosen on the page
+    const pending = this.pendingGrid();
+    if (pending) {
+      const line = (label: string, cells: Record<string, number | null | undefined>, sum: number | null) => ({
+        Year: label,
+        ...Object.fromEntries(d.docTypes.map((t) => [this.docTypeLabel(t.key), num(cells[t.key])])),
+        Total: num(sum),
+      });
+      const rows = [
+        ...pending.rows.map((r) => line(r.label, r.cells, r.sum)),
+        line('Total', pending.totals.cells, pending.totals.sum),
+      ];
+      XLSX.utils.book_append_sheet(wb, styledSheet(rows), `Pending (${this.auditLabel(this.pendingAudit()) || 'All'})`.slice(0, 31));
+    }
+
     // Sheet 3: digitized files per year and statement
     const yearRows = d.rows.map((r) => ({
       Year: r.year,
