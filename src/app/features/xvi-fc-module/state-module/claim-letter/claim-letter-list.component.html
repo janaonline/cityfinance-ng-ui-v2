@@ -109,8 +109,12 @@
                 <b>{{ eligibilitySummary.expectedUlbCount }}</b> eligible ULBs have been included in claim letters
                 submitted so far. <b>{{ eligibilitySummary.remainingUlbCount }}</b>
                 {{ eligibilitySummary.remainingUlbCount === 1 ? 'ULB is' : 'ULBs are' }} yet to be included in a claim
-                letter. You may include {{ eligibilitySummary.remainingUlbCount === 1 ? 'this ULB' : 'these ULBs' }} in
-                subsequent claim letters.
+                letter.
+                <!-- Only while another letter can still be started (the cap itself is not shown). -->
+                @if (eligibilitySummary.batchSlotsUsed < eligibilitySummary.batchSlotsMax) {
+                  You may include {{ eligibilitySummary.remainingUlbCount === 1 ? 'this ULB' : 'these ULBs' }} in
+                  subsequent claim letters.
+                }
               </span>
             </div>
           }
