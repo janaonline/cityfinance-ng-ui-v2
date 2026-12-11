@@ -9,6 +9,9 @@
         <button type="button" class="btn btn-light" (click)="refresh()" [disabled]="loading() || refreshing()">
           {{ refreshing() ? 'Recomputing…' : 'Refresh' }}
         </button>
+        <button type="button" class="btn btn-light" (click)="downloadDump()" [disabled]="loading() || !data()">
+          Download Excel dump
+        </button>
         <a class="btn btn-light" routerLink="/ocr/afs-digitization/list">Jobs</a>
       </div>
     </div>
@@ -259,9 +262,12 @@
               <th>Audit type</th>
               <th class="text-end">Total</th>
               <th class="text-end">Unique</th>
+              <th class="text-end">Unique pages</th>
               <th class="text-end">Digitized</th>
+              <th class="text-end">Pages digitized</th>
               <th class="text-end">% of unique</th>
               <th class="text-end">Failed</th>
+              <th class="text-end">Pages failed</th>
               <th class="text-end">Overall pass</th>
               <th class="text-end">Partial</th>
               <th class="text-end">Fail</th>
@@ -276,9 +282,12 @@
               <td>{{ auditLabel(r.auditType) }}</td>
               <td class="text-end">{{ show(r.total) }}</td>
               <td class="text-end">{{ show(r.unique) }}</td>
+              <td class="text-end">{{ show(r.uniquePages) }}</td>
               <td class="text-end">{{ show(r.digitized) }}</td>
+              <td class="text-end">{{ show(r.digitizedPages) }}</td>
               <td class="text-end">{{ digitizedShare(r.digitized, r.unique) }}</td>
               <td class="text-end" [class.text-muted]="!r.failed">{{ show(r.failed) }}</td>
+              <td class="text-end" [class.text-muted]="!r.failedPages">{{ show(r.failedPages) }}</td>
               <td class="text-end">{{ show(r.overall.pass) }}</td>
               <td class="text-end">{{ show(r.overall.partial) }}</td>
               <td class="text-end">{{ show(r.overall.fail) }}</td>
@@ -286,7 +295,7 @@
             </tr>
             } @empty {
             <tr>
-              <td colspan="12" class="text-center text-muted py-3">No rows for these filters.</td>
+              <td colspan="15" class="text-center text-muted py-3">No rows for these filters.</td>
             </tr>
             }
           </tbody>
@@ -296,9 +305,12 @@
               <td colspan="3">Total ({{ detailRows().length }} rows)</td>
               <td class="text-end">{{ show(detailTotals().total) }}</td>
               <td class="text-end">{{ show(detailTotals().unique) }}</td>
+              <td class="text-end">{{ show(detailTotals().uniquePages) }}</td>
               <td class="text-end">{{ show(detailTotals().digitized) }}</td>
+              <td class="text-end">{{ show(detailTotals().digitizedPages) }}</td>
               <td class="text-end">{{ digitizedShare(detailTotals().digitized, detailTotals().unique) }}</td>
               <td class="text-end">{{ show(detailTotals().failed) }}</td>
+              <td class="text-end">{{ show(detailTotals().failedPages) }}</td>
               <td class="text-end">{{ show(detailTotals().pass) }}</td>
               <td class="text-end">{{ show(detailTotals().partial) }}</td>
               <td class="text-end">{{ show(detailTotals().fail) }}</td>
