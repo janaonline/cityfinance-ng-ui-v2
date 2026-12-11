@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import type { Observable } from 'rxjs';
 import { MOHUA_ROLES_CONFIG } from '../shared/roles-teams-overview/roles-teams-overview.models';
 
 /**
@@ -151,6 +152,8 @@ export const MOHUA_ROUTES: Routes = [
         path: 'om-generation/letter/:claimLetterId',
         // Keeps "Generate OM" highlighted in the sidebar on the letter's page.
         data: { menuGroup: 'om-generation' },
+        // Waits for the last OM edit to save; asks before leaving if it could not.
+        canDeactivate: [(page: { canLeave(): Observable<boolean> }) => page.canLeave()],
         loadComponent: () =>
           import('./om-generation/om-letter/om-letter.component').then((m) => m.OmLetterComponent),
       },

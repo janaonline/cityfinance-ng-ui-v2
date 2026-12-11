@@ -94,18 +94,8 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     return rows()[index];
   }
 
-  function checkboxFor(ulbId: string): HTMLInputElement {
-    return rowFor(ulbId).query(By.css('[data-cy="claim-letter-ulb-picker-checkbox"]'))
-      .nativeElement as HTMLInputElement;
-  }
-
   function byCy(cy: string): HTMLElement | null {
     return (fixture.nativeElement as HTMLElement).querySelector(`[data-cy="${cy}"]`);
-  }
-
-  function clickWithShift(target: HTMLElement): void {
-    target.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
-    fixture.detectChanges();
   }
 
   // ─── Loading ─────────────────────────────────────────────────────────────────
@@ -223,201 +213,76 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     expect(component.page()).toBe(1);
   });
 
-  // ─── Disabled rows ────────────────────────────────────────────────────────────
+  // ─── Selection: every eligible ULB, chosen on load ────────────────────────────
 
-  it('disables an already-added ULB and an ineligible one, and leaves an eligible one selectable', () => {
-    expect(checkboxFor('ulb-2').disabled).toBe(true);
-    expect(checkboxFor('ulb-3').disabled).toBe(true);
-    expect(checkboxFor('ulb-1').disabled).toBe(false);
-
-    component.toggle(options[2]);
-    expect(component.isSelected('ulb-3')).toBe(false);
+  it('selects every eligible ULB not already in the table on load, leaving added and ineligible ones out', () => {
+    expect([...component.selectedUlbs().keys()]).toEqual(['ulb-1']);
+    expect(component.isSelected('ulb-2')).toBe(false); // already added
+    expect(component.isSelected('ulb-3')).toBe(false); // ineligible
   });
 
-  // ─── Selecting rows ───────────────────────────────────────────────────────────
-
-  it('confirms the selected ULBs in selection order', () => {
-    component.toggle(options[0]);
-    component.confirm();
-    expect(dialogRef.close).toHaveBeenCalledWith([options[0]]);
-  });
-
-  it('a row click toggles, and a checkbox click does not double-toggle through the row', () => {
-    rowFor('ulb-1').nativeElement.click();
-    expect(component.isSelected('ulb-1')).toBe(true);
-    checkboxFor('ulb-1').click();
-    expect(component.isSelected('ulb-1')).toBe(false);
-  });
-
-  it('shift-click ticks every selectable row between the last toggled row and this one', async () => {
-    const list = manyOptions(6);
-    list[2] = makeOption('m-2', 'ULB 02', { eligible: false, ineligibleReasonCode: 'X' });
-    await setup(list, { ...baseData, excludeUlbIds: ['m-3'] });
-
-    checkboxFor('m-1').click();
-    fixture.detectChanges();
-    clickWithShift(checkboxFor('m-5'));
-
-    // m-2 is ineligible and m-3 already added, so both are skipped.
-    expect([...component.selectedUlbs().keys()].sort()).toEqual(['m-1', 'm-4', 'm-5']);
-
-    // Shift-click on a ticked row unticks the range back to the new anchor.
-    clickWithShift(rowFor('m-4').nativeElement as HTMLElement);
-    expect([...component.selectedUlbs().keys()].sort()).toEqual(['m-1']);
-  });
-
-  it('never reaches rows on another page: a new page drops the shift-click anchor', async () => {
-    await setup(manyOptions(45));
-
-    checkboxFor('m-1').click();
-    fixture.detectChanges();
-    component.goToPage(2);
-    fixture.detectChanges();
-    clickWithShift(checkboxFor('m-25'));
-
-    // Only the clicked row: the anchor stayed on page 1.
-    expect([...component.selectedUlbs().keys()].sort()).toEqual(['m-1', 'm-25']);
-  });
-
-  it('a filter change drops the shift-click anchor too', async () => {
-    await setup(manyOptions(6));
-
-    checkboxFor('m-1').click();
-    fixture.detectChanges();
-    component.setEligibilityFilter('ELIGIBLE');
-    fixture.detectChanges();
-    clickWithShift(checkboxFor('m-4'));
-
-    expect([...component.selectedUlbs().keys()].sort()).toEqual(['m-1', 'm-4']);
-  });
-
-  it('stops a shift-click from selecting the text between rows, but leaves plain text selection alone', () => {
-    const row = rowFor('ulb-1').nativeElement as HTMLElement;
-    const shiftDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true, shiftKey: true });
-    const plainDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
-
-    row.dispatchEvent(shiftDown);
-    row.dispatchEvent(plainDown);
-
-    expect(shiftDown.defaultPrevented).toBe(true);
-    expect(plainDown.defaultPrevented).toBe(false);
-  });
-
-  // ─── Header checkbox and the select-all bar ───────────────────────────────────
-
-  function headerCheckbox(): HTMLInputElement {
-    return byCy('claim-letter-ulb-picker-select-page') as HTMLInputElement;
-  }
-
-  it('the header checkbox ticks and unticks the selectable rows on this page, and shows a partial state', () => {
-    component.toggle(options[0]);
-    fixture.detectChanges();
-    // Only Alpha is selectable here, so ticking it fills the page.
-    expect(headerCheckbox().checked).toBe(true);
-
-    headerCheckbox().click();
-    fixture.detectChanges();
-    expect(component.selectedCount()).toBe(0);
-    expect(headerCheckbox().checked).toBe(false);
-  });
-
-  it('shows the header checkbox as partly checked when only some page rows are ticked', async () => {
-    await setup(manyOptions(5));
-    component.toggle(component.allOptions()[0]);
-    fixture.detectChanges();
-    expect(headerCheckbox().indeterminate).toBe(true);
-    expect(headerCheckbox().checked).toBe(false);
-  });
-
-  it('disables the header checkbox when the page has nothing selectable', () => {
-    component.setEligibilityFilter('INELIGIBLE');
-    fixture.detectChanges();
-    expect(headerCheckbox().disabled).toBe(true);
-  });
-
-  it('after the page is ticked, offers every eligible ULB across pages, with an exact count', async () => {
+  it('selects eligible ULBs across every page, not only the first', async () => {
     const list = [
       ...manyOptions(45),
       makeOption('x-ineligible', 'ZZ Ineligible', { eligible: false, ineligibleReasonCode: 'X' }),
     ];
     await setup(list, { ...baseData, excludeUlbIds: ['m-44'] });
 
-    headerCheckbox().click();
-    fixture.detectChanges();
-    expect(component.selectedCount()).toBe(20);
-    expect(byCy('claim-letter-ulb-picker-select-all-bar')?.textContent).toContain(
-      'All 20 eligible ULBs on this page are selected.',
-    );
-
-    const selectAll = byCy('claim-letter-ulb-picker-select-all') as HTMLButtonElement;
-    expect(selectAll.textContent?.trim()).toBe('Select all 44 eligible ULBs');
-    selectAll.click();
-    fixture.detectChanges();
-
     expect(component.selectedCount()).toBe(44);
-    expect(component.isSelected('m-44')).toBe(false); // already added
+    expect(component.isSelected('m-30')).toBe(true);
+    expect(component.isSelected('m-44')).toBe(false);
     expect(component.isSelected('x-ineligible')).toBe(false);
-    expect(byCy('claim-letter-ulb-picker-select-all-bar')?.textContent).toContain('All 44 eligible ULBs are selected.');
-
-    const clear = byCy('claim-letter-ulb-picker-clear-selection') as HTMLButtonElement;
-    expect(clear.textContent?.trim()).toBe('Clear these 44');
-    clear.click();
-    fixture.detectChanges();
-    expect(component.selectedCount()).toBe(0);
   });
 
-  it('"Clear these N" clears only the matching set; "Clear all" clears the rest', fakeAsync(() => {
-    const north = manyOptions(25, 'n').map((o) => ({ ...o, ulbName: `North ${o.ulbName}` }));
-    const south = manyOptions(5, 's').map((o) => ({ ...o, ulbName: `South ${o.ulbName}` }));
-    component.allOptions.set([...north, ...south]);
-    component.toggle(south[0]);
-
-    component.search.setValue('north');
+  it('keeps the selection through search, filter and paging', fakeAsync(() => {
+    component.search.setValue('gamma');
     tick(150);
+    component.setEligibilityFilter('INELIGIBLE');
     fixture.detectChanges();
-    headerCheckbox().click();
-    fixture.detectChanges();
-    (byCy('claim-letter-ulb-picker-select-all') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(component.selectedCount()).toBe(26);
-
-    const clear = byCy('claim-letter-ulb-picker-clear-selection') as HTMLButtonElement;
-    expect(clear.textContent?.trim()).toBe('Clear these 25');
-    clear.click();
-    fixture.detectChanges();
-    expect([...component.selectedUlbs().keys()]).toEqual(['s-0']);
-
-    (byCy('claim-letter-ulb-picker-clear-all') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(component.selectedCount()).toBe(0);
-    expect(byCy('claim-letter-ulb-picker-clear-all')).toBeNull();
+    expect(component.selectedCount()).toBe(1);
   }));
 
-  it('select all follows the current search, and keeps earlier picks', fakeAsync(() => {
-    const north = manyOptions(25, 'n').map((o) => ({ ...o, ulbName: `North ${o.ulbName}` }));
-    const south = manyOptions(5, 's').map((o) => ({ ...o, ulbName: `South ${o.ulbName}` }));
-    component.allOptions.set([...north, ...south]);
-    component.toggle(south[0]);
+  it('confirms every selected ULB in the backend order', async () => {
+    await setup([makeOption('a', 'A'), makeOption('b', 'B', { eligible: false }), makeOption('c', 'C')], {
+      ...baseData,
+      excludeUlbIds: [],
+    });
+    component.confirm();
+    expect(dialogRef.close).toHaveBeenCalledWith([component.allOptions()[0], component.allOptions()[2]]);
+  });
 
-    component.search.setValue('north');
-    tick(150);
-    fixture.detectChanges();
-    headerCheckbox().click();
-    fixture.detectChanges();
+  it('re-selects after a retry', () => {
+    getUlbOptionsSpy.and.returnValue(of(makeResult([...options, makeOption('ulb-5', 'Epsilon ULB')])));
+    component.loadOptions();
+    expect([...component.selectedUlbs().keys()]).toEqual(['ulb-1', 'ulb-5']);
+  });
 
-    const selectAll = byCy('claim-letter-ulb-picker-select-all') as HTMLButtonElement;
-    expect(selectAll.textContent?.trim()).toBe('Select all 25 eligible ULBs matching "north"');
-    selectAll.click();
-
-    expect(component.selectedCount()).toBe(26);
-    expect(component.isSelected('s-0')).toBe(true);
-  }));
-
-  it('shows no bar when every selectable row fits on this page', () => {
-    component.toggle(options[0]);
-    fixture.detectChanges();
-    expect(component.selectAllBar()).toBeNull();
+  it('has no checkboxes, no select-all bar and no "Clear all", and a row click changes nothing', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('input[type="checkbox"]').length).toBe(0);
     expect(byCy('claim-letter-ulb-picker-select-all')).toBeNull();
+    expect(byCy('claim-letter-ulb-picker-clear-all')).toBeNull();
+
+    (rowFor('ulb-1').nativeElement as HTMLElement).click();
+    fixture.detectChanges();
+    expect(component.isSelected('ulb-1')).toBe(true);
+  });
+
+  it('marks a ULB already in the table as Added, and greys out the rows that will not be added', () => {
+    const added = rowFor('ulb-2').query(By.css('[data-cy="claim-letter-ulb-picker-added-badge"]'));
+    expect((added.nativeElement as HTMLElement).textContent?.trim()).toBe('Added');
+    expect((rowFor('ulb-2').nativeElement as HTMLElement).classList).toContain('text-muted');
+    expect((rowFor('ulb-3').nativeElement as HTMLElement).classList).toContain('text-muted');
+    expect((rowFor('ulb-1').nativeElement as HTMLElement).classList).not.toContain('text-muted');
+  });
+
+  it('highlights only the selected rows', () => {
+    const row = (ulbId: string) => rowFor(ulbId).nativeElement as HTMLElement;
+    expect(row('ulb-1').classList).toContain('claim-letter-ulb-picker-row-selected');
+    expect(row('ulb-1').getAttribute('aria-selected')).toBe('true');
+    expect(row('ulb-2').classList).not.toContain('claim-letter-ulb-picker-row-selected');
+    expect(row('ulb-3').classList).not.toContain('claim-letter-ulb-picker-row-selected');
+    expect(row('ulb-3').getAttribute('aria-selected')).toBe('false');
   });
 
   // ─── Footer ───────────────────────────────────────────────────────────────────
@@ -430,14 +295,8 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
         exemptionNotes: [{ label: 'SLB', status: 'UNDER_REVIEW' }],
       }),
     ]);
-    const countText = () => byCy('claim-letter-ulb-picker-selected-count')?.textContent ?? '';
-    expect(countText()).toContain('0 ULBs selected');
-    expect(byCy('claim-letter-ulb-picker-selected-total')).toBeNull();
 
-    component.selectAllInView();
-    fixture.detectChanges();
-
-    expect(countText()).toContain('2 ULBs selected');
+    expect(byCy('claim-letter-ulb-picker-selected-count')?.textContent).toContain('2 ULBs selected');
     expect(component.selectedTotalAmount()).toBe(1_50_00_000);
     expect(byCy('claim-letter-ulb-picker-selected-total')).not.toBeNull();
     expect(byCy('claim-letter-ulb-picker-under-review-count')?.textContent?.trim()).toBe(
@@ -445,52 +304,37 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     );
   });
 
-  it('Add selected ULBs is disabled at zero selections, and confirm runs once', () => {
-    const confirmButton = () => byCy('claim-letter-ulb-picker-confirm') as HTMLButtonElement;
-    expect(confirmButton().disabled).toBe(true);
-
-    component.toggle(options[0]);
-    fixture.detectChanges();
-    expect(confirmButton().disabled).toBe(false);
+  it('shows the count in the Add selected ULBs button, and confirm runs once', () => {
+    const confirmButton = byCy('claim-letter-ulb-picker-confirm') as HTMLButtonElement;
+    expect(confirmButton.textContent?.replace(/\s+/g, ' ').trim()).toBe('Add selected ULBs (1)');
+    expect(confirmButton.disabled).toBe(false);
 
     component.confirm();
     component.confirm();
     expect(dialogRef.close).toHaveBeenCalledTimes(1);
   });
 
+  it('disables Add selected ULBs when every eligible ULB is already in the table', async () => {
+    await setup(options, { ...baseData, excludeUlbIds: ['ulb-1', 'ulb-2'] });
+    const confirmButton = byCy('claim-letter-ulb-picker-confirm') as HTMLButtonElement;
+    expect(byCy('claim-letter-ulb-picker-selected-count')?.textContent).toContain('0 ULBs selected');
+    expect(confirmButton.disabled).toBe(true);
+    expect(confirmButton.textContent?.trim()).toBe('Add selected ULBs');
+
+    component.confirm();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
   it('cancel and the close icon return no result', () => {
-    component.toggle(options[0]);
     fixture.debugElement.query(By.css('button[aria-label="Close dialog"]')).nativeElement.click();
     expect(dialogRef.close).toHaveBeenCalledWith(undefined);
   });
 
   // ─── Final batch note ─────────────────────────────────────────────────────────
 
-  it('on the last draft, notes the eligible ULBs not yet added and the ineligible ones in no claim letter', async () => {
+  it('on the last draft, notes the ineligible ULBs in no claim letter, counting the selected ones as added', async () => {
     const inBatch = makeOption('ulb-4', 'Delta ULB', { eligible: false, claimedInBatch: { batchNumber: 1 } });
     await setup([...options, inBatch], { ...baseData, isFinalBatch: true });
-
-    expect(byCy('claim-letter-ulb-picker-final-batch-note')?.textContent?.trim()).toBe(
-      'This is the last draft for this installment, so it can be submitted only when every ULB is in a claim ' +
-        'letter: 1 eligible ULB is not yet added, and 1 ineligible ULB is in no claim letter.',
-    );
-  });
-
-  it('with the last-letter rule switched off, says the ULBs left out lose their place instead', async () => {
-    await setup(options, { ...baseData, isFinalBatch: true, lastLetterNeedsAllUlbs: false });
-
-    expect(byCy('claim-letter-ulb-picker-final-batch-note')?.textContent?.trim()).toBe(
-      'This is the last place for this installment. ULBs you leave out will have no claim letter for this ' +
-        'installment unless a letter is returned: 1 eligible ULB is not yet added, and 1 ineligible ULB is in no ' +
-        'claim letter.',
-    );
-  });
-
-  it('counts a ULB ticked here as added in the final batch note', async () => {
-    await setup(options, { ...baseData, isFinalBatch: true });
-
-    component.toggle(options[0]);
-    fixture.detectChanges();
 
     expect(byCy('claim-letter-ulb-picker-final-batch-note')?.textContent?.trim()).toBe(
       'This is the last draft for this installment, so it can be submitted only when every ULB is in a claim ' +
@@ -498,10 +342,16 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     );
   });
 
+  it('with the last-letter rule switched off, shows no note (TS-1540)', async () => {
+    await setup(options, { ...baseData, isFinalBatch: true, lastLetterNeedsAllUlbs: false });
+
+    expect(byCy('claim-letter-ulb-picker-final-batch-note')).toBeNull();
+  });
+
   it('shows no final batch note on other batches, or when nothing is left out', async () => {
     expect(byCy('claim-letter-ulb-picker-final-batch-note')).toBeNull();
 
-    await setup([options[1]], { ...baseData, isFinalBatch: true });
+    await setup(options.slice(0, 2), { ...baseData, isFinalBatch: true });
     expect(byCy('claim-letter-ulb-picker-final-batch-note')).toBeNull();
   });
 
@@ -531,7 +381,7 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
       claimedInBatch,
     });
 
-  it('shows "In Batch #N" for a ULB in another batch, unselectable and named in its checkbox label', async () => {
+  it('shows "In Batch #N" for a ULB in another batch, and leaves it out of the selection', async () => {
     await setup([claimedOption({ batchNumber: 2 })]);
     const row = rowFor('ulb-9');
 
@@ -539,8 +389,7 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     expect((badge.nativeElement as HTMLElement).textContent?.trim()).toBe('In Batch #2');
     expect(badge.injector.get(MatTooltip).message).toBe('Already in Claim Batch #2');
     expect((row.nativeElement as HTMLElement).textContent).not.toContain('Ineligible');
-    expect(checkboxFor('ulb-9').disabled).toBeTrue();
-    expect(checkboxFor('ulb-9').getAttribute('aria-label')).toBe('Bicholim Municipality is already in Batch #2');
+    expect(component.isSelected('ulb-9')).toBeFalse();
   });
 
   it('says "In another batch" when the batch number is unknown', async () => {
@@ -550,30 +399,18 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     expect(badge.injector.get(MatTooltip).message).toBe('Already in another claim batch');
   });
 
-  it('keeps the "Ineligible" badge and label for a ULB that is not in another batch', () => {
+  it('keeps the "Ineligible" badge for a ULB that is not in another batch', () => {
     expect(rowFor('ulb-3').query(By.css('[data-cy="claim-letter-ulb-picker-claimed-badge"]'))).toBeNull();
     expect((rowFor('ulb-3').nativeElement as HTMLElement).textContent).toContain('Ineligible');
-    expect(checkboxFor('ulb-3').getAttribute('aria-label')).toBe('Gamma ULB cannot be selected');
   });
 
-  it('shows both tips on one line above the table, with its info icon, and none below it', () => {
+  it('shows one tips line above the table, with its info icon, and no Shift+click tip', () => {
     const tips = byCy('claim-letter-ulb-picker-tips');
     expect(tips?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Tips: hover a status pill for details \u00b7 Shift+click to select a range',
+      'Every loaded eligible ULB not yet in this claim letter is selected · hover a status pill for details',
     );
     expect(tips?.querySelector('i.bi-info-circle')).not.toBeNull();
-    expect(byCy('claim-letter-ulb-picker-select-all-bar')?.contains(tips)).toBeTrue();
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Tip: hold Shift');
-  });
-
-  it('gives the tips line over to the select-all offer once the page is ticked', async () => {
-    await setup(manyOptions(45));
-
-    (byCy('claim-letter-ulb-picker-select-page') as HTMLInputElement).click();
-    fixture.detectChanges();
-
-    expect(byCy('claim-letter-ulb-picker-tips')).toBeNull();
-    expect(byCy('claim-letter-ulb-picker-select-all')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Shift+click');
   });
 
   it('centres the Eligibility header and its badges', () => {

@@ -107,15 +107,10 @@ function sameAsSaved(
   );
 }
 
-/** The last draft with the rule switched off: what submitting without the remaining ULBs means. No place count: the
- *  cap can be lowered below the letters already open. */
+/** The last draft with the rule switched off: the ULBs it leaves out, repeated in the submit dialog. No place count:
+ *  the cap is not shown to the State (TS-1540). */
 function ulbsLeftOutWarning(leftOut: number): string {
-  const one = leftOut === 1;
-  return (
-    `${leftOut} ${one ? 'ULB is' : 'ULBs are'} in no claim letter. Every place for this installment is in use, so if ` +
-    `you submit without ${one ? 'it, it' : 'them, they'} will have no place for this installment unless a letter is ` +
-    'returned.'
-  );
+  return `${leftOut} ${leftOut === 1 ? 'ULB is' : 'ULBs are'} yet to be included in a claim letter.`;
 }
 
 function submitConfirm(
@@ -552,14 +547,11 @@ export class ClaimLetterDetailComponent implements OnInit {
 
     let totalInstallmentAllocation: number;
     let remainingAfterThisBatch: number;
-    let slotsRemaining: number;
 
     if (this.isCreateMode) {
       const financialOverview = overview.financialOverview;
       totalInstallmentAllocation = financialOverview.totalInstallmentAllocation;
       remainingAfterThisBatch = financialOverview.availableToClaim - liveClaimedTotal;
-      // Places left once this new letter takes one (slot numbers can be out of order after a return).
-      slotsRemaining = overview.nextBatchNumber !== null ? overview.batchSlotsMax - overview.batchSlotsUsed - 1 : 0;
     } else {
       const claim = this.claim();
       if (!claim) return [];
@@ -572,7 +564,6 @@ export class ClaimLetterDetailComponent implements OnInit {
       totalInstallmentAllocation = total;
       remainingAfterThisBatch =
         total - totalAlreadyAcknowledged - totalClaimInProgress - totalClaimInDraft - liveClaimedTotal;
-      slotsRemaining = overview.batchSlotsMax - overview.batchSlotsUsed;
     }
 
     return buildBatchNarrative({
@@ -581,7 +572,6 @@ export class ClaimLetterDetailComponent implements OnInit {
       liveClaimedTotal,
       totalInstallmentAllocation,
       remainingAfterThisBatch,
-      slotsRemaining,
       installment: CLAIM_LETTER_INSTALLMENT,
       formatAmount: (value) => this.amountDisplay.format(value, 'auto'),
     });

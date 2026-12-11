@@ -178,7 +178,6 @@ describe('buildBatchNarrative', () => {
     liveClaimedTotal: 0,
     totalInstallmentAllocation: 25,
     remainingAfterThisBatch: 25,
-    slotsRemaining: 2,
     installment: 1 as const,
     formatAmount: (value: number) => `${value} Cr.`,
   };
@@ -202,18 +201,8 @@ describe('buildBatchNarrative', () => {
     expect(narrative[0]).toBe('This batch includes 2 of 10 eligible ULBs (20.0%).');
     expect(narrative[1]).toContain('Installment 2 allocation');
     expect(narrative[1]).toContain('20.0%'); // 5 / 25
-    expect(narrative[2]).toContain('20 Cr.');
-    expect(narrative[2]).toContain('2 more batches');
-  });
-
-  it('uses singular "batch" when exactly one slot remains', () => {
-    const narrative = buildBatchNarrative({ ...baseInput, rowCount: 1, slotsRemaining: 1 });
-    expect(narrative[2]).toContain('1 more batch.');
-  });
-
-  it('never shows a negative slot count when none remain', () => {
-    const narrative = buildBatchNarrative({ ...baseInput, rowCount: 1, slotsRemaining: -1 });
-    expect(narrative[2]).toContain('0 more batches');
+    // TS-1540: no count of the batches left (the claim letter limit is not shown to the State).
+    expect(narrative[2]).toBe('20 Cr. of the allocation will remain unclaimed after this batch.');
   });
 
   it('avoids divide-by-zero when expectedUlbCount or totalInstallmentAllocation is 0', () => {
