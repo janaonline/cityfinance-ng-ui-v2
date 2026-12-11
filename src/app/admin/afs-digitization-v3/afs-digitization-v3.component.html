@@ -14,6 +14,12 @@
           <mat-option [value]="o.value">{{ o.label }}</mat-option>
           }
         </mat-select>
+        @if (errorTypeDraft.length) {
+        <button type="button" matSuffix class="btn btn-sm border-0 p-0 me-2 text-muted" aria-label="Clear error filter"
+          matTooltip="Clear" (click)="errorTypeDraft = []; $event.stopPropagation()">
+          <i class="bi bi-x-lg"></i>
+        </button>
+        }
       </mat-form-field>
     </app-afs-filter>
 
