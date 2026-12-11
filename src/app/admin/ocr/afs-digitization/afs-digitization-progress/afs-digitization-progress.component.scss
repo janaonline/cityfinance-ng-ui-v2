@@ -41,6 +41,17 @@
 
 .progress-table {
   font-variant-numeric: tabular-nums;
+
+  thead th {
+    background: #1e3a8a;
+    color: #fff;
+    border-color: #1e3a8a;
+  }
+}
+
+// Section titles
+.progress-page h2 {
+  color: #1e3a8a;
 }
 
 .detail-scroll {
@@ -51,7 +62,6 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background: #fff;
     white-space: nowrap;
   }
 }

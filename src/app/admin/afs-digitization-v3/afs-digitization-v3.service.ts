@@ -5,6 +5,9 @@ import { environment } from '../../../environments/environment';
 
 export type DigitizationV3Status = 'not-digitized' | 'queued' | 'processing' | 'digitized' | 'failed';
 
+/** Failure category of a failed file; 'other' = none of the named ones */
+export type DigitizationV3ErrorType = 'exhausted' | 'no_table' | 'recitation' | 'invalid_json' | 'illegal_character' | 'other';
+
 export interface DigitizationV3Segment {
   docType: string;
   startPage: number;
@@ -201,6 +204,7 @@ export interface DigitizationV3Query {
   ulbId?: string[];
   populationCategory?: string;
   digitizationV3Status?: DigitizationV3Status;
+  errorType?: DigitizationV3ErrorType[];
   isConsolidated?: boolean;
   isMismatch?: boolean;
   /** Enqueue only: also queue files that are already digitized */

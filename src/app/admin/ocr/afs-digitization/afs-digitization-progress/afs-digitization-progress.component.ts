@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import type { ChartDataset, LegendItem } from 'chart.js';
 import Chart from 'chart.js/auto';
 import { finalize } from 'rxjs';
+import * as XLSX from 'xlsx-js-style';
 import { MaterialModule } from '../../../../material.module';
 import { docTypeShort } from '../../doc-type-short';
 import { AfsAuditMetrics, AfsAuditYearDocTypeMetrics, AfsProgress } from '../afs-digitization-models';
@@ -33,9 +34,12 @@ interface MetricRow {
 const METRIC_ROWS: MetricRow[] = [
   { label: 'Total PDFs', value: (m) => m.total },
   { label: 'Unique PDFs', value: (m) => m.unique },
+  { label: 'Unique PDF pages', value: (m) => m.uniquePages },
   { label: 'Digitized', value: (m) => m.digitized },
+  { label: 'Pages digitized', value: (m) => m.digitizedPages },
   { label: 'Digitized of unique (%)', value: (m) => (m.unique ? round1((m.digitized / m.unique) * 100) : null) },
   { label: 'Failed', value: (m) => m.failed },
+  { label: 'Pages failed', value: (m) => m.failedPages },
   { label: 'Overall pass', value: (m) => m.overall.pass },
   { label: 'Overall partial', value: (m) => m.overall.partial },
   { label: 'Overall fail', value: (m) => m.overall.fail },
@@ -47,6 +51,24 @@ const METRIC_ROWS: MetricRow[] = [
   { label: 'Arithmetic skipped', value: (m) => m.scores.arithmeticSkipped },
   { label: 'Doc mismatches', value: (m) => m.scores.mismatches },
 ];
+
+/** A sheet from row objects, with the header row in the dashboard's blue (white bold text) and sized columns. */
+function styledSheet(rows: Record<string, unknown>[]): XLSX.WorkSheet {
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const headers = Object.keys(rows[0] ?? {});
+  headers.forEach((h, c) => {
+    const cell = ws[XLSX.utils.encode_cell({ r: 0, c })];
+    if (cell) {
+      cell.s = {
+        font: { bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { patternType: 'solid', fgColor: { rgb: '1E3A8A' } },
+        alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+      };
+    }
+  });
+  ws['!cols'] = headers.map((h) => ({ wch: Math.max(12, h.length + 2) }));
+  return ws;
+}
 
 const AUDIT_LABELS: Record<string, string> = { audited: 'Audited', unAudited: 'Un-audited' };
 
@@ -132,6 +154,39 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     }
     return { rows: [...byYear.values()].sort((a, b) => a.label.localeCompare(b.label)), totals };
   });
+
+  /** Audit type of the pending table ('' = both). Audited by default. */
+  readonly pendingAudit = signal('audited');
+
+  /**
+   * Year x statement table of files still to digitize: unique PDFs - digitized - failed (never below 0). A cell is null
+   * where the unique count is not known yet (no uniqueness baseline); null until the detailed metrics are computed.
+   */
+  readonly pendingGrid = computed<{
+    rows: { label: string; cells: Record<string, number | null | undefined>; sum: number | null }[];
+    totals: { cells: Record<string, number | null | undefined>; sum: number | null };
+  } | null>(() => {
+    const cells = this.data()?.auditYearDocTypeMetrics;
+    if (!cells) return null;
+    const add = (a: number | null | undefined, b: number | null) => (a === undefined ? b : a === null || b === null ? null : a + b);
+    const byYear = new Map<string, { label: string; cells: Record<string, number | null | undefined>; sum: number | null }>();
+    const totals: { cells: Record<string, number | null | undefined>; sum: number | null } = { cells: {}, sum: 0 };
+    for (const c of cells) {
+      if (this.pendingAudit() && c.auditType !== this.pendingAudit()) continue;
+      const pending = c.unique === null ? null : Math.max(0, c.unique - c.digitized - c.failed);
+      const row = byYear.get(c.year) ?? { label: c.year, cells: {}, sum: 0 };
+      row.cells[c.docType] = add(row.cells[c.docType], pending);
+      row.sum = add(row.sum, pending);
+      totals.cells[c.docType] = add(totals.cells[c.docType], pending);
+      totals.sum = add(totals.sum, pending);
+      byYear.set(c.year, row);
+    }
+    return { rows: [...byYear.values()].sort((a, b) => a.label.localeCompare(b.label)), totals };
+  });
+
+  onPendingAudit(event: Event): void {
+    this.pendingAudit.set((event.target as HTMLSelectElement).value);
+  }
 
   /** "59 / 70", or just "59" where the total is not known or hidden. */
   gridText(c: GridCell | undefined): string {
@@ -235,8 +290,11 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     return {
       total: sum((r) => r.total),
       unique: sum((r) => r.unique),
+      uniquePages: sum((r) => r.uniquePages),
       digitized: sum((r) => r.digitized),
+      digitizedPages: sum((r) => r.digitizedPages),
       failed: sum((r) => r.failed),
+      failedPages: sum((r) => r.failedPages),
       pass: sum((r) => r.overall.pass),
       partial: sum((r) => r.overall.partial),
       fail: sum((r) => r.overall.fail),
@@ -288,6 +346,72 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
         next: () => this.load(),
         error: () => this.error.set('Could not recompute metrics.'),
       });
+  }
+
+  /** "Download dump": the dashboard's tables (with page counts) as an Excel workbook, from the data already loaded. */
+  downloadDump(): void {
+    const d = this.data();
+    if (!d) return;
+    const wb = XLSX.utils.book_new();
+    const num = (v: number | null | undefined) => (v === null || v === undefined ? '' : v);
+
+    // Sheet 1: audited / un-audited / all, one row per metric
+    if (d.auditTypeMetrics) {
+      const a = d.auditTypeMetrics;
+      const rows = METRIC_ROWS.map((m) => ({
+        Metric: m.label,
+        ...Object.fromEntries(this.auditColumns.map((c) => [c.label, num(m.value(a[c.key]))])),
+      }));
+      XLSX.utils.book_append_sheet(wb, styledSheet(rows), 'Audit type');
+    }
+
+    // Sheet 2: year x statement x audit type
+    if (d.auditYearDocTypeMetrics) {
+      const rows = d.auditYearDocTypeMetrics.map((r) => ({
+        Year: r.year,
+        Statement: this.docTypeLabel(r.docType),
+        'Audit type': this.auditLabel(r.auditType),
+        'Total PDFs': num(r.total),
+        'Unique PDFs': num(r.unique),
+        'Unique pages': num(r.uniquePages),
+        Digitized: r.digitized,
+        'Pages digitized': r.digitizedPages,
+        'Digitized of unique (%)': r.unique ? round1((r.digitized / r.unique) * 100) : '',
+        Failed: r.failed,
+        'Pages failed': r.failedPages,
+        'Overall pass': r.overall.pass,
+        'Overall partial': r.overall.partial,
+        'Overall fail': r.overall.fail,
+        'Avg accuracy (%)': num(r.scores.avgAccuracy),
+      }));
+      XLSX.utils.book_append_sheet(wb, styledSheet(rows), 'Year x statement x audit');
+    }
+
+    // Pending files (unique - digitized - failed) per year and statement, for the audit type chosen on the page
+    const pending = this.pendingGrid();
+    if (pending) {
+      const line = (label: string, cells: Record<string, number | null | undefined>, sum: number | null) => ({
+        Year: label,
+        ...Object.fromEntries(d.docTypes.map((t) => [this.docTypeLabel(t.key), num(cells[t.key])])),
+        Total: num(sum),
+      });
+      const rows = [
+        ...pending.rows.map((r) => line(r.label, r.cells, r.sum)),
+        line('Total', pending.totals.cells, pending.totals.sum),
+      ];
+      XLSX.utils.book_append_sheet(wb, styledSheet(rows), `Pending (${this.auditLabel(this.pendingAudit()) || 'All'})`.slice(0, 31));
+    }
+
+    // Sheet 3: digitized files per year and statement
+    const yearRows = d.rows.map((r) => ({
+      Year: r.year,
+      ...Object.fromEntries(d.docTypes.map((t) => [this.docTypeLabel(t.key), r.counts[t.key] ?? 0])),
+      Total: r.total,
+      Pages: r.pages,
+    }));
+    XLSX.utils.book_append_sheet(wb, styledSheet(yearRows), 'By year');
+
+    XLSX.writeFile(wb, `afs_digitization_dashboard_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`);
   }
 
   onChartGroupBy(event: Event): void {
