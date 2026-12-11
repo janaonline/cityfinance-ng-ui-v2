@@ -247,15 +247,8 @@
     @if (finalBatchIncomplete()) {
       <div class="alert alert-danger small mt-2" data-cy="claim-letter-final-batch-blocked">
         <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
-        {{ claim()?.remainingUlbCount }} ULB(s) are in no claim letter yet. This is the last draft and all
-        {{ eligibilityOverview()?.batchSlotsMax }} places for this installment are in use, so every ULB must be in a
-        claim letter before you can submit it.
-      </div>
-    }
-
-    @if (finalBatchLeavesUlbsOutWarning(); as warning) {
-      <div class="alert alert-warning small mt-2" data-cy="claim-letter-final-batch-leaves-ulbs">
-        <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ warning }}
+        {{ claim()?.remainingUlbCount }} ULB(s) are in no claim letter yet. This is the last draft, so every ULB must be
+        in a claim letter before you can submit it.
       </div>
     }
 
