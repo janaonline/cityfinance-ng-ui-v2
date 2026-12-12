@@ -93,6 +93,13 @@ export class AfsDigitizationListComponent implements OnInit {
     { value: 'ocr', label: 'OCR tool' },
   ];
 
+  readonly ocrEngineOptions = [
+    { value: '', label: 'All' },
+    { value: 'textract', label: 'Textract' },
+    { value: 'sarvam', label: 'Sarvam' },
+    { value: 'gemini', label: 'Gemini' },
+  ];
+
   readonly assessmentOptions = [
     { value: '', label: 'All' },
     { value: 'PASS', label: 'Pass' },
@@ -112,7 +119,6 @@ export class AfsDigitizationListComponent implements OnInit {
     { value: 'mismatch', label: 'Mismatch' },
   ];
   readonly errorTypeOptions = [
-    { value: '', label: 'All' },
     { value: 'exhausted', label: 'Exhausted' },
     { value: 'no_table', label: 'No table' },
     { value: 'recitation', label: 'Recitation' },
@@ -132,6 +138,7 @@ export class AfsDigitizationListComponent implements OnInit {
   readonly filterForm = this.fb.nonNullable.group({
     status: [''],
     source: [''],
+    ocrEngine: [''],
     filename: [''],
     ulbName: [''],
     batchId: [''],
@@ -141,7 +148,7 @@ export class AfsDigitizationListComponent implements OnInit {
     overall: [''],
     arithmetic: [''],
     docMatch: [''],
-    errorType: [''],
+    errorType: this.fb.nonNullable.control<string[]>([]),
     accuracy: [''],
     confidence: [''],
     dateFrom: this.fb.control<Date | null>(null),
@@ -188,6 +195,7 @@ export class AfsDigitizationListComponent implements OnInit {
     this.filterForm.reset({
       status: '',
       source: '',
+      ocrEngine: '',
       filename: '',
       ulbName: '',
       batchId: '',
@@ -197,7 +205,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall: '',
       arithmetic: '',
       docMatch: '',
-      errorType: '',
+      errorType: [],
       accuracy: '',
       confidence: '',
       dateFrom: null,
@@ -543,6 +551,7 @@ export class AfsDigitizationListComponent implements OnInit {
     return {
       status: f.status || undefined,
       source: f.source || undefined,
+      ocr_engine: (f.ocrEngine || undefined) as DigitizationOcrEngine | undefined,
       filename: f.filename.trim() || undefined,
       ulb_name: f.ulbName.trim() || undefined,
       batch_id: f.batchId.trim() || undefined,
@@ -552,7 +561,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall_assessment: f.overall || undefined,
       arithmetic_assessment: f.arithmetic || undefined,
       doc_match: f.docMatch || undefined,
-      error_type: f.errorType || undefined,
+      error_type: f.errorType.length ? f.errorType : undefined,
       ...scoreBounds(f.accuracy, 'accuracy'),
       ...scoreBounds(f.confidence, 'confidence'),
       sort_order: this.sortOrder(),

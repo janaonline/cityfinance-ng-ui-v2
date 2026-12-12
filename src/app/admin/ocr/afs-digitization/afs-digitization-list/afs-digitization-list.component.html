@@ -61,8 +61,17 @@
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Error</mat-label>
-          <mat-select formControlName="errorType">
+          <mat-select formControlName="errorType" multiple>
             @for (opt of errorTypeOptions; track opt.value) {
+            <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>OCR Engine</mat-label>
+          <mat-select formControlName="ocrEngine">
+            @for (opt of ocrEngineOptions; track opt.value) {
             <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
             }
           </mat-select>
