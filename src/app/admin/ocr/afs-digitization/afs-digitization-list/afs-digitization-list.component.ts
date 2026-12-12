@@ -515,6 +515,59 @@ export class AfsDigitizationListComponent implements OnInit {
       });
   }
 
+  readonly deletingJobId = signal<string | null>(null);
+  readonly bulkDeleting = signal(false);
+
+  /** True once at least one filter is set; the API refuses a bulk delete with none. */
+  get hasActiveFilter(): boolean {
+    const { sort_order, ...filters } = this.buildFilterParams();
+    return Object.values(filters).some((v) => v !== undefined && v !== '');
+  }
+
+  /** Soft-deletes every job matching the filters (queued / processing ones are skipped by the API). */
+  bulkDeleteFiltered(): void {
+    if (this.bulkDeleting() || !this.hasActiveFilter) return;
+    const message = `Delete all jobs matching the current filters (${this.totalItems} shown)? Queued and processing jobs are skipped. They will be hidden from the list and metrics.`;
+    if (!window.confirm(message)) return;
+    this.bulkDeleting.set(true);
+    this.digitizationService
+      .bulkDeleteDigitizationJobs(this.buildFilterParams())
+      .pipe(finalize(() => this.bulkDeleting.set(false)))
+      .subscribe({
+        next: ({ deleted }) => {
+          this.utilityService.swalPopup('Jobs deleted', `${deleted} job(s) deleted.`, 'success');
+          this.pageIndex = 0;
+          this.loadJobs();
+        },
+        error: (err) => {
+          this.utilityService.swalPopup(
+            'Delete failed',
+            err?.error?.detail || err?.error?.message || 'Please try again.',
+            'error',
+          );
+        },
+      });
+  }
+
+  deleteJob(row: DigitizationListRow): void {
+    if (this.deletingJobId()) return;
+    if (!window.confirm(`Delete job for "${row.filename}"? It will be hidden from the list and metrics.`)) return;
+    this.deletingJobId.set(row.jobId);
+    this.digitizationService
+      .deleteDigitizationJob(row.jobId)
+      .pipe(finalize(() => this.deletingJobId.set(null)))
+      .subscribe({
+        next: () => this.loadJobs(),
+        error: (err) => {
+          this.utilityService.swalPopup(
+            'Delete failed',
+            err?.error?.detail || err?.error?.message || 'Please try again.',
+            'error',
+          );
+        },
+      });
+  }
+
   regenerateExcel(row: DigitizationListRow): void {
     if (this.regeneratingJobId()) return;
     this.regeneratingJobId.set(row.jobId);

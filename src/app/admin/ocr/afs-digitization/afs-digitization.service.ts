@@ -183,6 +183,21 @@ export class AfsDigitizationService {
     );
   }
 
+  /** Bulk soft delete of every job matching the list filters (at least one filter is required). */
+  bulkDeleteDigitizationJobs(filters: Parameters<AfsDigitizationService['dumpDigitizationJobs']>[0]) {
+    const params: Record<string, string | number | string[]> = {};
+    for (const [key, value] of Object.entries(filters ?? {})) {
+      if (key === 'sort_order' || value === undefined || value === '' || (Array.isArray(value) && !value.length)) continue;
+      params[key] = value as string | number | string[];
+    }
+    return this.http.delete<{ deleted: number }>(environment.api.url3 + 'afs-digitization/jobs', { params });
+  }
+
+  /** Soft delete: the job is hidden everywhere but kept in the database. */
+  deleteDigitizationJob(jobId: string) {
+    return this.http.delete<void>(environment.api.url3 + `afs-digitization/jobs/${jobId}`);
+  }
+
   updateDigitizationJobNotes(jobId: string, notes: string | null) {
     return this.http.patch<DigitizationJobStatusResponse>(
       environment.api.url3 + `afs-digitization/jobs/${jobId}/notes`,

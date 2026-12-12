@@ -28,13 +28,13 @@
           <button type="button" mat-icon-button [disabled]="loading()" (click)="refresh()" title="Refresh">
             <mat-icon>refresh</mat-icon>
           </button>
-          <button type="button" mat-icon-button [disabled]="loading() || bulkRerunning() || !canBulkRerunArithmetic"
-            (click)="bulkRerunFailedArithmetic()"
-            title="Re-run arithmetic for jobs matching the filters (failed arithmetic only, one retry each). Filter by batch, ULB, year or document type first.">
-            @if (bulkRerunning()) {
+          <button type="button" mat-icon-button [disabled]="loading() || bulkDeleting() || !hasActiveFilter || !totalItems"
+            (click)="bulkDeleteFiltered()"
+            title="Delete all jobs matching the filters (e.g. Error = Exhausted). Set at least one filter first.">
+            @if (bulkDeleting()) {
             <mat-icon>hourglass_empty</mat-icon>
             } @else {
-            <mat-icon>replay</mat-icon>
+            <mat-icon>delete_sweep</mat-icon>
             }
           </button>
           <button type="button" mat-icon-button [disabled]="loading() || exporting()" (click)="exportToExcel()"
@@ -513,6 +513,13 @@
                     <mat-icon [class.spin-icon]="redigitizingJobId() === row.jobId">{{ redigitizingJobId() === row.jobId
                       ? 'hourglass_empty' : 'restart_alt' }}</mat-icon>
                     <span>Redigitize</span>
+                  </button>
+                  }
+                  @if (row.status === 'completed' || row.status === 'failed') {
+                  <button mat-menu-item [disabled]="deletingJobId() === row.jobId" (click)="deleteJob(row)"
+                    title="Hide this job from the list and metrics (kept in the database)">
+                    <mat-icon>delete</mat-icon>
+                    <span>Delete</span>
                   </button>
                   }
                 </mat-menu>
