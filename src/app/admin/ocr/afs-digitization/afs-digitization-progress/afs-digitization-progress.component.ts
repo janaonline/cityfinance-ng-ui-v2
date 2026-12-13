@@ -351,6 +351,33 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     return rows.reduce((best, r) => (!best || r.total > best.total ? r : best), rows[0]);
   });
 
+  /**
+   * Total unique PDFs split into digitized / failed / pending for the chosen audit type; null until the detailed
+   * metrics are computed or while the unique count is not known. Pending = total - digitized - failed (never below 0),
+   * as in the pending table.
+   */
+  readonly overall = computed(() => {
+    const cells = this.data()?.auditYearDocTypeMetrics;
+    if (!cells) return null;
+    let total = 0;
+    let digitized = 0;
+    let failed = 0;
+    for (const c of cells) {
+      if (this.summaryAudit() && c.auditType !== this.summaryAudit()) continue;
+      if (c.unique === null) return null;
+      total += c.unique;
+      digitized += c.digitized;
+      failed += c.failed;
+    }
+    const pending = Math.max(0, total - digitized - failed);
+    const share = (n: number) => (total ? (n / total) * 100 : 0);
+    const d = share(digitized);
+    const f = d + share(failed);
+    // conic-gradient stops: digitized (green), failed (red), pending (grey)
+    const gradient = `conic-gradient(#22c55e 0 ${d}%, #ef4444 ${d}% ${f}%, #e5e7eb ${f}% 100%)`;
+    return { total, digitized, failed, pending, gradient };
+  });
+
   onSummaryAudit(event: Event): void {
     this.summaryAudit.set((event.target as HTMLSelectElement).value);
   }
