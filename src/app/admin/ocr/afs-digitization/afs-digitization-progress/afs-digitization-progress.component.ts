@@ -301,10 +301,59 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     };
   });
 
+  /** Audit type of the summary tiles at the top ('' = both). Audited by default. */
+  readonly summaryAudit = signal('audited');
+
+  /**
+   * Summary tiles for the chosen audit type, summed from the detailed metrics. Falls back to the all-audit-types totals
+   * when the detailed metrics are not computed yet or both audit types are chosen.
+   */
+  readonly summary = computed(() => {
+    const d = this.data();
+    if (!d) return null;
+    const cells = d.auditYearDocTypeMetrics;
+    const audit = this.summaryAudit();
+    if (!cells || !audit) return { totals: d.totals, rows: d.rows, goals: null };
+    const counts: Record<string, number> = {};
+    // Goal = unique PDFs; null as soon as any is not known yet (no uniqueness baseline)
+    const goalDocs: Record<string, number | null> = {};
+    let goalFiles: number | null = 0;
+    let goalPages: number | null = 0;
+    const byYear = new Map<string, number>();
+    let total = 0;
+    let pages = 0;
+    for (const c of cells) {
+      if (c.auditType !== audit) continue;
+      counts[c.docType] = (counts[c.docType] ?? 0) + c.digitized;
+      byYear.set(c.year, (byYear.get(c.year) ?? 0) + c.digitized);
+      total += c.digitized;
+      pages += c.digitizedPages;
+      goalDocs[c.docType] = c.unique === null || goalDocs[c.docType] === null ? null : (goalDocs[c.docType] ?? 0) + c.unique;
+      goalFiles = c.unique === null || goalFiles === null ? null : goalFiles + c.unique;
+      goalPages = c.uniquePages === null || goalPages === null ? null : goalPages + c.uniquePages;
+    }
+    return {
+      totals: { total, pages, counts },
+      rows: [...byYear].map(([year, t]) => ({ year, total: t })),
+      goals: { files: goalFiles, pages: goalPages, docs: goalDocs },
+    };
+  });
+
+  /** Progress of a tile towards its goal (the unique PDFs): digitized, still to go and percent; null when the goal is not known. */
+  progress(done: number | undefined, goal: number | null | undefined): { toGo: number; pct: number } | null {
+    if (goal === null || goal === undefined || !goal) return null;
+    const d = done ?? 0;
+    return { toGo: Math.max(0, goal - d), pct: Math.min(100, Math.round((d / goal) * 100)) };
+  }
+
   readonly topYear = computed(() => {
-    const rows = this.data()?.rows ?? [];
+    const rows = this.summary()?.rows ?? [];
     return rows.reduce((best, r) => (!best || r.total > best.total ? r : best), rows[0]);
   });
+
+  onSummaryAudit(event: Event): void {
+    this.summaryAudit.set((event.target as HTMLSelectElement).value);
+  }
 
   ngOnInit(): void {
     this.load();

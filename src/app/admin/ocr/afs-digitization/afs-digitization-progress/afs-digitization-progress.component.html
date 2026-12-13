@@ -31,26 +31,46 @@
     </div>
     }
 
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <label class="small text-muted mb-0" for="summaryAudit">Audit type</label>
+      <select id="summaryAudit" class="form-select form-select-sm w-auto" (change)="onSummaryAudit($event)">
+        <option value="audited" [selected]="summaryAudit() === 'audited'">Audited</option>
+        <option value="unAudited" [selected]="summaryAudit() === 'unAudited'">Un-audited</option>
+        <option value="" [selected]="!summaryAudit()">All audit types</option>
+      </select>
+    </div>
+
     <div class="metrics">
-      <div class="metric">
-        <span>Digitized so far</span>
-        <b>{{ d.totals.total | number }}</b>
-      </div>
-      <div class="metric">
-        <span>Pages digitized</span>
-        <b>{{ d.totals.pages | number }}</b>
-      </div>
+      <ng-template #tile let-label="label" let-value="value" let-p="p">
+        <div class="metric">
+          <b class="metric-value">{{ value }}</b>
+          <span class="metric-label">{{ label }}</span>
+          @if (p) {
+          <div class="metric-goal">
+            <div class="d-flex justify-content-between">
+              <strong>{{ p.toGo | number }} to Goal</strong>
+              <span>{{ p.pct }}%</span>
+            </div>
+            <div class="goal-bar"><div class="goal-fill" [style.width.%]="p.pct"></div></div>
+          </div>
+          }
+        </div>
+      </ng-template>
+      <ng-container
+        *ngTemplateOutlet="tile; context: { label: 'Digitized so far', value: (summary()!.totals.total | number), p: progress(summary()!.totals.total, summary()!.goals?.files) }"
+      ></ng-container>
+      <ng-container
+        *ngTemplateOutlet="tile; context: { label: 'Pages digitized', value: (summary()!.totals.pages | number), p: progress(summary()!.totals.pages, summary()!.goals?.pages) }"
+      ></ng-container>
       @if (topYear(); as top) {
-      <div class="metric">
-        <span>Largest year</span>
-        <b>{{ top.year }} · {{ top.total | number }}</b>
-      </div>
+      <ng-container
+        *ngTemplateOutlet="tile; context: { label: 'Largest year · ' + top.year, value: (top.total | number), p: null }"
+      ></ng-container>
       }
       @for (t of d.docTypes; track t.key) {
-      <div class="metric">
-        <span>{{ docTypeLabel(t.key) }}</span>
-        <b>{{ d.totals.counts[t.key] | number }}</b>
-      </div>
+      <ng-container
+        *ngTemplateOutlet="tile; context: { label: docTypeLabel(t.key), value: (summary()!.totals.counts[t.key] | number), p: progress(summary()!.totals.counts[t.key], summary()!.goals?.docs?.[t.key]) }"
+      ></ng-container>
       }
     </div>
 

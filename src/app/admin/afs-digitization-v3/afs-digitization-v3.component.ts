@@ -136,6 +136,7 @@ export class AfsDigitizationV3Component implements OnInit {
     { key: 'digitized', title: 'Digitized', icon: 'bi bi-check-circle', class: 'text-success' },
     { key: 'queued', title: 'Queued', icon: 'bi bi-hourglass-split', class: 'text-warning' },
     { key: 'failed', title: 'Failed', icon: 'bi bi-x-circle', class: 'text-danger' },
+    { key: 'notDigitized', title: 'Remaining', icon: 'bi bi-hourglass-top', class: 'text-secondary' },
     { key: 'consolidated', title: 'Consolidated', icon: 'bi bi-files', class: 'text-primary' },
     { key: 'mismatch', title: 'Mismatch', icon: 'bi bi-exclamation-triangle', class: 'text-danger' },
   ];
@@ -896,7 +897,10 @@ export class AfsDigitizationV3Component implements OnInit {
     const m = this.metrics();
     if (!m) return '–';
     // The "Queued" card includes files currently being processed
-    return key === 'queued' ? m.queued + m.processing : m[key];
+    if (key === 'queued') return m.queued + m.processing;
+    // "Remaining" counts only files that have a PDF but are not yet digitized, queued, processing or failed
+    if (key === 'notDigitized') return Math.max(0, m.withPdf - m.digitized - m.queued - m.processing - m.failed);
+    return m[key];
   }
 
   private buildQuery(opts: { paged: boolean; pageFilters: boolean }): DigitizationV3Query {
