@@ -52,6 +52,7 @@
           <ul class="overall-legend">
             <li><i class="dot dot-done"></i><span>Digitized</span><b>{{ o.digitized | number }}</b></li>
             <li><i class="dot dot-failed"></i><span>Failed</span><b>{{ o.failed | number }}</b></li>
+            <li><i class="dot dot-invalid"></i><span>Invalid file</span><b>{{ o.invalid | number }}</b></li>
             <li><i class="dot dot-pending"></i><span>Pending</span><b>{{ o.pending | number }}</b></li>
           </ul>
         </div>
@@ -97,7 +98,7 @@
               [class.active]="effectiveView() === 'overview'"
               (click)="setChartView('overview')"
             >
-              Total · Digitized · Failed
+              Total · Digitized · Failed · Invalid
             </button>
             <button
               type="button"
@@ -137,7 +138,7 @@
           #chartCanvas
           [attr.aria-label]="
             effectiveView() === 'overview'
-              ? 'Total, digitized and failed files by year and statement'
+              ? 'Total, digitized, failed and invalid files by year and statement'
               : 'Digitized files by year and statement type'
           "
         ></canvas></div></div>
@@ -268,7 +269,7 @@
         </table>
       </div>
       <p class="small text-muted mt-2 mb-0">
-        Pending = unique PDFs − digitized − failed. Shows a dash until the uniqueness baseline is built.
+        Pending = unique PDFs − digitized − failed − invalid files. Shows a dash until the uniqueness baseline is built.
       </p>
     </section>
     }
@@ -348,6 +349,8 @@
               <th class="text-end">% of unique</th>
               <th class="text-end">Failed</th>
               <th class="text-end">Pages failed</th>
+              <th class="text-end">Invalid file</th>
+              <th class="text-end">Pages invalid</th>
               <th class="text-end">Overall pass</th>
               <th class="text-end">Partial</th>
               <th class="text-end">Fail</th>
@@ -368,6 +371,8 @@
               <td class="text-end">{{ digitizedShare(r.digitized, r.unique) }}</td>
               <td class="text-end" [class.text-muted]="!r.failed">{{ show(r.failed) }}</td>
               <td class="text-end" [class.text-muted]="!r.failedPages">{{ show(r.failedPages) }}</td>
+              <td class="text-end" [class.text-muted]="!r.invalid">{{ show(r.invalid ?? 0) }}</td>
+              <td class="text-end" [class.text-muted]="!r.invalidPages">{{ show(r.invalidPages ?? 0) }}</td>
               <td class="text-end">{{ show(r.overall.pass) }}</td>
               <td class="text-end">{{ show(r.overall.partial) }}</td>
               <td class="text-end">{{ show(r.overall.fail) }}</td>
@@ -375,7 +380,7 @@
             </tr>
             } @empty {
             <tr>
-              <td colspan="15" class="text-center text-muted py-3">No rows for these filters.</td>
+              <td colspan="17" class="text-center text-muted py-3">No rows for these filters.</td>
             </tr>
             }
           </tbody>
@@ -391,6 +396,8 @@
               <td class="text-end">{{ digitizedShare(detailTotals().digitized, detailTotals().unique) }}</td>
               <td class="text-end">{{ show(detailTotals().failed) }}</td>
               <td class="text-end">{{ show(detailTotals().failedPages) }}</td>
+              <td class="text-end">{{ show(detailTotals().invalid) }}</td>
+              <td class="text-end">{{ show(detailTotals().invalidPages) }}</td>
               <td class="text-end">{{ show(detailTotals().pass) }}</td>
               <td class="text-end">{{ show(detailTotals().partial) }}</td>
               <td class="text-end">{{ show(detailTotals().fail) }}</td>

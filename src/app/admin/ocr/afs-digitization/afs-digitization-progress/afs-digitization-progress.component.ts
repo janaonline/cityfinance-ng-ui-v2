@@ -40,6 +40,8 @@ const METRIC_ROWS: MetricRow[] = [
   { label: 'Digitized of unique (%)', value: (m) => (m.unique ? round1((m.digitized / m.unique) * 100) : null) },
   { label: 'Failed', value: (m) => m.failed },
   { label: 'Pages failed', value: (m) => m.failedPages },
+  { label: 'Invalid file', value: (m) => m.invalid ?? 0 },
+  { label: 'Pages invalid', value: (m) => m.invalidPages ?? 0 },
   { label: 'Overall pass', value: (m) => m.overall.pass },
   { label: 'Overall partial', value: (m) => m.overall.partial },
   { label: 'Overall fail', value: (m) => m.overall.fail },
@@ -93,6 +95,7 @@ interface OverviewGroup {
   total: number | null;
   digitized: number;
   failed: number;
+  invalid: number;
 }
 
 @Component({
@@ -159,7 +162,7 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
   readonly pendingAudit = signal('audited');
 
   /**
-   * Year x statement table of files still to digitize: unique PDFs - digitized - failed (never below 0). A cell is null
+   * Year x statement table of files still to digitize: unique PDFs - digitized - failed - invalid (never below 0). A cell is null
    * where the unique count is not known yet (no uniqueness baseline); null until the detailed metrics are computed.
    */
   readonly pendingGrid = computed<{
@@ -173,7 +176,7 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     const totals: { cells: Record<string, number | null | undefined>; sum: number | null } = { cells: {}, sum: 0 };
     for (const c of cells) {
       if (this.pendingAudit() && c.auditType !== this.pendingAudit()) continue;
-      const pending = c.unique === null ? null : Math.max(0, c.unique - c.digitized - c.failed);
+      const pending = c.unique === null ? null : Math.max(0, c.unique - c.digitized - c.failed - (c.invalid ?? 0));
       const row = byYear.get(c.year) ?? { label: c.year, cells: {}, sum: 0 };
       row.cells[c.docType] = add(row.cells[c.docType], pending);
       row.sum = add(row.sum, pending);
@@ -212,10 +215,11 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     for (const c of cells) {
       if (this.chartAudit() && c.auditType !== this.chartAudit()) continue;
       const key = `${c.year}|${c.docType}`;
-      const g = groups.get(key) ?? { year: c.year, docType: c.docType, total: 0, digitized: 0, failed: 0 };
+      const g = groups.get(key) ?? { year: c.year, docType: c.docType, total: 0, digitized: 0, failed: 0, invalid: 0 };
       g.total = g.total === null || c.total === null ? null : g.total + c.total;
       g.digitized += c.digitized;
       g.failed += c.failed;
+      g.invalid += c.invalid ?? 0;
       groups.set(key, g);
     }
     const rank = (docType: string) => (DOC_ORDER.indexOf(docType) === -1 ? DOC_ORDER.length : DOC_ORDER.indexOf(docType));
@@ -231,10 +235,11 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     // One group per year: statements added together (docType '' marks a whole-year group)
     const byYear = new Map<string, OverviewGroup>();
     for (const g of groups) {
-      const y = byYear.get(g.year) ?? { year: g.year, docType: '', total: 0, digitized: 0, failed: 0 };
+      const y = byYear.get(g.year) ?? { year: g.year, docType: '', total: 0, digitized: 0, failed: 0, invalid: 0 };
       y.total = y.total === null || g.total === null ? null : y.total + g.total;
       y.digitized += g.digitized;
       y.failed += g.failed;
+      y.invalid += g.invalid;
       byYear.set(g.year, y);
     }
     return [...byYear.values()];
@@ -295,6 +300,8 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
       digitizedPages: sum((r) => r.digitizedPages),
       failed: sum((r) => r.failed),
       failedPages: sum((r) => r.failedPages),
+      invalid: sum((r) => r.invalid ?? 0),
+      invalidPages: sum((r) => r.invalidPages ?? 0),
       pass: sum((r) => r.overall.pass),
       partial: sum((r) => r.overall.partial),
       fail: sum((r) => r.overall.fail),
@@ -347,8 +354,8 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
   }
 
   /**
-   * Total unique PDFs split into digitized / failed / pending for the chosen audit type; null until the detailed
-   * metrics are computed or while the unique count is not known. Pending = total - digitized - failed (never below 0),
+   * Total unique PDFs split into digitized / failed / invalid / pending for the chosen audit type; null until the detailed
+   * metrics are computed or while the unique count is not known. Pending = total - digitized - failed - invalid (never below 0),
    * as in the pending table.
    */
   readonly overall = computed(() => {
@@ -357,20 +364,23 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     let total = 0;
     let digitized = 0;
     let failed = 0;
+    let invalid = 0;
     for (const c of cells) {
       if (this.summaryAudit() && c.auditType !== this.summaryAudit()) continue;
       if (c.unique === null) return null;
       total += c.unique;
       digitized += c.digitized;
       failed += c.failed;
+      invalid += c.invalid ?? 0;
     }
-    const pending = Math.max(0, total - digitized - failed);
+    const pending = Math.max(0, total - digitized - failed - invalid);
     const share = (n: number) => (total ? (n / total) * 100 : 0);
     const d = share(digitized);
     const f = d + share(failed);
-    // conic-gradient stops: digitized (green), failed (red), pending (grey)
-    const gradient = `conic-gradient(#22c55e 0 ${d}%, #ef4444 ${d}% ${f}%, #e5e7eb ${f}% 100%)`;
-    return { total, digitized, failed, pending, gradient };
+    const i = f + share(invalid);
+    // conic-gradient stops: digitized (green), failed (red), invalid (dark grey), pending (light grey)
+    const gradient = `conic-gradient(#22c55e 0 ${d}%, #ef4444 ${d}% ${f}%, #6b7280 ${f}% ${i}%, #e5e7eb ${i}% 100%)`;
+    return { total, digitized, failed, invalid, pending, gradient };
   });
 
   onSummaryAudit(event: Event): void {
@@ -450,6 +460,8 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
         'Digitized of unique (%)': r.unique ? round1((r.digitized / r.unique) * 100) : '',
         Failed: r.failed,
         'Pages failed': r.failedPages,
+        'Invalid file': r.invalid ?? 0,
+        'Pages invalid': r.invalidPages ?? 0,
         'Overall pass': r.overall.pass,
         'Overall partial': r.overall.partial,
         'Overall fail': r.overall.fail,
@@ -458,7 +470,7 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
       XLSX.utils.book_append_sheet(wb, styledSheet(rows), 'Year x statement x audit');
     }
 
-    // Pending files (unique - digitized - failed) per year and statement, for the audit type chosen on the page
+    // Pending files (unique - digitized - failed - invalid) per year and statement, for the audit type chosen on the page
     const pending = this.pendingGrid();
     if (pending) {
       const line = (label: string, cells: Record<string, number | null | undefined>, sum: number | null) => ({
@@ -545,8 +557,8 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
 
   /**
    * Years along the x-axis. Per year, one stacked bar per statement (or a single bar with statements combined): Digitized
-   * + Failed + Remaining add up to the Total PDFs, and the tooltip shows all four. Remaining is total - digitized -
-   * failed, and 0 where the total is not known yet (no uniqueness baseline). In the per-statement view each statement
+   * + Failed + Invalid + Remaining add up to the Total PDFs, and the tooltip shows the total. Remaining is total - digitized -
+   * failed - invalid, and 0 where the total is not known yet (no uniqueness baseline). In the per-statement view each statement
    * has its own colour (digitized solid, remaining light); failed is red throughout.
    */
   private overviewChart(el: HTMLCanvasElement, groups: OverviewGroup[]): Chart {
@@ -554,8 +566,9 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     const years = [...new Set(groups.map((g) => g.year))];
     const docs = perDoc ? [...new Set(groups.map((g) => g.docType))] : [''];
     const cell = (year: string, doc: string) => groups.find((g) => g.year === year && g.docType === doc);
-    const remaining = (g: OverviewGroup) => (g.total === null ? 0 : Math.max(g.total - g.digitized - g.failed, 0));
+    const remaining = (g: OverviewGroup) => (g.total === null ? 0 : Math.max(g.total - g.digitized - g.failed - g.invalid, 0));
     const FAILED = '#ef4444';
+    const INVALID = '#6b7280';
     const colorOf = (i: number) => (perDoc ? PALETTE[i % PALETTE.length] : '#0d9488');
     const lightOf = (i: number) => (perDoc ? `${PALETTE[i % PALETTE.length]}40` : '#d1d5db');
     const nameOf = (doc: string) => (doc ? docTypeShort(doc, doc) : '');
@@ -572,6 +585,7 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
       datasets.push(
         { label: `${prefix}Digitized`, stack, backgroundColor: colorOf(i), data: series((g) => g.digitized) },
         { label: `${prefix}Failed`, stack, backgroundColor: FAILED, data: series((g) => g.failed) },
+        { label: `${prefix}Invalid file`, stack, backgroundColor: INVALID, data: series((g) => g.invalid) },
         { label: `${prefix}Remaining`, stack, backgroundColor: lightOf(i), data: series(remaining) },
       );
     });
@@ -582,11 +596,12 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
         ? docs.map((doc, i) => ({ text: nameOf(doc), fillStyle: colorOf(i), strokeStyle: colorOf(i), hidden: false }))
         : [{ text: 'Digitized', fillStyle: colorOf(0), strokeStyle: colorOf(0), hidden: false }]),
       { text: 'Failed', fillStyle: FAILED, strokeStyle: FAILED, hidden: false },
+      { text: 'Invalid file', fillStyle: INVALID, strokeStyle: INVALID, hidden: false },
       { text: perDoc ? 'Remaining (lighter)' : 'Remaining', fillStyle: '#d1d5db', strokeStyle: '#d1d5db', hidden: false },
     ];
 
     const groupOf = (datasetIndex: number, dataIndex: number) =>
-      cell(years[dataIndex] ?? '', docs[Math.floor(datasetIndex / 3)] ?? '');
+      cell(years[dataIndex] ?? '', docs[Math.floor(datasetIndex / 4)] ?? '');
 
     return new Chart(el, {
       type: 'bar',
