@@ -1,9 +1,9 @@
 <div class="wrapper app-wrapper container-fluid">
   <section class="progress-page">
-    <div class="hero-card text-white rounded-4 px-4 py-4 d-flex align-items-center justify-content-between gap-3">
+    <div class="hero-card px-1 py-2 d-flex align-items-center justify-content-between gap-3">
       <div>
         <h3 class="h4 mb-1">AFS Digitization Dashboard</h3>
-        <p class="small opacity-75 mb-0">Digitized files by financial year and statement type.</p>
+        <p class="small text-muted mb-0">Digitized files by financial year and statement type.</p>
       </div>
       <div class="d-flex gap-2 flex-shrink-0">
         <button type="button" class="btn btn-light" (click)="refresh()" [disabled]="loading() || refreshing()">
@@ -40,24 +40,23 @@
       </select>
     </div>
 
-    @if (overall(); as o) {
-    <div class="overall-card mb-3">
-      <div>
-        <b class="overall-total">{{ o.total | number }}</b>
-        <div class="overall-label">Total unique PDFs</div>
-      </div>
-      <div class="overall-body">
-        <div class="donut" [style.background]="o.gradient"></div>
-        <ul class="overall-legend">
-          <li><i class="dot dot-done"></i><span>Digitized</span><b>{{ o.digitized | number }}</b></li>
-          <li><i class="dot dot-failed"></i><span>Failed</span><b>{{ o.failed | number }}</b></li>
-          <li><i class="dot dot-pending"></i><span>Pending</span><b>{{ o.pending | number }}</b></li>
-        </ul>
-      </div>
-    </div>
-    }
-
     <div class="metrics">
+      @if (overall(); as o) {
+      <div class="overall-card">
+        <div>
+          <b class="overall-total">{{ o.total | number }}</b>
+          <div class="overall-label">Total unique PDFs</div>
+        </div>
+        <div class="overall-body">
+          <div class="donut" [style.background]="o.gradient"></div>
+          <ul class="overall-legend">
+            <li><i class="dot dot-done"></i><span>Digitized</span><b>{{ o.digitized | number }}</b></li>
+            <li><i class="dot dot-failed"></i><span>Failed</span><b>{{ o.failed | number }}</b></li>
+            <li><i class="dot dot-pending"></i><span>Pending</span><b>{{ o.pending | number }}</b></li>
+          </ul>
+        </div>
+      </div>
+      }
       <ng-template #tile let-label="label" let-value="value" let-p="p">
         <div class="metric">
           <b class="metric-value">{{ value }}</b>
@@ -79,11 +78,6 @@
       <ng-container
         *ngTemplateOutlet="tile; context: { label: 'Pages digitized', value: (summary()!.totals.pages | number), p: progress(summary()!.totals.pages, summary()!.goals?.pages) }"
       ></ng-container>
-      @if (topYear(); as top) {
-      <ng-container
-        *ngTemplateOutlet="tile; context: { label: 'Largest year · ' + top.year, value: (top.total | number), p: null }"
-      ></ng-container>
-      }
       @for (t of d.docTypes; track t.key) {
       <ng-container
         *ngTemplateOutlet="tile; context: { label: docTypeLabel(t.key), value: (summary()!.totals.counts[t.key] | number), p: progress(summary()!.totals.counts[t.key], summary()!.goals?.docs?.[t.key]) }"
@@ -91,10 +85,10 @@
       }
     </div>
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
-      <div class="d-flex align-items-center justify-content-between mb-2">
+    <section class="dash-card p-3 p-md-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">By year</h2>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="chart-controls">
           @if (yearOverview()) {
           <div class="btn-group btn-group-sm" role="group" aria-label="Chart view">
             <button
@@ -149,7 +143,7 @@
         ></canvas></div></div>
     </section>
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">Digitized · year × statement</h2>
         @if (statementGrid()) {
@@ -231,7 +225,7 @@
     </section>
 
     @if (pendingGrid(); as p) {
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">Pending · year × statement</h2>
         <select class="form-select form-select-sm w-auto" aria-label="Pending audit type" (change)="onPendingAudit($event)">
@@ -279,7 +273,7 @@
     </section>
     }
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <h2 class="h5 mb-3">Audited vs un-audited</h2>
       @if (d.auditTypeMetrics; as a) {
       <div class="table-responsive">
@@ -313,7 +307,7 @@
       }
     </section>
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">Year × statement × audit type</h2>
         <div class="d-flex flex-wrap gap-2 align-items-center">

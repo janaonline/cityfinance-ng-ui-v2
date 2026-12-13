@@ -1,3 +1,16 @@
+// Page background and card look: soft blue-grey page, borderless white cards with rounded corners and a light shadow
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f4f7fb;
+}
+
+.dash-card {
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
 .progress-page {
   display: flex;
   flex-direction: column;
@@ -6,18 +19,24 @@
 }
 
 .hero-card {
-  background: linear-gradient(135deg, #1e3a8a, #2563eb);
+  color: #0f172a;
 }
 
+// Every card in one row; the row scrolls sideways when the screen is too narrow
 .metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
   gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
 }
 
 .metric {
+  flex: 1 1 0;
+  min-width: 9.5rem;
   background: #fff;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   padding: 1rem 1.1rem;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
   display: flex;
@@ -71,13 +90,14 @@
 
 .overall-card {
   background: #fff;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   padding: 1rem 1.25rem;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
-  display: inline-flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 20rem;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 1.5rem;
 
   .overall-total {
     font-size: 2rem;
@@ -146,6 +166,36 @@
 
   .dot-pending {
     background: #e5e7eb;
+  }
+}
+
+// Chart controls: one row, every control the same height, wrapping to the right edge on narrow screens
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+
+  .btn-group {
+    flex-wrap: nowrap;
+  }
+
+  .btn,
+  .form-select {
+    height: 2rem;
+    padding-top: 0;
+    padding-bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .form-select {
+    width: auto;
+    padding-right: 2rem;
   }
 }
 

@@ -346,11 +346,6 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
     return { toGo: Math.max(0, goal - d), pct: Math.min(100, Math.round((d / goal) * 100)) };
   }
 
-  readonly topYear = computed(() => {
-    const rows = this.summary()?.rows ?? [];
-    return rows.reduce((best, r) => (!best || r.total > best.total ? r : best), rows[0]);
-  });
-
   /**
    * Total unique PDFs split into digitized / failed / pending for the chosen audit type; null until the detailed
    * metrics are computed or while the unique count is not known. Pending = total - digitized - failed (never below 0),
