@@ -226,11 +226,55 @@ export interface DigitizationV3Query {
   limit?: number;
 }
 
+/** Body of the plain `afs_xl_files` list. Empty year / doc type = all. */
+export interface AfsXlFilesQuery {
+  yearId?: string[];
+  docType?: string[];
+  auditType?: string;
+  digitizationStatus?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AfsXlFileSlot {
+  digitizationStatus?: string;
+  noOfPages?: number;
+  pdfUrl?: string;
+  excelUrl?: string;
+  createdAt?: string;
+  overallAssessment?: string;
+}
+
+export interface AfsXlFileRow {
+  _id: string;
+  ulbName: string | null;
+  ulbCode: string | null;
+  stateName: string | null;
+  yearId: string;
+  yearLabel: string | null;
+  auditType: string;
+  docType: string;
+  docTypeLabel: string;
+  ulbFile: AfsXlFileSlot | null;
+  afsFile: AfsXlFileSlot | null;
+}
+
+export interface AfsXlFilesListResponse {
+  success: boolean;
+  data: AfsXlFileRow[];
+  totalCount: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AfsDigitizationV3Service {
   private readonly base = `${environment.api.url2}afs-digitization-v3`;
 
   constructor(private http: HttpClient) {}
+
+  /** Plain paginated `afs_xl_files` list with multi-select year / doc type filters. */
+  listFiles(query: AfsXlFilesQuery) {
+    return this.http.post<AfsXlFilesListResponse>(`${this.base}/files`, query);
+  }
 
   list(query: DigitizationV3Query) {
     return this.http.post<DigitizationV3ListResponse>(`${this.base}/list`, query);
