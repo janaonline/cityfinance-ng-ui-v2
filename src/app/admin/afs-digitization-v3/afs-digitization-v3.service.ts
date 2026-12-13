@@ -97,6 +97,8 @@ export interface DigitizationV3Metrics {
   processing: number;
   digitized: number;
   failed: number;
+  /** Failed files whose error says the file is invalid; not counted under `failed` */
+  invalid: number;
   consolidated: number;
   mismatch: number;
 }

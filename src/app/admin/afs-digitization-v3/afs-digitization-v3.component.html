@@ -316,9 +316,9 @@
               <td mat-cell *matCellDef="let row" class="text-center nowrap-cell" [class.split-cell]="!!row.afsPdfUrl">
                 <div class="split-half split-half--stack">
                   <div>
-                  <span class="badge" [ngClass]="'status-' + row.digitization.status"
+                  <span class="badge" [ngClass]="statusClass(row.digitization)"
                     [matTooltip]="row.digitization.error || ''">
-                    {{ row.digitization.status }}
+                    {{ statusText(row.digitization) }}
                   </span>
                   </div>
                   @if (errorLabel(row.digitization); as err) {
@@ -328,9 +328,9 @@
                 @if (row.afsPdfUrl) {
                 <div class="split-half split-half--stack split-bottom">
                   <div>
-                  <span class="badge" [ngClass]="'status-' + (row.afsDigitization?.status || 'not-digitized')"
+                  <span class="badge" [ngClass]="statusClass(row.afsDigitization)"
                     [matTooltip]="row.afsDigitization?.error || ''">
-                    {{ row.afsDigitization?.status || 'not-digitized' }}
+                    {{ statusText(row.afsDigitization) }}
                   </span>
                   </div>
                   @if (errorLabel(row.afsDigitization); as err) {

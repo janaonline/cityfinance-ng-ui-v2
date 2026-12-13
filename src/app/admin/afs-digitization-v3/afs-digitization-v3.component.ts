@@ -80,6 +80,9 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   unknown: 'Unidentified',
 };
 
+/** Failure categories that mean the file itself is unusable: shown as an invalid file, not a failed one. Add more here. */
+const INVALID_FILE_ERROR_TYPES: DigitizationV3ErrorType[] = ['no_table'];
+
 /** How long the presigned S3 upload URL stays valid */
 const SIGNED_URL_EXPIRES_IN_SECONDS = 300;
 
@@ -136,6 +139,7 @@ export class AfsDigitizationV3Component implements OnInit {
     { key: 'digitized', title: 'Digitized', icon: 'bi bi-check-circle', class: 'text-success' },
     { key: 'queued', title: 'Queued', icon: 'bi bi-hourglass-split', class: 'text-warning' },
     { key: 'failed', title: 'Failed', icon: 'bi bi-x-circle', class: 'text-danger' },
+    { key: 'invalid', title: 'Invalid file', icon: 'bi bi-file-earmark-x', class: 'text-secondary' },
     { key: 'notDigitized', title: 'Remaining', icon: 'bi bi-hourglass-top', class: 'text-secondary' },
     { key: 'consolidated', title: 'Consolidated', icon: 'bi bi-files', class: 'text-primary' },
     { key: 'mismatch', title: 'Mismatch', icon: 'bi bi-exclamation-triangle', class: 'text-danger' },
@@ -823,6 +827,28 @@ export class AfsDigitizationV3Component implements OnInit {
     });
   }
 
+  /** The error category of a failed file ('' when it has none) */
+  private errorTypeOf(info?: { status?: string; error?: string }): DigitizationV3ErrorType | '' {
+    if (info?.status !== 'failed' || !info.error) return '';
+    const hit = ERROR_TYPE_PATTERNS.find(([, pattern]) => pattern.test(info.error as string));
+    return hit ? hit[0] : 'other';
+  }
+
+  /** A failed file whose error says the file itself is unusable */
+  isInvalidFile(info?: { status?: string; error?: string }): boolean {
+    const type = this.errorTypeOf(info);
+    return !!type && INVALID_FILE_ERROR_TYPES.includes(type);
+  }
+
+  /** Status text and badge class: an invalid file shows as "invalid file", not "failed" */
+  statusText(info?: { status?: string; error?: string }, fallback = 'not-digitized'): string {
+    return this.isInvalidFile(info) ? 'invalid file' : (info?.status ?? fallback);
+  }
+
+  statusClass(info?: { status?: string; error?: string }, fallback = 'not-digitized'): string {
+    return this.isInvalidFile(info) ? 'status-invalid' : 'status-' + (info?.status ?? fallback);
+  }
+
   /** Short name of why a file failed, shown after its status; same categories as the Error filter */
   errorLabel(info?: { status?: string; error?: string }): string {
     if (info?.status !== 'failed' || !info.error) return '';
@@ -899,7 +925,7 @@ export class AfsDigitizationV3Component implements OnInit {
     // The "Queued" card includes files currently being processed
     if (key === 'queued') return m.queued + m.processing;
     // "Remaining" counts only files that have a PDF but are not yet digitized, queued, processing or failed
-    if (key === 'notDigitized') return Math.max(0, m.withPdf - m.digitized - m.queued - m.processing - m.failed);
+    if (key === 'notDigitized') return Math.max(0, m.withPdf - m.digitized - m.queued - m.processing - m.failed - m.invalid);
     return m[key];
   }
 
