@@ -57,8 +57,8 @@
         </div>
       </div>
       }
-      <ng-template #tile let-label="label" let-value="value" let-p="p">
-        <div class="metric">
+      <ng-template #tile let-label="label" let-value="value" let-p="p" let-cls="cls">
+        <div class="metric" [class]="cls">
           <b class="metric-value">{{ value }}</b>
           <span class="metric-label">{{ label }}</span>
           @if (p) {
@@ -76,7 +76,7 @@
         *ngTemplateOutlet="tile; context: { label: 'Digitized so far', value: (summary()!.totals.total | number), p: progress(summary()!.totals.total, summary()!.goals?.files) }"
       ></ng-container>
       <ng-container
-        *ngTemplateOutlet="tile; context: { label: 'Pages digitized', value: (summary()!.totals.pages | number), p: progress(summary()!.totals.pages, summary()!.goals?.pages) }"
+        *ngTemplateOutlet="tile; context: { label: 'Pages digitized', cls: 'hide-below-xl', value: (summary()!.totals.pages | number), p: progress(summary()!.totals.pages, summary()!.goals?.pages) }"
       ></ng-container>
       @for (t of d.docTypes; track t.key) {
       <ng-container

@@ -88,6 +88,13 @@
   height: 360px;
 }
 
+// Narrow screens: drop the secondary "Pages digitized" tile so the single row fits
+@media (max-width: 1440px) {
+  .metric.hide-below-xl {
+    display: none;
+  }
+}
+
 .overall-card {
   background: #fff;
   border-radius: 1rem;
