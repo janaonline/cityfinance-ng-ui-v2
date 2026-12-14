@@ -5,6 +5,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatPaginator, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { saveAs } from 'file-saver';
 import { finalize } from 'rxjs';
 import { UtilityService } from '../../core/services/utility.service';
 import { MaterialModule } from '../../material.module';
@@ -14,6 +15,7 @@ import {
   AfsDigitizationV3Service,
   AfsXlFileRow,
   AfsXlFileSlot,
+  AfsXlFilesQuery,
   DigitizationV3ErrorType,
 } from '../afs-digitization-v3/afs-digitization-v3.service';
 
@@ -127,6 +129,7 @@ export class AfsXlFilesListComponent implements OnInit {
 
   readonly dataSource = new MatTableDataSource<AfsXlFilesListRow>([]);
   readonly loading = signal(false);
+  readonly exporting = signal(false);
 
   pageSize = 10;
   pageIndex = 0;
@@ -198,7 +201,8 @@ export class AfsXlFilesListComponent implements OnInit {
     });
   }
 
-  private loadFiles(): void {
+  /** The current filters as the API body (no paging). */
+  private buildQuery(): AfsXlFilesQuery {
     const f = this.filterForm.getRawValue();
     const list = (v: string[] | null) => {
       if (!v?.length) return undefined;
@@ -209,9 +213,7 @@ export class AfsXlFilesListComponent implements OnInit {
     const text = (v: string | null) => v?.trim() || undefined;
     const num = (v: number | null) => (v === null || (v as unknown) === '' ? undefined : Number(v));
 
-    this.loading.set(true);
-    this.digitizationService
-      .listFiles({
+    return {
         // "All" years = the years the dropdown lists, not every year in the collection
         yearId: f.yearId.includes(this.ALL) ? this.years.map((y) => y.value) : list(f.yearId),
         docType: list(f.docType),
@@ -229,9 +231,27 @@ export class AfsXlFilesListComponent implements OnInit {
         confidenceMax: num(f.confidenceMax),
         arithmeticAssessment: list(f.arithmeticAssessment),
         overallAssessment: list(f.overallAssessment),
-        page: this.pageIndex + 1,
-        limit: this.pageSize,
-      })
+    };
+  }
+
+  /** Downloads every record matching the filters (all pages) as Excel. */
+  exportToExcel(): void {
+    this.exporting.set(true);
+    this.digitizationService
+      .downloadFilesDump(this.buildQuery())
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe({
+        next: ({ blob, fileName }) =>
+          saveAs(blob, fileName ?? `afs_xl_files_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`),
+        error: () =>
+          this.utilityService.swalPopup('Download failed', 'Unable to export the AFS files. Please try again.', 'error'),
+      });
+  }
+
+  private loadFiles(): void {
+    this.loading.set(true);
+    this.digitizationService
+      .listFiles({ ...this.buildQuery(), page: this.pageIndex + 1, limit: this.pageSize })
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (res) => {

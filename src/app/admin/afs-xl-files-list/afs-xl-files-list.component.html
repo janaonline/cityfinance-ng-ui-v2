@@ -1,10 +1,5 @@
 <div class="wrapper app-wrapper">
   <section class="xl-list-page">
-    <div class="hero-card">
-      <h3>AFS Excel Files</h3>
-      <p class="subcopy">Browse every AFS file record and filter by year and document type.</p>
-    </div>
-
     <section class="list-section">
       <div class="section-header">
         <div>
@@ -17,6 +12,19 @@
           } @else {
             <span>{{ totalItems }} result{{ totalItems === 1 ? '' : 's' }}</span>
           }
+          <button
+            type="button"
+            mat-icon-button
+            [disabled]="loading() || exporting() || !totalItems"
+            (click)="exportToExcel()"
+            title="Download all matching files as Excel"
+          >
+            @if (exporting()) {
+              <mat-icon>hourglass_empty</mat-icon>
+            } @else {
+              <mat-icon>download</mat-icon>
+            }
+          </button>
         </div>
       </div>
 

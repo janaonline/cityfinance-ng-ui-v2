@@ -291,6 +291,16 @@ export class AfsDigitizationV3Service {
 
   constructor(private http: HttpClient) {}
 
+  /** Excel of every `afs_xl_files` record matching `query` (send it without page / limit). */
+  downloadFilesDump(query: AfsXlFilesQuery) {
+    return this.http.post(`${this.base}/files/dump`, query, { responseType: 'blob', observe: 'response' }).pipe(
+      map((res) => ({
+        blob: res.body as Blob,
+        fileName: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? null,
+      })),
+    );
+  }
+
   /** Plain paginated `afs_xl_files` list with multi-select year / doc type filters. */
   listFiles(query: AfsXlFilesQuery) {
     return this.http.post<AfsXlFilesListResponse>(`${this.base}/files`, query);
