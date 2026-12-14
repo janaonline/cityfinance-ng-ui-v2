@@ -1,6 +1,8 @@
 import { CommonModule, formatDate } from '@angular/common';
 import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { MatNativeDateModule } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatPaginator, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { finalize } from 'rxjs';
@@ -47,7 +49,15 @@ interface AfsXlFilesListRow {
 @Component({
   standalone: true,
   selector: 'app-afs-xl-files-list',
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, MatTableModule, MatPaginatorModule],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    MaterialModule,
+    MatTableModule,
+    MatPaginatorModule,
+    MatDatepickerModule,
+    MatNativeDateModule,
+  ],
   templateUrl: './afs-xl-files-list.component.html',
   styleUrl: './afs-xl-files-list.component.scss',
 })
@@ -71,6 +81,10 @@ export class AfsXlFilesListComponent implements OnInit {
     { value: 'digitized', label: 'Digitized' },
     { value: 'failed', label: 'Failed' },
   ];
+
+  /** Sentinel value of the "All" option in the multi-selects; never sent to the API */
+  readonly ALL = '__all__';
+  private readonly previousSelection: Record<string, string[]> = {};
 
   years: Option[] = [];
   docTypes: Option[] = [];
@@ -98,8 +112,8 @@ export class AfsXlFilesListComponent implements OnInit {
     auditType: new FormControl(''),
     digitizationStatus: new FormControl(''),
     errorType: new FormControl<string[]>([], { nonNullable: true }),
-    digitizedFrom: new FormControl(''),
-    digitizedTo: new FormControl(''),
+    digitizedFrom: new FormControl<Date | null>(null),
+    digitizedTo: new FormControl<Date | null>(null),
     jobId: new FormControl(''),
     batchId: new FormControl(''),
     filename: new FormControl(''),
@@ -131,6 +145,7 @@ export class AfsXlFilesListComponent implements OnInit {
 
   resetFilters(): void {
     this.filterForm.reset();
+    Object.keys(this.previousSelection).forEach((k) => delete this.previousSelection[k]);
     this.applyFilters();
   }
 
@@ -138,6 +153,32 @@ export class AfsXlFilesListComponent implements OnInit {
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
     this.loadFiles();
+  }
+
+  /** "All" ticks / unticks every option; ticking every option by hand ticks "All" too. */
+  onMultiChange(name: keyof typeof this.filterForm.controls, options: Option[], value: string[]): void {
+    const previous = this.previousSelection[name] ?? [];
+    const every = options.map((o) => o.value);
+    let next: string[];
+    if (value.includes(this.ALL) && !previous.includes(this.ALL)) {
+      next = [this.ALL, ...every];
+    } else if (!value.includes(this.ALL) && previous.includes(this.ALL)) {
+      next = [];
+    } else {
+      const real = value.filter((v) => v !== this.ALL);
+      next = every.length && real.length === every.length ? [this.ALL, ...every] : real;
+    }
+    this.previousSelection[name] = next;
+    this.filterForm.get(name)?.setValue(next as never, { emitEvent: false });
+  }
+
+  triggerText(name: keyof typeof this.filterForm.controls, options: Option[]): string {
+    const value = (this.filterForm.get(name)?.value ?? []) as string[];
+    if (value.includes(this.ALL)) return 'All';
+    return options
+      .filter((o) => value.includes(o.value))
+      .map((o) => o.label)
+      .join(', ');
   }
 
   private loadOptions(): void {
@@ -159,20 +200,26 @@ export class AfsXlFilesListComponent implements OnInit {
 
   private loadFiles(): void {
     const f = this.filterForm.getRawValue();
-    const list = (v: string[] | null) => (v?.length ? v : undefined);
+    const list = (v: string[] | null) => {
+      if (!v?.length) return undefined;
+      // "All" means no filter, so every value is accepted
+      if (v.includes(this.ALL)) return undefined;
+      return v;
+    };
     const text = (v: string | null) => v?.trim() || undefined;
     const num = (v: number | null) => (v === null || (v as unknown) === '' ? undefined : Number(v));
 
     this.loading.set(true);
     this.digitizationService
       .listFiles({
-        yearId: list(f.yearId),
+        // "All" years = the years the dropdown lists, not every year in the collection
+        yearId: f.yearId.includes(this.ALL) ? this.years.map((y) => y.value) : list(f.yearId),
         docType: list(f.docType),
         auditType: f.auditType || undefined,
         digitizationStatus: f.digitizationStatus || undefined,
         errorType: list(f.errorType) as DigitizationV3ErrorType[] | undefined,
-        digitizedFrom: f.digitizedFrom ? new Date(`${f.digitizedFrom}T00:00:00`).toISOString() : undefined,
-        digitizedTo: f.digitizedTo ? new Date(`${f.digitizedTo}T23:59:59.999`).toISOString() : undefined,
+        digitizedFrom: f.digitizedFrom ? this.startOfDay(f.digitizedFrom) : undefined,
+        digitizedTo: f.digitizedTo ? this.endOfDay(f.digitizedTo) : undefined,
         jobId: text(f.jobId),
         batchId: text(f.batchId),
         filename: text(f.filename),
@@ -235,6 +282,14 @@ export class AfsXlFilesListComponent implements OnInit {
       arithmetic: slot.arithmeticAssessment || '-',
       overall: slot.overallAssessment || '-',
     };
+  }
+
+  private startOfDay(d: Date): string {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+  }
+
+  private endOfDay(d: Date): string {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).toISOString();
   }
 
   private formatDate(value?: string): string {

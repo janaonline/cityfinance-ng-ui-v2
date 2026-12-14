@@ -21,25 +21,29 @@
       </div>
 
       <form [formGroup]="filterForm" class="filter-grid">
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Year</mat-label>
-          <mat-select formControlName="yearId" multiple>
+          <mat-select formControlName="yearId" multiple (selectionChange)="onMultiChange('yearId', years, $event.value)">
+            <mat-select-trigger>{{ triggerText('yearId', years) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
             @for (y of years; track y.value) {
               <mat-option [value]="y.value">{{ y.label }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Document Type</mat-label>
-          <mat-select formControlName="docType" multiple>
+          <mat-select formControlName="docType" multiple (selectionChange)="onMultiChange('docType', docTypes, $event.value)">
+            <mat-select-trigger>{{ triggerText('docType', docTypes) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
             @for (d of docTypes; track d.value) {
               <mat-option [value]="d.value">{{ d.label }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Audit Type</mat-label>
           <mat-select formControlName="auditType">
             <mat-option value="">All</mat-option>
@@ -49,7 +53,7 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Digitization Status</mat-label>
           <mat-select formControlName="digitizationStatus">
             <mat-option value="">All</mat-option>
@@ -59,81 +63,87 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Error Type</mat-label>
-          <mat-select formControlName="errorType" multiple>
+          <mat-select formControlName="errorType" multiple (selectionChange)="onMultiChange('errorType', errorTypes, $event.value)">
+            <mat-select-trigger>{{ triggerText('errorType', errorTypes) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
             @for (e of errorTypes; track e.value) {
               <mat-option [value]="e.value">{{ e.label }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Digitized From</mat-label>
-          <input matInput type="date" formControlName="digitizedFrom" />
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Digitized Date Range</mat-label>
+          <mat-date-range-input [rangePicker]="rangePicker">
+            <input matStartDate formControlName="digitizedFrom" placeholder="From" />
+            <input matEndDate formControlName="digitizedTo" placeholder="To" />
+          </mat-date-range-input>
+          <mat-datepicker-toggle matSuffix [for]="rangePicker"></mat-datepicker-toggle>
+          <mat-date-range-picker #rangePicker></mat-date-range-picker>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Digitized To</mat-label>
-          <input matInput type="date" formControlName="digitizedTo" />
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>File Name</mat-label>
           <input matInput formControlName="filename" placeholder="Part of the PDF name" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Job ID</mat-label>
           <input matInput formControlName="jobId" placeholder="Exact job id" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Batch ID</mat-label>
           <input matInput formControlName="batchId" placeholder="Exact batch id" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Arithmetic Assessment</mat-label>
-          <mat-select formControlName="arithmeticAssessment" multiple>
+          <mat-select formControlName="arithmeticAssessment" multiple (selectionChange)="onMultiChange('arithmeticAssessment', arithmeticOptions, $event.value)">
+            <mat-select-trigger>{{ triggerText('arithmeticAssessment', arithmeticOptions) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
             @for (a of arithmeticOptions; track a.value) {
               <mat-option [value]="a.value">{{ a.label }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Overall Assessment</mat-label>
-          <mat-select formControlName="overallAssessment" multiple>
+          <mat-select formControlName="overallAssessment" multiple (selectionChange)="onMultiChange('overallAssessment', overallOptions, $event.value)">
+            <mat-select-trigger>{{ triggerText('overallAssessment', overallOptions) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
             @for (o of overallOptions; track o.value) {
               <mat-option [value]="o.value">{{ o.label }}</mat-option>
             }
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Accuracy Min (0-100)</mat-label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Accuracy Min</mat-label>
           <input matInput type="number" min="0" max="100" formControlName="accuracyMin" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Accuracy Max (0-100)</mat-label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Accuracy Max</mat-label>
           <input matInput type="number" min="0" max="100" formControlName="accuracyMax" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>OCR Confidence Min (0-100)</mat-label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>OCR Conf. Min</mat-label>
           <input matInput type="number" min="0" max="100" formControlName="confidenceMin" />
         </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>OCR Confidence Max (0-100)</mat-label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>OCR Conf. Max</mat-label>
           <input matInput type="number" min="0" max="100" formControlName="confidenceMax" />
         </mat-form-field>
 
-        <div class="filter-actions">
-          <button type="button" class="btn btn-primary" (click)="applyFilters()">Apply</button>
-          <button type="button" class="btn btn-outline-secondary" (click)="resetFilters()">Reset</button>
+        <div class="d-flex align-items-center gap-2 pt-1">
+          <button type="button" mat-flat-button color="primary" (click)="applyFilters()">Apply</button>
+          <button type="button" mat-stroked-button (click)="resetFilters()">Reset</button>
         </div>
       </form>
 
