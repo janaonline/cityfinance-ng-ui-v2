@@ -59,6 +59,78 @@
           </mat-select>
         </mat-form-field>
 
+        <mat-form-field appearance="outline">
+          <mat-label>Error Type</mat-label>
+          <mat-select formControlName="errorType" multiple>
+            @for (e of errorTypes; track e.value) {
+              <mat-option [value]="e.value">{{ e.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Digitized From</mat-label>
+          <input matInput type="date" formControlName="digitizedFrom" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Digitized To</mat-label>
+          <input matInput type="date" formControlName="digitizedTo" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>File Name</mat-label>
+          <input matInput formControlName="filename" placeholder="Part of the PDF name" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Job ID</mat-label>
+          <input matInput formControlName="jobId" placeholder="Exact job id" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Batch ID</mat-label>
+          <input matInput formControlName="batchId" placeholder="Exact batch id" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Arithmetic Assessment</mat-label>
+          <mat-select formControlName="arithmeticAssessment" multiple>
+            @for (a of arithmeticOptions; track a.value) {
+              <mat-option [value]="a.value">{{ a.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Overall Assessment</mat-label>
+          <mat-select formControlName="overallAssessment" multiple>
+            @for (o of overallOptions; track o.value) {
+              <mat-option [value]="o.value">{{ o.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Accuracy Min (0-100)</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="accuracyMin" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Accuracy Max (0-100)</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="accuracyMax" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>OCR Confidence Min (0-100)</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="confidenceMin" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>OCR Confidence Max (0-100)</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="confidenceMax" />
+        </mat-form-field>
+
         <div class="filter-actions">
           <button type="button" class="btn btn-primary" (click)="applyFilters()">Apply</button>
           <button type="button" class="btn btn-outline-secondary" (click)="resetFilters()">Reset</button>
@@ -103,8 +175,18 @@
                   >
                     {{ slot.status }}
                   </span>
-                  <div class="cell-sub">Pages: {{ slot.pages }} · Result: {{ slot.assessment }}</div>
-                  <div class="cell-sub">{{ slot.createdAt }}</div>
+                  <div class="cell-sub">Pages: {{ slot.pages }} · Digitized: {{ slot.digitizedAt }}</div>
+                  <div class="cell-sub">Job: {{ slot.jobId }}</div>
+                  <div class="cell-sub">Batch: {{ slot.batchId }}</div>
+                  <div class="cell-sub">
+                    Accuracy: {{ slot.accuracy }} · OCR: {{ slot.confidence }}
+                  </div>
+                  <div class="cell-sub">
+                    Arithmetic: {{ slot.arithmetic }} · Overall: {{ slot.overall }}
+                  </div>
+                  @if (slot.error) {
+                    <div class="cell-error" [title]="slot.error">{{ slot.error }}</div>
+                  }
                 } @else {
                   <span class="cell-sub">-</span>
                 }

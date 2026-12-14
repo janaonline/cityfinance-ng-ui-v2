@@ -232,6 +232,19 @@ export interface AfsXlFilesQuery {
   docType?: string[];
   auditType?: string;
   digitizationStatus?: string;
+  errorType?: DigitizationV3ErrorType[];
+  /** ISO instants; the page sends the start / end of the picked local days */
+  digitizedFrom?: string;
+  digitizedTo?: string;
+  jobId?: string;
+  batchId?: string;
+  filename?: string;
+  accuracyMin?: number;
+  accuracyMax?: number;
+  confidenceMin?: number;
+  confidenceMax?: number;
+  arithmeticAssessment?: string[];
+  overallAssessment?: string[];
   page?: number;
   limit?: number;
 }
@@ -242,6 +255,13 @@ export interface AfsXlFileSlot {
   pdfUrl?: string;
   excelUrl?: string;
   createdAt?: string;
+  jobId?: string;
+  batchId?: string;
+  error?: string;
+  digitizedAt?: string;
+  accuracyScore?: number;
+  ocrConfidenceScore?: number;
+  arithmeticAssessment?: string;
   overallAssessment?: string;
 }
 

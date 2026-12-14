@@ -1,6 +1,6 @@
 import { CommonModule, formatDate } from '@angular/common';
 import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatPaginator, MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { finalize } from 'rxjs';
@@ -8,7 +8,12 @@ import { UtilityService } from '../../core/services/utility.service';
 import { MaterialModule } from '../../material.module';
 import { AFS_DATA_YEARS } from '../afs-dashboard/afs-filter/afs-filter.component';
 import { AfsService } from '../afs-dashboard/afs.service';
-import { AfsDigitizationV3Service, AfsXlFileRow, AfsXlFileSlot } from '../afs-digitization-v3/afs-digitization-v3.service';
+import {
+  AfsDigitizationV3Service,
+  AfsXlFileRow,
+  AfsXlFileSlot,
+  DigitizationV3ErrorType,
+} from '../afs-digitization-v3/afs-digitization-v3.service';
 
 interface Option {
   value: string;
@@ -18,8 +23,14 @@ interface Option {
 interface SlotView {
   status: string;
   pages: string;
-  assessment: string;
-  createdAt: string;
+  jobId: string;
+  batchId: string;
+  error: string;
+  digitizedAt: string;
+  accuracy: string;
+  confidence: string;
+  arithmetic: string;
+  overall: string;
 }
 
 interface AfsXlFilesListRow {
@@ -41,7 +52,6 @@ interface AfsXlFilesListRow {
   styleUrl: './afs-xl-files-list.component.scss',
 })
 export class AfsXlFilesListComponent implements OnInit {
-  private readonly fb = inject(FormBuilder);
   private readonly afsService = inject(AfsService);
   private readonly digitizationService = inject(AfsDigitizationV3Service);
   private readonly utilityService = inject(UtilityService);
@@ -65,11 +75,40 @@ export class AfsXlFilesListComponent implements OnInit {
   years: Option[] = [];
   docTypes: Option[] = [];
 
-  readonly filterForm = this.fb.nonNullable.group({
-    yearId: [[] as string[]],
-    docType: [[] as string[]],
-    auditType: [''],
-    digitizationStatus: [''],
+  readonly errorTypes: Option[] = [
+    { value: 'exhausted', label: 'Exhausted' },
+    { value: 'no_table', label: 'No table' },
+    { value: 'recitation', label: 'Recitation' },
+    { value: 'invalid_json', label: 'Invalid JSON' },
+    { value: 'illegal_character', label: 'Illegal character' },
+    { value: 'other', label: 'Other' },
+  ];
+
+  readonly arithmeticOptions: Option[] = ['PASS', 'FAIL', 'NOT_APPLICABLE', 'SKIPPED'].map((v) => ({
+    value: v,
+    label: v.replace('_', ' '),
+  }));
+
+  readonly overallOptions: Option[] = ['PASS', 'PARTIAL', 'FAIL', 'UNVERIFIED'].map((v) => ({ value: v, label: v }));
+
+  // Explicit controls: fb.group would read the array defaults as [value, validators] tuples
+  readonly filterForm = new FormGroup({
+    yearId: new FormControl<string[]>([], { nonNullable: true }),
+    docType: new FormControl<string[]>([], { nonNullable: true }),
+    auditType: new FormControl(''),
+    digitizationStatus: new FormControl(''),
+    errorType: new FormControl<string[]>([], { nonNullable: true }),
+    digitizedFrom: new FormControl(''),
+    digitizedTo: new FormControl(''),
+    jobId: new FormControl(''),
+    batchId: new FormControl(''),
+    filename: new FormControl(''),
+    accuracyMin: new FormControl<number | null>(null),
+    accuracyMax: new FormControl<number | null>(null),
+    confidenceMin: new FormControl<number | null>(null),
+    confidenceMax: new FormControl<number | null>(null),
+    arithmeticAssessment: new FormControl<string[]>([], { nonNullable: true }),
+    overallAssessment: new FormControl<string[]>([], { nonNullable: true }),
   });
 
   readonly dataSource = new MatTableDataSource<AfsXlFilesListRow>([]);
@@ -91,7 +130,7 @@ export class AfsXlFilesListComponent implements OnInit {
   }
 
   resetFilters(): void {
-    this.filterForm.reset({ yearId: [], docType: [], auditType: '', digitizationStatus: '' });
+    this.filterForm.reset();
     this.applyFilters();
   }
 
@@ -119,15 +158,30 @@ export class AfsXlFilesListComponent implements OnInit {
   }
 
   private loadFiles(): void {
-    const { yearId, docType, auditType, digitizationStatus } = this.filterForm.getRawValue();
+    const f = this.filterForm.getRawValue();
+    const list = (v: string[] | null) => (v?.length ? v : undefined);
+    const text = (v: string | null) => v?.trim() || undefined;
+    const num = (v: number | null) => (v === null || (v as unknown) === '' ? undefined : Number(v));
 
     this.loading.set(true);
     this.digitizationService
       .listFiles({
-        yearId: yearId.length ? yearId : undefined,
-        docType: docType.length ? docType : undefined,
-        auditType: auditType || undefined,
-        digitizationStatus: digitizationStatus || undefined,
+        yearId: list(f.yearId),
+        docType: list(f.docType),
+        auditType: f.auditType || undefined,
+        digitizationStatus: f.digitizationStatus || undefined,
+        errorType: list(f.errorType) as DigitizationV3ErrorType[] | undefined,
+        digitizedFrom: f.digitizedFrom ? new Date(`${f.digitizedFrom}T00:00:00`).toISOString() : undefined,
+        digitizedTo: f.digitizedTo ? new Date(`${f.digitizedTo}T23:59:59.999`).toISOString() : undefined,
+        jobId: text(f.jobId),
+        batchId: text(f.batchId),
+        filename: text(f.filename),
+        accuracyMin: num(f.accuracyMin),
+        accuracyMax: num(f.accuracyMax),
+        confidenceMin: num(f.confidenceMin),
+        confidenceMax: num(f.confidenceMax),
+        arithmeticAssessment: list(f.arithmeticAssessment),
+        overallAssessment: list(f.overallAssessment),
         page: this.pageIndex + 1,
         limit: this.pageSize,
       })
@@ -167,11 +221,19 @@ export class AfsXlFilesListComponent implements OnInit {
     if (!slot || (!slot.pdfUrl && !slot.digitizationStatus)) {
       return null;
     }
+    const score = (v?: number) => (typeof v === 'number' ? String(Math.round(v * 10) / 10) : '-');
     return {
       status: slot.digitizationStatus || 'not-digitized',
       pages: typeof slot.noOfPages === 'number' ? String(slot.noOfPages) : '-',
-      assessment: slot.overallAssessment || '-',
-      createdAt: this.formatDate(slot.createdAt),
+      jobId: slot.jobId || '-',
+      batchId: slot.batchId || '-',
+      // Only a failed file's message is an error; on a digitized one it is just a warning
+      error: slot.digitizationStatus === 'failed' ? slot.error || '' : '',
+      digitizedAt: this.formatDate(slot.digitizedAt),
+      accuracy: score(slot.accuracyScore),
+      confidence: score(slot.ocrConfidenceScore),
+      arithmetic: slot.arithmeticAssessment || '-',
+      overall: slot.overallAssessment || '-',
     };
   }
 
