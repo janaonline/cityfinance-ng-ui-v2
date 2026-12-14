@@ -17,13 +17,23 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, ParamMap, Params, Router, RouterLink, convertToParamMap } from '@angular/router';
-import { EMPTY, Subject, catchError, combineLatest, debounceTime, filter, map, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  combineLatest,
+  debounceTime,
+  filter,
+  groupBy,
+  map,
+  mergeMap,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { AmountDisplayModeService } from '../../../../../core/services/amount-display-mode.service';
 import { AmountDisplayToggleComponent } from '../../../../../shared/components/amount-display-toggle/amount-display-toggle.component';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
@@ -35,11 +45,13 @@ import {
   ULB_ELIGIBILITY_NO_ALLOCATION,
   ULB_ELIGIBILITY_NOT_IN_LETTER,
   ULB_ELIGIBILITY_PAGE_SIZE,
+  ULB_ELIGIBILITY_SORT_FIELDS,
   ClaimLettersStateRow,
   UlbEligibility,
   UlbEligibilityBatch,
   UlbEligibilityFilter,
   UlbEligibilityRow,
+  UlbEligibilitySortField,
   claimStatusBadgeClass,
   claimStatusLabel,
   formatOrdinal,
@@ -78,35 +90,64 @@ const isAre = (n: number): string => (n === 1 ? 'is' : 'are');
 
 /** The page's filters, kept in the URL so a link can open it pre-filtered (e.g. `?batch=2`); embedded, kept here. */
 interface Filters {
-  search: string;
+  /** The ULB column: name contains. */
+  name: string;
+  /** The Code column: the shown code contains. */
+  code: string;
   eligibility: UlbEligibilityFilter | null;
   /** Only inside the Exemption bucket. */
   exemptionStatus: number | null;
   batch: string | null;
   letterStatus: number | null;
-  condition: string | null;
+  /** Condition column filters: column key to the exact cell text. */
+  cells: Readonly<Record<string, string>>;
+  sortBy: UlbEligibilitySortField | null;
+  sortOrder: 'asc' | 'desc';
   page: number;
 }
 
-type FilterKey = Exclude<keyof Filters, 'page'>;
+type FilterKey = 'name' | 'code' | 'eligibility' | 'exemptionStatus' | 'batch';
+type TextFilterKey = 'name' | 'code';
 
-const sameFilters = (a: Filters, b: Filters | null): boolean =>
-  !!b && (Object.keys(a) as (keyof Filters)[]).every((key) => a[key] === b[key]);
+/** One string per filter set, so two sets compare by content (the column filters are an object). */
+const filtersKey = (f: Filters): string =>
+  JSON.stringify({ ...f, cells: Object.entries(f.cells).sort(([a], [b]) => a.localeCompare(b)) });
+
+const sameFilters = (a: Filters, b: Filters | null): boolean => !!b && filtersKey(a) === filtersKey(b);
 
 /** The API's own limits (its query DTO): a link outside them would get a 400, so they are dropped or cut here. */
 const BATCH_PATTERN = /^(NONE|[1-9]|10)$/;
-const SEARCH_MAX_LENGTH = 100;
-const CONDITION_MAX_LENGTH = 64;
+const TEXT_FILTER_MAX_LENGTH = 100;
+const MAX_CELL_FILTERS = 30;
+const CELL_FILTER_MAX_LENGTH = 200;
+
+/** `KEY:value` params (the URL's and the API's form) as column key to value; a later one on a key wins. */
+function readCellFilters(params: readonly string[]): Record<string, string> {
+  const cells: Record<string, string> = {};
+  for (const param of params.slice(0, MAX_CELL_FILTERS)) {
+    const separator = param.indexOf(':');
+    if (separator > 0 && param.length <= CELL_FILTER_MAX_LENGTH) {
+      cells[param.slice(0, separator)] = param.slice(separator + 1);
+    }
+  }
+  return cells;
+}
+
+const cellParams = (cells: Readonly<Record<string, string>>): string[] =>
+  Object.entries(cells).map(([key, value]) => `${key}:${value}`);
 
 function readFilters(q: ParamMap): Filters {
   const eligibility = ULB_ELIGIBILITY_FILTERS.find((f) => f === q.get('eligibility')) ?? null;
   const exemptionStatus = Number(q.get('exemptionStatus'));
   // Letter status filter hidden 2026-12-03, so an old link can't filter with no pill to show it:
   // const letterStatus = Number(q.get('letterStatus'));
+  // The Failed condition filter was removed (2026-12-14), so an old link's `condition` is ignored the same way.
   const page = Number(q.get('page'));
   const batch = q.get('batch');
+  const sortBy = ULB_ELIGIBILITY_SORT_FIELDS.find((f) => f === q.get('sortBy')) ?? null;
   return {
-    search: (q.get('search') ?? '').slice(0, SEARCH_MAX_LENGTH),
+    name: (q.get('name') ?? '').slice(0, TEXT_FILTER_MAX_LENGTH),
+    code: (q.get('code') ?? '').slice(0, TEXT_FILTER_MAX_LENGTH),
     eligibility,
     exemptionStatus:
       eligibility === 'EXEMPTION' && ULB_ELIGIBILITY_EXEMPTION_STATUSES.some((s) => s.status === exemptionStatus)
@@ -115,7 +156,9 @@ function readFilters(q: ParamMap): Filters {
     batch: batch && BATCH_PATTERN.test(batch) ? batch : null,
     // letterStatus: ULB_ELIGIBILITY_LETTER_STATUSES.some((s) => s.status === letterStatus) ? letterStatus : null,
     letterStatus: null,
-    condition: q.get('condition')?.slice(0, CONDITION_MAX_LENGTH) || null,
+    cells: readCellFilters(q.getAll('cell')),
+    sortBy,
+    sortOrder: sortBy && q.get('sortOrder') === 'desc' ? 'desc' : 'asc',
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
@@ -135,8 +178,6 @@ function readFilters(q: ParamMap): Filters {
     MatButtonModule,
     MatButtonToggleModule,
     MatCardModule,
-    MatFormFieldModule,
-    MatInputModule,
     MatMenuModule,
     MatProgressBarModule,
     MatTooltipModule,
@@ -171,6 +212,10 @@ export class UlbEligibilityComponent implements OnInit {
   /** Embedded: the host's States list for the State menu (the Overview already has it); null shows only this State. */
   readonly hostStates = input<readonly Pick<ClaimLettersStateRow, 'stateId' | 'name'>[] | null>(null);
   readonly stateChange = output<string>();
+  /** Off where the host page is about one State (the State page), so there is nothing to switch to. */
+  readonly showStatePicker = input(true);
+  /** Off where the host gives the section its own heading (the State page's toggle); Open full page stays. */
+  readonly showHeading = input(true);
   readonly embedded = computed(() => this.hostStateId() !== undefined);
   /** Embedded only: the filters as query params would carry them, so `readFilters` validates both alike. */
   private localQuery: Params = {};
@@ -180,8 +225,9 @@ export class UlbEligibilityComponent implements OnInit {
   readonly stateId = signal('');
   /** Routed, read from the URL in ngOnInit; embedded, they start empty. */
   readonly filters = signal<Filters>(readFilters(convertToParamMap({})));
-  /** What the search box shows; the URL catches up after the debounce. */
-  readonly searchText = signal('');
+  /** What the ULB and Code filter boxes show; the filters catch up after the debounce. */
+  readonly nameText = signal('');
+  readonly codeText = signal('');
   readonly data = signal<UlbEligibility | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -197,9 +243,18 @@ export class UlbEligibilityComponent implements OnInit {
   );
 
   readonly installmentLabel = computed(() => `${formatOrdinal(this.data()?.installment ?? 1)} installment`);
+  /** Anything Reset would clear, the sort included. */
   readonly hasFilters = computed(() => {
     const f = this.filters();
-    return !!(f.search || f.eligibility || f.batch || f.letterStatus !== null || f.condition);
+    return !!(
+      f.name ||
+      f.code ||
+      f.eligibility ||
+      f.batch ||
+      f.letterStatus !== null ||
+      Object.keys(f.cells).length ||
+      f.sortBy
+    );
   });
   readonly exemptionStatusLabel = computed(
     () => this.exemptionStatuses.find((s) => s.status === this.filters().exemptionStatus)?.label ?? 'All',
@@ -211,9 +266,9 @@ export class UlbEligibilityComponent implements OnInit {
   readonly cutoffYear = computed(() => Number(this.data()?.designYearLabel.split('-')[0]) + 1 || null);
   readonly conditionLabels = computed(() => new Map(this.data()?.conditions.map((c) => [c.key, c.label]) ?? []));
 
-  /** Batch options with State-wide counts. A deep-linked batch with no ULBs still shows. */
+  /** Batch choices counted over the rows passing the other filters. A deep-linked batch with no ULBs still shows. */
   readonly batchOptions = computed(() => {
-    const counts = this.data()?.counts;
+    const counts = this.data()?.batchOptions;
     if (!counts) return [];
     const options = counts.batches.map((b) => ({
       value: String(b.batchNumber),
@@ -227,16 +282,20 @@ export class UlbEligibilityComponent implements OnInit {
     return [...options, { value: ULB_ELIGIBILITY_NOT_IN_LETTER, label: 'Not in a letter', count: counts.notInLetter }];
   });
 
-  readonly batchLabel = computed(
-    () => this.batchOptions().find((o) => o.value === this.filters().batch)?.label ?? 'All',
-  );
   readonly letterStatusLabel = computed(
     () => this.letterStatuses.find((s) => s.status === this.filters().letterStatus)?.label ?? 'All',
   );
-  /** Null when no condition is picked: the pill then shows just its name, since "All" read as "failed all". */
-  readonly conditionLabel = computed(() => {
-    const key = this.filters().condition;
-    return key ? (this.conditionLabels().get(key) ?? key) : null;
+  /** Each condition column's filter choices (State-wide counts); a picked value no longer listed (an old link)
+   *  still shows, so the filter can be seen and cleared. */
+  readonly cellChoices = computed(() => {
+    const picked = this.filters().cells;
+    const choices = new Map<string, { value: string; count: number }[]>();
+    for (const option of this.data()?.columnOptions ?? []) choices.set(option.key, option.values);
+    for (const [key, value] of Object.entries(picked)) {
+      const values = choices.get(key) ?? [];
+      if (!values.some((v) => v.value === value)) choices.set(key, [...values, { value, count: 0 }]);
+    }
+    return choices;
   });
   /** The State ticked in the menu: the host's pick when embedded, so the tick moves before a switch's wait ends. */
   readonly pickedStateId = computed(() => this.hostStateId() ?? this.stateId());
@@ -294,19 +353,23 @@ export class UlbEligibilityComponent implements OnInit {
   /** Embedded: the routed page's query params for the same view (Open full page); only the filters set. */
   readonly fullPageQuery = computed<Params>(() => {
     const f = this.filters();
+    const cell = cellParams(f.cells);
     const query: Params = {
-      search: f.search || null,
+      name: f.name || null,
+      code: f.code || null,
       eligibility: f.eligibility,
       exemptionStatus: f.exemptionStatus,
       batch: f.batch,
-      condition: f.condition,
+      cell: cell.length ? cell : null,
+      sortBy: f.sortBy,
+      sortOrder: f.sortBy && f.sortOrder === 'desc' ? 'desc' : null,
       page: f.page > 1 ? f.page : null,
     };
     return Object.fromEntries(Object.entries(query).filter(([, value]) => value !== null));
   });
 
   private readonly request$ = new Subject<boolean>();
-  private readonly searchInput$ = new Subject<string>();
+  private readonly textInput$ = new Subject<{ key: TextFilterKey; value: string }>();
 
   constructor() {
     // Embedded: each State the host passes in starts fresh. A State picked here comes back through this input too.
@@ -341,12 +404,15 @@ export class UlbEligibilityComponent implements OnInit {
           const shown = this.dataFilters;
           return this.service
             .getUlbEligibility(this.stateId(), this.yearId, {
-              search: f.search.trim() || undefined,
+              name: f.name.trim() || undefined,
+              code: f.code.trim() || undefined,
               eligibility: f.eligibility ?? undefined,
               exemptionStatus: f.exemptionStatus ?? undefined,
               batch: f.batch ?? undefined,
               letterStatus: f.letterStatus ?? undefined,
-              condition: f.condition ?? undefined,
+              cell: cellParams(f.cells),
+              sortBy: f.sortBy ?? undefined,
+              sortOrder: f.sortBy ? f.sortOrder : undefined,
               page: f.page,
               limit: ULB_ELIGIBILITY_PAGE_SIZE,
               refresh,
@@ -371,15 +437,21 @@ export class UlbEligibilityComponent implements OnInit {
         this.loading.set(false);
       });
 
-    // Compared with the URL, not the last value typed, so the same word works again after a Reset.
-    this.searchInput$
+    // Each text box waits for a pause on its own. Compared with the applied filter, not the last value typed, so the
+    // same word works again after a Reset.
+    this.textInput$
       .pipe(
-        debounceTime(SEARCH_DEBOUNCE_MS),
-        map((search) => search.trim()),
-        filter((search) => search !== this.filters().search),
+        groupBy(({ key }) => key),
+        mergeMap((typed) =>
+          typed.pipe(
+            debounceTime(SEARCH_DEBOUNCE_MS),
+            map(({ key, value }) => ({ key, value: value.trim() })),
+            filter(({ key, value }) => value !== this.filters()[key]),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((search) => this.setFilter('search', search));
+      .subscribe(({ key, value }) => this.setFilter(key, value));
   }
 
   /** The route is read here, not in the constructor: only now is it known whether a host passed the State in (on the
@@ -388,7 +460,8 @@ export class UlbEligibilityComponent implements OnInit {
     // Embedded, the host's URL may carry its own query params; none of them are this page's filters.
     if (this.embedded()) return;
     this.filters.set(readFilters(this.route.snapshot.queryParamMap));
-    this.searchText.set(this.filters().search);
+    this.nameText.set(this.filters().name);
+    this.codeText.set(this.filters().code);
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([params, query]) => {
@@ -397,8 +470,8 @@ export class UlbEligibilityComponent implements OnInit {
         const stateId = params.get('stateId') ?? '';
         if (stateId !== this.stateId()) this.data.set(null);
         this.stateId.set(stateId);
-        // The search box is not synced back from the URL: that would overwrite what the user is still typing.
-        // It is set on load, and Reset and a State change clear it themselves.
+        // The text boxes are not synced back from the URL: that would overwrite what the user is still typing.
+        // They are set on load, and Reset and a State change clear them themselves.
         this.filters.set(readFilters(query));
         this.request$.next(false);
       });
@@ -413,9 +486,10 @@ export class UlbEligibilityComponent implements OnInit {
       });
   }
 
-  onSearch(value: string): void {
-    this.searchText.set(value);
-    this.searchInput$.next(value);
+  /** The ULB or Code filter box; applied after a pause in typing. */
+  onTextFilter(key: TextFilterKey, value: string): void {
+    (key === 'name' ? this.nameText : this.codeText).set(value);
+    this.textInput$.next({ key, value });
   }
 
   /** Any filter change goes back to page 1. Empty values leave the URL. Leaving a bucket drops its status filter. */
@@ -427,15 +501,52 @@ export class UlbEligibilityComponent implements OnInit {
     });
   }
 
+  /** A condition column's filter: one of its cell texts, or '' for all. Back to page 1. */
+  setCellFilter(key: string, value: string): void {
+    const cells: Record<string, string> = { ...this.filters().cells };
+    if (value) cells[key] = value;
+    else delete cells[key];
+    const cell = cellParams(cells);
+    this.applyQuery({ cell: cell.length ? cell : null, page: null });
+  }
+
+  /** A header click: ascending, then descending, then back to the default order. Back to page 1. */
+  sort(field: UlbEligibilitySortField): void {
+    const { sortBy, sortOrder } = this.filters();
+    const next = sortBy !== field ? 'asc' : sortOrder === 'asc' ? 'desc' : null;
+    this.applyQuery({ sortBy: next ? field : null, sortOrder: next === 'desc' ? 'desc' : null, page: null });
+  }
+
+  /** `aria-sort` for a sortable header. */
+  ariaSort(field: UlbEligibilitySortField): 'ascending' | 'descending' | 'none' {
+    const { sortBy, sortOrder } = this.filters();
+    return sortBy !== field ? 'none' : sortOrder === 'desc' ? 'descending' : 'ascending';
+  }
+
+  sortIcon(field: UlbEligibilitySortField): string {
+    const sort = this.ariaSort(field);
+    return sort === 'ascending'
+      ? 'bi-arrow-up'
+      : sort === 'descending'
+        ? 'bi-arrow-down'
+        : 'bi-arrow-down-up ue-sort__idle';
+  }
+
+  /** Every filter and the sort. Also drops `search` and `condition` an older link may still carry. */
   resetFilters(): void {
-    this.clearSearch();
+    this.clearTextFilters();
     this.applyQuery({
+      name: null,
+      code: null,
       search: null,
       eligibility: null,
       exemptionStatus: null,
       batch: null,
       letterStatus: null,
       condition: null,
+      cell: null,
+      sortBy: null,
+      sortOrder: null,
       page: null,
     });
   }
@@ -479,17 +590,19 @@ export class UlbEligibilityComponent implements OnInit {
       return;
     }
     if (stateId === this.stateId()) return;
-    this.clearSearch();
+    this.clearTextFilters();
     void this.router.navigate(['claims-submission', stateId, 'ulb-eligibility'], {
       relativeTo: this.mohuaRoute,
       replaceUrl: true,
     });
   }
 
-  /** Empties the box and replaces any search still waiting on the debounce. */
-  private clearSearch(): void {
-    this.searchText.set('');
-    this.searchInput$.next('');
+  /** Empties both boxes and replaces any text still waiting on the debounce. */
+  private clearTextFilters(): void {
+    for (const key of ['name', 'code'] as const) {
+      (key === 'name' ? this.nameText : this.codeText).set('');
+      this.textInput$.next({ key, value: '' });
+    }
   }
 
   goBack(): void {
@@ -545,7 +658,7 @@ export class UlbEligibilityComponent implements OnInit {
   }
 
   /** Routed: into the URL, which reloads through the route. Embedded: kept here, since the host's URL is not ours. */
-  private applyQuery(queryParams: Record<string, string | number | null>): void {
+  private applyQuery(queryParams: Record<string, string | number | string[] | null>): void {
     if (!this.embedded()) {
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -555,12 +668,13 @@ export class UlbEligibilityComponent implements OnInit {
       });
       return;
     }
-    // Merged as the router would: a null drops the key, and values are strings as in a URL.
+    // Merged as the router would: a null drops the key, values are strings as in a URL, and a list stays a list
+    // (repeated params).
     const merged: Params = { ...this.localQuery, ...queryParams };
     this.localQuery = Object.fromEntries(
       Object.entries(merged)
         .filter(([, value]) => value !== null)
-        .map(([key, value]) => [key, String(value)]),
+        .map(([key, value]) => [key, Array.isArray(value) ? value.map(String) : String(value)]),
     );
     this.filters.set(readFilters(convertToParamMap(this.localQuery)));
     this.request$.next(false);
@@ -570,7 +684,7 @@ export class UlbEligibilityComponent implements OnInit {
     this.switchingState.set(false);
     if (stateId === this.stateId()) return;
     this.data.set(null);
-    this.clearSearch();
+    this.clearTextFilters();
     this.localQuery = {};
     this.filters.set(readFilters(convertToParamMap({})));
     this.stateId.set(stateId);

@@ -157,7 +157,7 @@ export const FAQ_SECTIONS: readonly FaqSection[] = [
         number: 9,
         question: 'How many Claim Letters can I generate?',
         answer:
-          '<p>You can generate more than one Claim Letter, and you do not need to wait for MoHUA to finish reviewing one before you submit the next. Approved and eligible ULBs can be processed in batches, up to a limit set for each installment (shown as Batch slots on the Claim Letter page). Keep the number manageable so that processing does not become burdensome for MoHUA.</p>',
+          '<p>You can generate more than one Claim Letter, and you do not need to wait for MoHUA to finish reviewing one before you submit the next. Approved and eligible ULBs can be processed in batches. Keep the number manageable so that processing does not become burdensome for MoHUA.</p>',
       },
       {
         number: 10,

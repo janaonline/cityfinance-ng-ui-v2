@@ -195,130 +195,164 @@
       </div>
     </mat-card>
 
-    <!-- ── ULB-wise Progress ───────────────────────────────────────────── -->
+    <!-- ── ULBs: Claim Eligibility | ULB-wise Progress (DoE: Progress only) ─────────────── -->
     <mat-card appearance="outlined" class="sd-panel" appReveal aria-labelledby="sd-h-ulb">
-      <div class="sd-panel__head">
-        <h2 id="sd-h-ulb">ULB-wise Progress</h2>
-        <p>Click on a ULB to view its form-wise status.</p>
-      </div>
-      <div class="sd-tools">
-        <mat-form-field class="sd-search" appearance="outline" subscriptSizing="dynamic">
-          <input
-            matInput
-            type="search"
-            placeholder="Search ULB name or census code"
-            aria-label="Search ULB name or census code"
-            [value]="searchTerm()"
-            (input)="onSearch($event)"
-          />
-          <i matSuffix class="bi bi-search" aria-hidden="true"></i>
-        </mat-form-field>
-
-        <!-- Not available yet: kept visible, disabled. -->
-        <mat-form-field class="sd-filter" appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Eligibility</mat-label>
-          <mat-select value="all" disabled>
-            <mat-option value="all">All</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <mat-form-field class="sd-filter" appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Progress</mat-label>
-          <mat-select value="all" disabled>
-            <mat-option value="all">All</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <button
-          mat-icon-button
-          type="button"
-          class="sd-export"
-          aria-label="Download ULB-wise progress as Excel"
-          title="Download as Excel"
-          [disabled]="exporting() || ulbsLoading() || !ulbTotal()"
-          (click)="exportUlbs()"
-        >
-          @if (exporting()) {
-            <mat-progress-spinner mode="indeterminate" [diameter]="18" aria-label="Preparing download" />
+      <div class="sd-panel__head sd-claims__head">
+        <div>
+          @if (ulbView() === 'eligibility') {
+            <h2 id="sd-h-ulb">Claim Eligibility</h2>
+            <p>Every ULB of this State against the claim conditions, and the letter holding it.</p>
           } @else {
-            <i class="bi bi-download" aria-hidden="true"></i>
+            <h2 id="sd-h-ulb">ULB-wise Progress</h2>
+            <p>Click on a ULB to view its form-wise status.</p>
           }
-        </button>
-      </div>
-
-      <div class="sd-table-wrap" [attr.aria-busy]="ulbsLoading()">
-        <table
-          mat-table
-          matSort
-          class="sd-table"
-          [dataSource]="ulbs()"
-          [matSortActive]="sortActive()"
-          [matSortDirection]="sortDirection()"
-          matSortDisableClear="false"
-          (matSortChange)="onSort($event)"
-        >
-          <ng-container matColumnDef="name">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header="ulbName">ULB name</th>
-            <td mat-cell *matCellDef="let ulb">
-              <a class="sd-ulb-name" [routerLink]="['ulb', ulb.ulbId]">{{ ulb.name }}</a>
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="census">
-            <th mat-header-cell *matHeaderCellDef>Census code</th>
-            <td mat-cell *matCellDef="let ulb" class="sd-muted">{{ ulb.censusCode ?? '--' }}</td>
-          </ng-container>
-          <ng-container matColumnDef="allocation">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header="allocation" class="sd-r">Allocation</th>
-            <td mat-cell *matCellDef="let ulb" class="sd-r">{{ formatCrore(ulb.allocation) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="unspent">
-            <th mat-header-cell *matHeaderCellDef class="sd-r">Unspent balance</th>
-            <td mat-cell *matCellDef="let ulb" class="sd-r">{{ formatCrore(ulb.unspentAmount) }}</td>
-          </ng-container>
-          <ng-container matColumnDef="electedBody">
-            <th mat-header-cell *matHeaderCellDef>Elected body</th>
-            <td mat-cell *matCellDef="let ulb">{{ ulb.electedBody ?? '--' }}</td>
-          </ng-container>
-          @for (col of formColumns; track col.def) {
-            <ng-container [matColumnDef]="col.def">
-              <th mat-header-cell *matHeaderCellDef class="sd-c">{{ col.label }}</th>
-              <td mat-cell *matCellDef="let ulb" class="sd-c">
-                @if (ulb.forms[col.def]) {
-                  <i class="bi bi-check-lg sd-ok" aria-label="Submitted"></i>
-                } @else {
-                  <i class="bi bi-x-lg sd-no" aria-label="Not submitted"></i>
-                }
-              </td>
-            </ng-container>
-          }
-
-          <tr mat-header-row *matHeaderRowDef="ulbColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: ulbColumns; let i = index" [style.--i]="i"></tr>
-        </table>
-
-        @if (ulbsLoading()) {
-          <div class="sd-table-loading" role="status" aria-label="Loading ULBs">
-            <mat-progress-spinner mode="indeterminate" [diameter]="32" />
-          </div>
-        } @else if (ulbsError()) {
-          <div class="sd-message sd-empty" role="alert">
-            <p>{{ ulbsError() }}</p>
-            <button mat-stroked-button type="button" (click)="loadUlbs()">Try again</button>
-          </div>
-        } @else if (!ulbs().length) {
-          <p class="sd-empty">No ULBs match your search.</p>
+        </div>
+        @if (canOpenClaims) {
+          <mat-button-toggle-group
+            class="sd-view-toggle"
+            aria-label="ULB view"
+            hideSingleSelectionIndicator
+            data-cy="state-detail-ulb-view"
+            [value]="ulbView()"
+            (change)="selectUlbView($event.value)"
+          >
+            <mat-button-toggle value="eligibility">Claim Eligibility</mat-button-toggle>
+            <mat-button-toggle value="progress">ULB-wise Progress</mat-button-toggle>
+          </mat-button-toggle-group>
         }
       </div>
 
-      <mat-paginator
-        hidePageSize
-        showFirstLastButtons="false"
-        aria-label="ULB pages"
-        [length]="ulbTotal()"
-        [pageSize]="pageSize"
-        [pageIndex]="page() - 1"
-        (page)="onPage($event)"
-      />
+      @if (canOpenClaims) {
+        <!-- Hidden, not removed, so its filters survive a toggle with no reload. -->
+        <div class="sd-eligibility" [hidden]="ulbView() !== 'eligibility'">
+          <!-- Checking every ULB is heavy, so it waits until the panel is on screen. -->
+          @defer (on viewport) {
+            <app-mohua-ulb-eligibility [hostStateId]="d.state.id" [showStatePicker]="false" [showHeading]="false" />
+          } @placeholder {
+            <div class="sd-eligibility__placeholder" role="status">Claim eligibility loads here.</div>
+          }
+        </div>
+      }
+      @if (ulbView() === 'progress') {
+        <div class="sd-tools">
+          <mat-form-field class="sd-search" appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              type="search"
+              placeholder="Search ULB name or census code"
+              aria-label="Search ULB name or census code"
+              [value]="searchTerm()"
+              (input)="onSearch($event)"
+            />
+            <i matSuffix class="bi bi-search" aria-hidden="true"></i>
+          </mat-form-field>
+
+          <!-- Not available yet: kept visible, disabled. -->
+          <mat-form-field class="sd-filter" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Eligibility</mat-label>
+            <mat-select value="all" disabled>
+              <mat-option value="all">All</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field class="sd-filter" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Progress</mat-label>
+            <mat-select value="all" disabled>
+              <mat-option value="all">All</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <button
+            mat-icon-button
+            type="button"
+            class="sd-export"
+            aria-label="Download ULB-wise progress as Excel"
+            title="Download as Excel"
+            [disabled]="exporting() || ulbsLoading() || !ulbTotal()"
+            (click)="exportUlbs()"
+          >
+            @if (exporting()) {
+              <mat-progress-spinner mode="indeterminate" [diameter]="18" aria-label="Preparing download" />
+            } @else {
+              <i class="bi bi-download" aria-hidden="true"></i>
+            }
+          </button>
+        </div>
+
+        <div class="sd-table-wrap" [attr.aria-busy]="ulbsLoading()">
+          <table
+            mat-table
+            matSort
+            class="sd-table"
+            [dataSource]="ulbs()"
+            [matSortActive]="sortActive()"
+            [matSortDirection]="sortDirection()"
+            matSortDisableClear="false"
+            (matSortChange)="onSort($event)"
+          >
+            <ng-container matColumnDef="name">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header="ulbName">ULB name</th>
+              <td mat-cell *matCellDef="let ulb">
+                <a class="sd-ulb-name" [routerLink]="['ulb', ulb.ulbId]">{{ ulb.name }}</a>
+              </td>
+            </ng-container>
+            <ng-container matColumnDef="census">
+              <th mat-header-cell *matHeaderCellDef>Census code</th>
+              <td mat-cell *matCellDef="let ulb" class="sd-muted">{{ ulb.censusCode ?? '--' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="allocation">
+              <th mat-header-cell *matHeaderCellDef mat-sort-header="allocation" class="sd-r">Allocation</th>
+              <td mat-cell *matCellDef="let ulb" class="sd-r">{{ formatCrore(ulb.allocation) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="unspent">
+              <th mat-header-cell *matHeaderCellDef class="sd-r">Unspent balance</th>
+              <td mat-cell *matCellDef="let ulb" class="sd-r">{{ formatCrore(ulb.unspentAmount) }}</td>
+            </ng-container>
+            <ng-container matColumnDef="electedBody">
+              <th mat-header-cell *matHeaderCellDef>Elected body</th>
+              <td mat-cell *matCellDef="let ulb">{{ ulb.electedBody ?? '--' }}</td>
+            </ng-container>
+            @for (col of formColumns; track col.def) {
+              <ng-container [matColumnDef]="col.def">
+                <th mat-header-cell *matHeaderCellDef class="sd-c">{{ col.label }}</th>
+                <td mat-cell *matCellDef="let ulb" class="sd-c">
+                  @if (ulb.forms[col.def]) {
+                    <i class="bi bi-check-lg sd-ok" aria-label="Submitted"></i>
+                  } @else {
+                    <i class="bi bi-x-lg sd-no" aria-label="Not submitted"></i>
+                  }
+                </td>
+              </ng-container>
+            }
+
+            <tr mat-header-row *matHeaderRowDef="ulbColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: ulbColumns; let i = index" [style.--i]="i"></tr>
+          </table>
+
+          @if (ulbsLoading()) {
+            <div class="sd-table-loading" role="status" aria-label="Loading ULBs">
+              <mat-progress-spinner mode="indeterminate" [diameter]="32" />
+            </div>
+          } @else if (ulbsError()) {
+            <div class="sd-message sd-empty" role="alert">
+              <p>{{ ulbsError() }}</p>
+              <button mat-stroked-button type="button" (click)="loadUlbs()">Try again</button>
+            </div>
+          } @else if (!ulbs().length) {
+            <p class="sd-empty">No ULBs match your search.</p>
+          }
+        </div>
+
+        <mat-paginator
+          hidePageSize
+          showFirstLastButtons="false"
+          aria-label="ULB pages"
+          [length]="ulbTotal()"
+          [pageSize]="pageSize"
+          [pageIndex]="page() - 1"
+          (page)="onPage($event)"
+        />
+      }
     </mat-card>
   } @else if (loading()) {
     <app-mohua-page-loader label="Loading the state" />

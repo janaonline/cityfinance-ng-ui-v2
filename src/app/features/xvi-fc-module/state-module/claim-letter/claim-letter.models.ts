@@ -472,6 +472,8 @@ export interface ClaimLetterHistoryResult {
   page: number;
   limit: number;
   total: number;
+  /** The batch numbers the State has used, for the Batch filter (not one per place: the cap isn't shown). */
+  batchNumbers: number[];
 }
 
 /** Only what the State chose; allocation and eligibility are resolved server-side. */
