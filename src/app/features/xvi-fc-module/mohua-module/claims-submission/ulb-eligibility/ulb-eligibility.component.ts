@@ -212,8 +212,8 @@ export class UlbEligibilityComponent implements OnInit {
   /** Embedded: the host's States list for the State menu (the Overview already has it); null shows only this State. */
   readonly hostStates = input<readonly Pick<ClaimLettersStateRow, 'stateId' | 'name'>[] | null>(null);
   readonly stateChange = output<string>();
-  /** Off where the host page is about one State (the State page), so there is nothing to switch to. */
-  readonly showStatePicker = input(true);
+  /** Off where the host page is about one State (the State page): the State pill shows, disabled. */
+  readonly canSwitchState = input(true);
   /** Off where the host gives the section its own heading (the State page's toggle); Open full page stays. */
   readonly showHeading = input(true);
   readonly embedded = computed(() => this.hostStateId() !== undefined);

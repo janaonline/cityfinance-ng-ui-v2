@@ -227,7 +227,7 @@
         <div class="sd-eligibility" [hidden]="ulbView() !== 'eligibility'">
           <!-- Checking every ULB is heavy, so it waits until the panel is on screen. -->
           @defer (on viewport) {
-            <app-mohua-ulb-eligibility [hostStateId]="d.state.id" [showStatePicker]="false" [showHeading]="false" />
+            <app-mohua-ulb-eligibility [hostStateId]="d.state.id" [canSwitchState]="false" [showHeading]="false" />
           } @placeholder {
             <div class="sd-eligibility__placeholder" role="status">Claim eligibility loads here.</div>
           }

@@ -967,15 +967,22 @@ describe('UlbEligibilityComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('on a one-State page, hides the State picker and its own heading, keeping Open full page', () => {
+    it('on a one-State page, shows the State pill disabled and hides its own heading, keeping Open full page', () => {
       fixture = TestBed.createComponent(UlbEligibilityComponent);
       fixture.componentRef.setInput('hostStateId', 's2');
-      fixture.componentRef.setInput('showStatePicker', false);
+      fixture.componentRef.setInput('canSwitchState', false);
       fixture.componentRef.setInput('showHeading', false);
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
 
-      expect(Array.from(host.querySelectorAll('.ue-pill')).some((b) => text(b).startsWith('State:'))).toBeFalse();
+      const pill = Array.from(host.querySelectorAll<HTMLButtonElement>('.ue-pill')).find((b) =>
+        text(b).startsWith('State:'),
+      );
+      expect(pill).toBeDefined();
+      expect(pill!.disabled).toBeTrue();
+      pill!.click();
+      fixture.detectChanges();
+      expect(document.querySelector('.ue-menu-item')).toBeNull();
       expect(host.querySelector('.ue-embed-title')).toBeNull();
       expect(host.querySelector('[data-cy="ulb-eligibility-full-page"]')).not.toBeNull();
     });

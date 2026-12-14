@@ -91,11 +91,19 @@
 
     <section class="ue-bar" aria-label="Filters">
       <div class="ue-bar__row">
-        @if (showStatePicker()) {
+        @if (canSwitchState()) {
           <button mat-stroked-button type="button" class="ue-pill" [matMenuTriggerFor]="stateMenu">
             <i class="bi bi-geo-alt" aria-hidden="true"></i> State: <strong>{{ d.stateName }}</strong>
             <i class="bi bi-chevron-down" aria-hidden="true"></i>
           </button>
+        } @else {
+          <!-- A disabled button gets no hover, so the tooltip sits on the wrapper. -->
+          <span matTooltip="This page is about one State">
+            <button mat-stroked-button type="button" class="ue-pill" disabled>
+              <i class="bi bi-geo-alt" aria-hidden="true"></i> State: <strong>{{ d.stateName }}</strong>
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+          </span>
         }
         <app-amount-display-toggle class="ms-auto" />
       </div>
