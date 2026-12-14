@@ -371,6 +371,9 @@ export interface AfsAuditMetrics {
   digitizedPages: number;
   failed: number;
   failedPages: number;
+  /** Failed because the file itself is invalid (e.g. no table); not counted under `failed`. Missing in metrics stored before it was added: read as 0. */
+  invalid?: number;
+  invalidPages?: number;
   scores: AfsMetricScores;
   overall: { pass: number; partial: number; fail: number };
 }
