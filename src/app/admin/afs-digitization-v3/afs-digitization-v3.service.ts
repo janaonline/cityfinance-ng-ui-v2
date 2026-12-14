@@ -211,6 +211,10 @@ export interface DigitizationV3Query {
   isMismatch?: boolean;
   /** 'unique' = not a copy of an earlier slot, 'duplicate' = only the copies; omitted = all */
   duplicate?: 'unique' | 'duplicate';
+  /** true = only ULBs with an uploaded PDF, false = only those without */
+  hasPdf?: boolean;
+  /** ULB isActive flag; omitted = active only */
+  ulbStatus?: 'inactive' | 'all';
   /** Enqueue only: also queue files that are already digitized */
   redigitize?: boolean;
   /** Enqueue only: OCR engine for the queued files; omitted = FastAPI default */

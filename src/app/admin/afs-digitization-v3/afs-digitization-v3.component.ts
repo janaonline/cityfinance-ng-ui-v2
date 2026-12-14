@@ -199,6 +199,10 @@ export class AfsDigitizationV3Component implements OnInit {
   mismatchFilter: '' | 'mismatch' | 'match' = '';
   /** '' = all files, 'unique' = originals only, 'duplicate' = copies of an earlier slot only */
   duplicateFilter: '' | 'unique' | 'duplicate' = '';
+  /** ULB active flag: 'active' (default), 'inactive' or 'all' */
+  /** '' = all, 'with' = has an uploaded PDF, 'without' = no PDF */
+  pdfFilter: '' | 'with' | 'without' = '';
+  ulbStatusFilter: 'active' | 'inactive' | 'all' = 'active';
 
   rows = signal<DigitizationV3Row[]>([]);
   metrics = signal<DigitizationV3Metrics | null>(null);
@@ -249,6 +253,12 @@ export class AfsDigitizationV3Component implements OnInit {
     if (this.contentFilter) {
       chips.push({ label: 'Contents', value: this.contentFilter === 'consolidated' ? 'Consolidated' : 'Single type', clear: () => this.clearPageFilter('content') });
     }
+    if (this.pdfFilter) {
+      chips.push({ label: 'PDF', value: this.pdfFilter === 'with' ? 'With PDF' : 'Without PDF', clear: () => this.clearPageFilter('pdf') });
+    }
+    if (this.ulbStatusFilter !== 'active') {
+      chips.push({ label: 'ULB', value: this.ulbStatusFilter === 'inactive' ? 'Inactive' : 'All (active + inactive)', clear: () => this.clearPageFilter('ulbStatus') });
+    }
     if (this.duplicateFilter) {
       chips.push({ label: 'Duplicates', value: this.duplicateFilter === 'unique' ? 'Unique' : 'Duplicate', clear: () => this.clearPageFilter('duplicate') });
     }
@@ -262,11 +272,13 @@ export class AfsDigitizationV3Component implements OnInit {
     return chips;
   }
 
-  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch' | 'duplicate'): void {
+  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch' | 'duplicate' | 'ulbStatus' | 'pdf'): void {
     if (which === 'status') this.digitizationV3Status = '';
     else if (which === 'error') this.errorTypeFilter = this.errorTypeDraft = [];
     else if (which === 'content') this.contentFilter = '';
     else if (which === 'duplicate') this.duplicateFilter = '';
+    else if (which === 'pdf') this.pdfFilter = '';
+    else if (which === 'ulbStatus') this.ulbStatusFilter = 'active';
     else this.mismatchFilter = '';
     this.onPageFilterChanged();
   }
@@ -955,6 +967,8 @@ export class AfsDigitizationV3Component implements OnInit {
       if (this.contentFilter) query.isConsolidated = this.contentFilter === 'consolidated';
       if (this.mismatchFilter) query.isMismatch = this.mismatchFilter === 'mismatch';
       if (this.duplicateFilter) query.duplicate = this.duplicateFilter;
+      if (this.pdfFilter) query.hasPdf = this.pdfFilter === 'with';
+      if (this.ulbStatusFilter !== 'active') query.ulbStatus = this.ulbStatusFilter;
     }
     if (opts.pageFilters) {
       // Whole local days: from 00:00:00.000 of the first day to 23:59:59.999 of the last

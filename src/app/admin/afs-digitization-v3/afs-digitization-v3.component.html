@@ -46,6 +46,24 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>PDF</mat-label>
+        <mat-select [(ngModel)]="pdfFilter" (selectionChange)="onPageFilterChanged()">
+          <mat-option value="">All</mat-option>
+          <mat-option value="with">With PDF</mat-option>
+          <mat-option value="without">Without PDF</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>ULB status</mat-label>
+        <mat-select [(ngModel)]="ulbStatusFilter" (selectionChange)="onPageFilterChanged()">
+          <mat-option value="active">Active</mat-option>
+          <mat-option value="inactive">Inactive</mat-option>
+          <mat-option value="all">All</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Duplicates</mat-label>
         <mat-select [(ngModel)]="duplicateFilter" (selectionChange)="onPageFilterChanged()">
           <mat-option value="">All</mat-option>
