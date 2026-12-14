@@ -46,6 +46,15 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Duplicates</mat-label>
+        <mat-select [(ngModel)]="duplicateFilter" (selectionChange)="onPageFilterChanged()">
+          <mat-option value="">All</mat-option>
+          <mat-option value="unique">Unique</mat-option>
+          <mat-option value="duplicate">Duplicate</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Uploaded type</mat-label>
         <mat-select [(ngModel)]="mismatchFilter" (selectionChange)="onPageFilterChanged()">
           <mat-option value="">All</mat-option>

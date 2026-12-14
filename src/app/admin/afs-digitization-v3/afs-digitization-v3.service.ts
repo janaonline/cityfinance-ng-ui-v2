@@ -209,6 +209,8 @@ export interface DigitizationV3Query {
   errorType?: DigitizationV3ErrorType[];
   isConsolidated?: boolean;
   isMismatch?: boolean;
+  /** 'unique' = not a copy of an earlier slot, 'duplicate' = only the copies; omitted = all */
+  duplicate?: 'unique' | 'duplicate';
   /** Enqueue only: also queue files that are already digitized */
   redigitize?: boolean;
   /** Enqueue only: OCR engine for the queued files; omitted = FastAPI default */

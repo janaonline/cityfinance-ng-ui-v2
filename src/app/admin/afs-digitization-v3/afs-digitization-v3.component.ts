@@ -197,6 +197,8 @@ export class AfsDigitizationV3Component implements OnInit {
   errorTypeDraft: DigitizationV3ErrorType[] = [];
   contentFilter: '' | 'consolidated' | 'single' = '';
   mismatchFilter: '' | 'mismatch' | 'match' = '';
+  /** '' = all files, 'unique' = originals only, 'duplicate' = copies of an earlier slot only */
+  duplicateFilter: '' | 'unique' | 'duplicate' = '';
 
   rows = signal<DigitizationV3Row[]>([]);
   metrics = signal<DigitizationV3Metrics | null>(null);
@@ -247,6 +249,9 @@ export class AfsDigitizationV3Component implements OnInit {
     if (this.contentFilter) {
       chips.push({ label: 'Contents', value: this.contentFilter === 'consolidated' ? 'Consolidated' : 'Single type', clear: () => this.clearPageFilter('content') });
     }
+    if (this.duplicateFilter) {
+      chips.push({ label: 'Duplicates', value: this.duplicateFilter === 'unique' ? 'Unique' : 'Duplicate', clear: () => this.clearPageFilter('duplicate') });
+    }
     if (this.mismatchFilter) {
       chips.push({ label: 'Uploaded type', value: this.mismatchFilter === 'mismatch' ? 'Mismatch' : 'Matches', clear: () => this.clearPageFilter('mismatch') });
     }
@@ -257,10 +262,11 @@ export class AfsDigitizationV3Component implements OnInit {
     return chips;
   }
 
-  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch'): void {
+  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch' | 'duplicate'): void {
     if (which === 'status') this.digitizationV3Status = '';
     else if (which === 'error') this.errorTypeFilter = this.errorTypeDraft = [];
     else if (which === 'content') this.contentFilter = '';
+    else if (which === 'duplicate') this.duplicateFilter = '';
     else this.mismatchFilter = '';
     this.onPageFilterChanged();
   }
@@ -948,6 +954,7 @@ export class AfsDigitizationV3Component implements OnInit {
       if (this.errorTypeFilter.length) query.errorType = this.errorTypeFilter;
       if (this.contentFilter) query.isConsolidated = this.contentFilter === 'consolidated';
       if (this.mismatchFilter) query.isMismatch = this.mismatchFilter === 'mismatch';
+      if (this.duplicateFilter) query.duplicate = this.duplicateFilter;
     }
     if (opts.pageFilters) {
       // Whole local days: from 00:00:00.000 of the first day to 23:59:59.999 of the last
