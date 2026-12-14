@@ -97,6 +97,8 @@ export interface DigitizationV3Metrics {
   processing: number;
   digitized: number;
   failed: number;
+  /** Failed files whose error says the file is invalid; not counted under `failed` */
+  invalid: number;
   consolidated: number;
   mismatch: number;
 }
@@ -207,6 +209,12 @@ export interface DigitizationV3Query {
   errorType?: DigitizationV3ErrorType[];
   isConsolidated?: boolean;
   isMismatch?: boolean;
+  /** 'unique' = not a copy of an earlier slot, 'duplicate' = only the copies; omitted = all */
+  duplicate?: 'unique' | 'duplicate';
+  /** true = only ULBs with an uploaded PDF, false = only those without */
+  hasPdf?: boolean;
+  /** ULB isActive flag; omitted = active only */
+  ulbStatus?: 'inactive' | 'all';
   /** Enqueue only: also queue files that are already digitized */
   redigitize?: boolean;
   /** Enqueue only: OCR engine for the queued files; omitted = FastAPI default */
@@ -224,11 +232,87 @@ export interface DigitizationV3Query {
   limit?: number;
 }
 
+/** Body of the plain `afs_xl_files` list. Empty year / doc type = all. */
+export interface AfsXlFilesQuery {
+  yearId?: string[];
+  docType?: string[];
+  auditType?: string;
+  digitizationStatus?: string;
+  /** old = finished by the old flow, new = digitized by v3; omitted = both */
+  digitizationFlow?: 'old' | 'new';
+  errorType?: DigitizationV3ErrorType[];
+  /** ISO instants; the page sends the start / end of the picked local days */
+  digitizedFrom?: string;
+  digitizedTo?: string;
+  jobId?: string;
+  batchId?: string;
+  filename?: string;
+  accuracyMin?: number;
+  accuracyMax?: number;
+  confidenceMin?: number;
+  confidenceMax?: number;
+  arithmeticAssessment?: string[];
+  overallAssessment?: string[];
+  page?: number;
+  limit?: number;
+}
+
+export interface AfsXlFileSlot {
+  digitizationStatus?: string;
+  noOfPages?: number;
+  pdfUrl?: string;
+  excelUrl?: string;
+  createdAt?: string;
+  jobId?: string;
+  batchId?: string;
+  error?: string;
+  digitizedAt?: string;
+  accuracyScore?: number;
+  ocrConfidenceScore?: number;
+  arithmeticAssessment?: string;
+  overallAssessment?: string;
+}
+
+export interface AfsXlFileRow {
+  _id: string;
+  ulbName: string | null;
+  ulbCode: string | null;
+  stateName: string | null;
+  yearId: string;
+  yearLabel: string | null;
+  auditType: string;
+  docType: string;
+  docTypeLabel: string;
+  ulbFile: AfsXlFileSlot | null;
+  afsFile: AfsXlFileSlot | null;
+}
+
+export interface AfsXlFilesListResponse {
+  success: boolean;
+  data: AfsXlFileRow[];
+  totalCount: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AfsDigitizationV3Service {
   private readonly base = `${environment.api.url2}afs-digitization-v3`;
 
   constructor(private http: HttpClient) {}
+
+  /** Excel of every `afs_xl_files` record matching `query` (send it without page / limit). */
+  downloadFilesDump(query: AfsXlFilesQuery) {
+    return this.http.post(`${this.base}/files/dump`, query, { responseType: 'blob', observe: 'response' }).pipe(
+      map((res) => ({
+        blob: res.body as Blob,
+        fileName: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? null,
+      })),
+    );
+  }
+
+  /** Plain paginated `afs_xl_files` list with multi-select year / doc type filters. */
+  listFiles(query: AfsXlFilesQuery) {
+    return this.http.post<AfsXlFilesListResponse>(`${this.base}/files`, query);
+  }
 
   list(query: DigitizationV3Query) {
     return this.http.post<DigitizationV3ListResponse>(`${this.base}/list`, query);
