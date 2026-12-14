@@ -72,6 +72,16 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Digitization Flow</mat-label>
+          <mat-select formControlName="digitizationFlow">
+            <mat-option value="">All</mat-option>
+            @for (f of flows; track f.value) {
+              <mat-option [value]="f.value">{{ f.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
           <mat-label>Error Type</mat-label>
           <mat-select formControlName="errorType" multiple (selectionChange)="onMultiChange('errorType', errorTypes, $event.value)">
             <mat-select-trigger>{{ triggerText('errorType', errorTypes) }}</mat-select-trigger>

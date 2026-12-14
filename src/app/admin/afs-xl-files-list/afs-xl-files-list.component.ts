@@ -77,6 +77,11 @@ export class AfsXlFilesListComponent implements OnInit {
     { value: 'unAudited', label: 'Unaudited' },
   ];
 
+  readonly flows: Option[] = [
+    { value: 'new', label: 'New (v3)' },
+    { value: 'old', label: 'Old' },
+  ];
+
   readonly statuses: Option[] = [
     { value: 'not-digitized', label: 'Not digitized' },
     { value: 'queued', label: 'Queued' },
@@ -113,6 +118,7 @@ export class AfsXlFilesListComponent implements OnInit {
     docType: new FormControl<string[]>([], { nonNullable: true }),
     auditType: new FormControl(''),
     digitizationStatus: new FormControl(''),
+    digitizationFlow: new FormControl(''),
     errorType: new FormControl<string[]>([], { nonNullable: true }),
     digitizedFrom: new FormControl<Date | null>(null),
     digitizedTo: new FormControl<Date | null>(null),
@@ -219,6 +225,7 @@ export class AfsXlFilesListComponent implements OnInit {
         docType: list(f.docType),
         auditType: f.auditType || undefined,
         digitizationStatus: f.digitizationStatus || undefined,
+        digitizationFlow: (f.digitizationFlow || undefined) as 'old' | 'new' | undefined,
         errorType: list(f.errorType) as DigitizationV3ErrorType[] | undefined,
         digitizedFrom: f.digitizedFrom ? this.startOfDay(f.digitizedFrom) : undefined,
         digitizedTo: f.digitizedTo ? this.endOfDay(f.digitizedTo) : undefined,

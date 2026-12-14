@@ -232,6 +232,8 @@ export interface AfsXlFilesQuery {
   docType?: string[];
   auditType?: string;
   digitizationStatus?: string;
+  /** old = finished by the old flow, new = digitized by v3; omitted = both */
+  digitizationFlow?: 'old' | 'new';
   errorType?: DigitizationV3ErrorType[];
   /** ISO instants; the page sends the start / end of the picked local days */
   digitizedFrom?: string;
