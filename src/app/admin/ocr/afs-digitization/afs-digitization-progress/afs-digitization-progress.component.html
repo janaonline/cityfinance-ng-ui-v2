@@ -251,9 +251,9 @@
             <tr>
               <td>{{ r.label }}</td>
               @for (t of d.docTypes; track t.key) {
-              <td class="text-end" [class.text-muted]="!r.cells[t.key]">{{ show(r.cells[t.key]) }}</td>
+              <td class="text-end" [class.text-muted]="!r.cells[t.key]">{{ pendingText(r.cells[t.key], r.uniqueCells[t.key]) }}</td>
               }
-              <td class="text-end fw-semibold">{{ show(r.sum) }}</td>
+              <td class="text-end fw-semibold">{{ pendingText(r.sum, r.uniqueSum) }}</td>
             </tr>
             }
           </tbody>
@@ -261,15 +261,15 @@
             <tr class="fw-semibold">
               <td>Total</td>
               @for (t of d.docTypes; track t.key) {
-              <td class="text-end">{{ show(p.totals.cells[t.key]) }}</td>
+              <td class="text-end">{{ pendingText(p.totals.cells[t.key], p.totals.uniqueCells[t.key]) }}</td>
               }
-              <td class="text-end">{{ show(p.totals.sum) }}</td>
+              <td class="text-end">{{ pendingText(p.totals.sum, p.totals.uniqueSum) }}</td>
             </tr>
           </tfoot>
         </table>
       </div>
       <p class="small text-muted mt-2 mb-0">
-        Pending = unique PDFs − digitized − failed − invalid files. Shows a dash until the uniqueness baseline is built.
+        Each cell is pending / total PDFs (every file with a PDF, duplicates included), where pending = unique PDFs − digitized − failed − invalid files. Shows a dash until the uniqueness baseline is built.
       </p>
     </section>
     }

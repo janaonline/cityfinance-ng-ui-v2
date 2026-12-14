@@ -89,6 +89,15 @@ interface GridRow {
   sum: GridCell;
 }
 
+/** A row of the pending table: pending files per statement, with the total PDFs (with PDF, duplicates included) shown beside them. */
+interface PendingRow {
+  label: string;
+  cells: Record<string, number | null | undefined>;
+  sum: number | null;
+  uniqueCells: Record<string, number | null | undefined>;
+  uniqueSum: number | null;
+}
+
 interface OverviewGroup {
   year: string;
   docType: string;
@@ -166,26 +175,35 @@ export class AfsDigitizationProgressComponent implements OnInit, AfterViewInit, 
    * where the unique count is not known yet (no uniqueness baseline); null until the detailed metrics are computed.
    */
   readonly pendingGrid = computed<{
-    rows: { label: string; cells: Record<string, number | null | undefined>; sum: number | null }[];
-    totals: { cells: Record<string, number | null | undefined>; sum: number | null };
+    rows: PendingRow[];
+    totals: PendingRow;
   } | null>(() => {
     const cells = this.data()?.auditYearDocTypeMetrics;
     if (!cells) return null;
     const add = (a: number | null | undefined, b: number | null) => (a === undefined ? b : a === null || b === null ? null : a + b);
-    const byYear = new Map<string, { label: string; cells: Record<string, number | null | undefined>; sum: number | null }>();
-    const totals: { cells: Record<string, number | null | undefined>; sum: number | null } = { cells: {}, sum: 0 };
+    const emptyRow = (label: string): PendingRow => ({ label, cells: {}, sum: 0, uniqueCells: {}, uniqueSum: 0 });
+    const byYear = new Map<string, PendingRow>();
+    const totals = emptyRow('Total');
     for (const c of cells) {
       if (this.pendingAudit() && c.auditType !== this.pendingAudit()) continue;
       const pending = c.unique === null ? null : Math.max(0, c.unique - c.digitized - c.failed - (c.invalid ?? 0));
-      const row = byYear.get(c.year) ?? { label: c.year, cells: {}, sum: 0 };
-      row.cells[c.docType] = add(row.cells[c.docType], pending);
-      row.sum = add(row.sum, pending);
-      totals.cells[c.docType] = add(totals.cells[c.docType], pending);
-      totals.sum = add(totals.sum, pending);
+      const row = byYear.get(c.year) ?? emptyRow(c.year);
+      for (const target of [row, totals]) {
+        target.cells[c.docType] = add(target.cells[c.docType], pending);
+        target.sum = add(target.sum, pending);
+        target.uniqueCells[c.docType] = add(target.uniqueCells[c.docType], c.total);
+        target.uniqueSum = add(target.uniqueSum, c.total);
+      }
       byYear.set(c.year, row);
     }
     return { rows: [...byYear.values()].sort((a, b) => a.label.localeCompare(b.label)), totals };
   });
+
+  /** "pending / total PDFs", or just the pending count where the total is not known; a dash when neither is. */
+  pendingText(pending: number | null | undefined, total: number | null | undefined): string {
+    if (pending === undefined) return '—';
+    return pending === null || total === null || total === undefined ? this.show(pending) : `${this.show(pending)} / ${this.show(total)}`;
+  }
 
   onPendingAudit(event: Event): void {
     this.pendingAudit.set((event.target as HTMLSelectElement).value);
