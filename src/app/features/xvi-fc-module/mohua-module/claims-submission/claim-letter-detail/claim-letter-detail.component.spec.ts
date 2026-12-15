@@ -1,15 +1,15 @@
 import { Location } from '@angular/common';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatTooltip } from '@angular/material/tooltip';
-import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
+import { MohuaStateDetailService } from '../../state-detail/mohua-state-detail.service';
+import { StateDetailData } from '../../state-detail/state-detail.models';
 import { ClaimLetterDetail, ClaimLetterUlbs } from '../claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission.service';
 import { ClaimLetterDetailComponent } from './claim-letter-detail.component';
@@ -79,6 +79,9 @@ describe('ClaimLetterDetailComponent', () => {
   let isMohuaUser: boolean;
   /** MoHUA admin and reviewer may approve / return; a MoHUA viewer may not. */
   let canApprove: boolean;
+  /** The `?tab=` the page opens with; most tests look at the ULB table, so they open ULB Review. */
+  let queryTab: string | null;
+  let stateDetail: jasmine.SpyObj<MohuaStateDetailService>;
 
   const create = (): HTMLElement => {
     fixture = TestBed.createComponent(ClaimLetterDetailComponent);
@@ -92,7 +95,50 @@ describe('ClaimLetterDetailComponent', () => {
       'getClaimLetterUlbs',
       'approveClaimLetter',
       'decideUlb',
+      'decideStateForm',
     ]);
+    stateDetail = jasmine.createSpyObj<MohuaStateDetailService>('MohuaStateDetailService', ['getDetail']);
+    stateDetail.getDetail.and.returnValue(
+      of({
+        forms: [
+          {
+            key: 'SFC_STATUS',
+            label: 'SFC',
+            statusCode: 15,
+            canView: true,
+            statusLabel: 'Approved by PMU',
+            completed: true,
+            approved: true,
+          },
+          {
+            key: 'ELECTED_BODIES',
+            label: 'EB',
+            statusCode: 13,
+            canView: true,
+            statusLabel: 'Under Review by PMU',
+            completed: true,
+          },
+          {
+            key: 'DEVOLUTION',
+            label: 'DF',
+            statusCode: 15,
+            canView: false,
+            statusLabel: 'Approved by PMU',
+            completed: true,
+          },
+          {
+            key: 'FC_UNSPENT',
+            label: 'FCU',
+            statusCode: 15,
+            canView: true,
+            statusLabel: 'Approved by PMU',
+            completed: true,
+          },
+          { key: 'GTC', label: 'GTC', statusCode: 15, canView: true, statusLabel: 'Approved by PMU', completed: true },
+        ],
+      } as unknown as StateDetailData),
+    );
+    queryTab = 'ulbs';
     service.getClaimLetter.and.returnValue(of(detail));
     service.getClaimLetterUlbs.and.returnValue(of(ulbs));
     isMohuaUser = true;
@@ -103,6 +149,7 @@ describe('ClaimLetterDetailComponent', () => {
         provideRouter([]),
         provideNoopAnimations(),
         { provide: ClaimsSubmissionService, useValue: service },
+        { provide: MohuaStateDetailService, useValue: stateDetail },
         {
           provide: AuthPermissionService,
           useValue: {
@@ -120,6 +167,9 @@ describe('ClaimLetterDetailComponent', () => {
                 ['stateId', 's1'],
                 ['claimLetterId', 'c3'],
               ]),
+              get queryParamMap() {
+                return new Map(queryTab ? [['tab', queryTab]] : []);
+              },
             },
             parent: null,
           },
@@ -226,38 +276,23 @@ describe('ClaimLetterDetailComponent', () => {
     expect(host.querySelector('.cl-om-btn')).toBeNull();
   });
 
-  it('shows the title with the letter status and the two review bars', () => {
+  it('shows the title with the letter status', () => {
     const host = create();
 
     expect(service.getClaimLetter).toHaveBeenCalledWith('c3');
     const title = host.querySelector('h1');
     expect(title?.textContent).toContain('AP-CL-003 — Andhra Pradesh');
     expect(title?.querySelector('.cs-badge')).not.toBeNull();
-    const titles = Array.from(host.querySelectorAll('.cl-review__title')).map((t) => t.textContent?.trim());
-    expect(titles).toEqual(['Claim Letter', 'State Forms']);
-    // The letter bar shows when it was signed and the file; the signer is on hover, and it no longer repeats
-    // the ULB count or the amount.
-    const letterMeta = host.querySelector('.cl-review__row--letter .cl-review__meta') as HTMLElement;
-    expect(letterMeta.textContent).toContain('Received');
-    expect(letterMeta.textContent).not.toContain('Signed');
-    expect(letterMeta.textContent).toContain('AP-CL-003.pdf');
-    expect(letterMeta.textContent).not.toContain('₹');
-    const tooltip = (selector: string) => fixture.debugElement.query(By.css(selector)).injector.get(MatTooltip).message;
-    // The forms bar counts the five State forms (named on hover) and says they are read-only.
-    const formsMeta = host.querySelector('.cl-review__row--forms .cl-review__meta') as HTMLElement;
-    expect(formsMeta.textContent).toContain('5 conditions');
-    expect(formsMeta.textContent).toContain('Read-only');
-    expect(tooltip('.cl-review__forms')).toBe('SFC Status, Elected Body, ULB-wise Allocation, FC Unspent, GTC');
   });
 
-  it('shows the four headline cards above the review bars, Grant Released last', () => {
+  it('shows the four headline cards above the tabs, Grant Released last', () => {
     const host = create();
 
     const labels = Array.from(host.querySelectorAll('.cl-stats .cl-stat__label')).map((l) => l.textContent?.trim());
     expect(labels).toEqual(['Amount Claimed', 'Claims Submitted', 'Exemption Requested', 'Grant Released']);
     const stats = host.querySelector('.cl-stats') as HTMLElement;
-    const review = host.querySelector('.cl-review') as HTMLElement;
-    expect(stats.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tabs = host.querySelector('.cl-tabs') as HTMLElement;
+    expect(stats.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Figures come from the letter (they count up on screen, so they are read from the model, not the DOM).
     expect(fixture.componentInstance.stats().map((s) => [s.amount, s.ulbs])).toEqual([
@@ -290,30 +325,193 @@ describe('ClaimLetterDetailComponent', () => {
     expect(exemption.querySelector('.cl-stat__note')?.textContent).toContain('No exemption requests');
   });
 
-  it('offers the signed Claim Letter in a new tab and the read-only State Forms', () => {
-    const host = create();
+  describe('Claim Letter and State Forms tab', () => {
+    const card = (host: HTMLElement, name: string) =>
+      Array.from(host.querySelectorAll<HTMLElement>('.cl-form')).find((c) =>
+        c.querySelector('.cl-form__name')?.textContent?.includes(name),
+      ) as HTMLElement;
+    const button = (root: HTMLElement, text: string) =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+        b.textContent?.includes(text),
+      ) as HTMLButtonElement;
+    const withStateForms = (
+      soDecisions: { sfc?: 'APPROVED' | 'RETURNED' | null; gtc?: 'APPROVED' | 'RETURNED' | null } = {},
+    ): ClaimLetterDetail => ({
+      ...detail,
+      stateForms: [
+        {
+          formId: 22,
+          name: 'SFC Status',
+          returnable: true,
+          lockReason: null,
+          acceptedWithLetter: null,
+          soDecision: soDecisions.sfc ?? null,
+        },
+        {
+          formId: 35,
+          name: 'Grant Transfer Certificate',
+          returnable: true,
+          lockReason: null,
+          acceptedWithLetter: null,
+          soDecision: soDecisions.gtc ?? null,
+        },
+      ],
+    });
 
-    const letter = host.querySelector('.cl-review__row--letter .cl-review__letter') as HTMLAnchorElement;
-    expect(letter.textContent).toContain('View letter');
-    expect(letter.getAttribute('href')).toBe('https://signed/file');
-    expect(letter.getAttribute('target')).toBe('_blank');
-    expect(letter.querySelector('i.bi-eye')).not.toBeNull();
+    beforeEach(() => {
+      queryTab = null;
+    });
 
-    const forms = host.querySelector('.cl-review__row--forms .cl-review__forms-link') as HTMLAnchorElement;
-    expect(forms.textContent).toContain('View forms');
-    expect(forms.getAttribute('href')).toContain('review-state-submissions/s1');
-    expect(forms.getAttribute('aria-label')).toBe('View State forms (read-only)');
-    expect(forms.querySelector('i.bi-eye')).not.toBeNull();
-  });
+    it('opens on this tab by default and switches to ULB Review, recording it in the URL', () => {
+      const host = create();
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
-  it('has no Claim Letter button when the State attached no signed letter, but State Forms stays', () => {
-    service.getClaimLetter.and.returnValue(of({ ...detail, signedClaimFile: null }));
+      expect(host.querySelector('#cl-panel-letter')).not.toBeNull();
+      expect(host.querySelector('tbody tr')).toBeNull();
 
-    const host = create();
+      button(host.querySelector('.cl-tabs') as HTMLElement, 'ULB Review').click();
+      fixture.detectChanges();
 
-    expect(host.querySelector('.cl-review__row--letter')?.textContent).toContain('No signed claim letter attached');
-    expect(host.querySelector('.cl-review__letter')).toBeNull();
-    expect(host.querySelector('.cl-review__forms-link')).not.toBeNull();
+      expect(host.querySelectorAll('tbody tr').length).toBe(2);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        jasmine.objectContaining({ queryParams: { tab: 'ulbs' }, replaceUrl: true }),
+      );
+    });
+
+    it('offers the signed letter in a new tab, with Approve and Return for the SO', () => {
+      const host = create();
+
+      const letter = host.querySelector('.cl-letter') as HTMLElement;
+      expect(letter.textContent).toContain('AP-CL-003.pdf');
+      expect(letter.textContent).toContain('Received');
+      const pdf = Array.from(letter.querySelectorAll('a')).find((a) => a.textContent?.includes('View PDF'));
+      expect(pdf?.getAttribute('href')).toBe('https://signed/file');
+      expect(pdf?.getAttribute('target')).toBe('_blank');
+      expect(button(letter, 'Approve')).toBeDefined();
+      expect(button(letter, 'Return')).toBeDefined();
+    });
+
+    it('says when the State attached no signed letter, with no View PDF', () => {
+      service.getClaimLetter.and.returnValue(of({ ...detail, signedClaimFile: null }));
+
+      const letter = create().querySelector('.cl-letter') as HTMLElement;
+
+      expect(letter.textContent).toContain('No signed claim letter attached');
+      expect(letter.textContent).not.toContain('View PDF');
+    });
+
+    it('shows five cards with their status; SFC and GTC get Return and Approve, the rest send the SO to ULB Review', () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      const host = create();
+
+      expect(stateDetail.getDetail).toHaveBeenCalledWith('s1', 'y1');
+      expect(Array.from(host.querySelectorAll('.cl-form__name')).map((n) => n.textContent?.trim())).toEqual([
+        'SFC Status',
+        'Elected Bodies',
+        'ULB-wise Grant Allocation',
+        'FC Unspent Disclosure',
+        'Grant Transfer Certificate',
+      ]);
+      const sfc = card(host, 'SFC Status');
+      expect(sfc.textContent).toContain('Approved by PMU');
+      expect(button(sfc, 'Return')).toBeDefined();
+      expect(button(sfc, 'Approve')).toBeDefined();
+      expect(sfc.querySelector('a')?.getAttribute('href')).toContain('review-state-submissions/s1/sfc-status');
+
+      const elected = card(host, 'Elected Bodies');
+      expect(elected.textContent).toContain('Returned for each ULB');
+      button(elected, 'Return ULBs').click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.tab()).toBe('ulbs');
+    });
+
+    it('has no View on a card MoHUA may not open yet', () => {
+      const allocation = card(create(), 'ULB-wise Grant Allocation');
+
+      expect(allocation.querySelector('a')).toBeNull();
+    });
+
+    it("marks SFC returned from its card, then blocks the letter's Approve until it is undone", () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      service.decideStateForm.and.returnValue(of('RETURNED'));
+      const host = create();
+
+      button(card(host, 'SFC Status'), 'Return').click();
+      fixture.detectChanges();
+
+      expect(service.decideStateForm).toHaveBeenCalledWith('c3', 22, 'RETURNED');
+      const sfc = card(host, 'SFC Status');
+      expect(sfc.textContent).toContain('Marked for return');
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve').disabled).toBeTrue();
+      expect(fixture.componentInstance.approveBlockedReason()).toContain('State form is marked returned');
+
+      service.decideStateForm.and.returnValue(of(null));
+      button(sfc, 'Undo').click();
+      fixture.detectChanges();
+
+      expect(service.decideStateForm).toHaveBeenCalledWith('c3', 22, 'PENDING');
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve').disabled).toBeFalse();
+    });
+
+    it('shows an approved mark and keeps Approve on the letter open', () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms({ gtc: 'APPROVED' })));
+      const host = create();
+
+      expect(card(host, 'Grant Transfer Certificate').textContent).toContain('Approved by SO');
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve').disabled).toBeFalse();
+    });
+
+    it('shows why a settled form cannot be decided, with no buttons', () => {
+      service.getClaimLetter.and.returnValue(
+        of({
+          ...detail,
+          stateForms: [
+            {
+              formId: 22,
+              name: 'SFC Status',
+              returnable: false,
+              lockReason: 'ACCEPTED',
+              acceptedWithLetter: 'Claim Letter 1',
+            },
+          ],
+        }),
+      );
+      const sfc = card(create(), 'SFC Status');
+
+      expect(sfc.textContent).toContain('Accepted');
+      expect(button(sfc, 'Approve')).toBeUndefined();
+      expect(button(sfc, 'Return')).toBeUndefined();
+    });
+
+    it('shows the save error and reloads the letter on a conflict', () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      service.decideStateForm.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Moved on' } })),
+      );
+      const snackbar = spyOn(TestBed.inject(UtilityService), 'triggerSnackbar');
+      const host = create();
+
+      button(card(host, 'Grant Transfer Certificate'), 'Approve').click();
+
+      expect(snackbar).toHaveBeenCalledWith('Moved on', 'snackbar-danger');
+      expect(service.getClaimLetter).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives PMU and a closed letter only View on the cards', () => {
+      isMohuaUser = false;
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      let host = create();
+      expect(button(card(host, 'SFC Status'), 'Approve')).toBeUndefined();
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve')).toBeUndefined();
+
+      fixture.destroy();
+      isMohuaUser = true;
+      service.getClaimLetter.and.returnValue(of({ ...detail, status: 5, statusLabel: 'Under Review by MoHUA' }));
+      host = create();
+      expect(button(card(host, 'SFC Status'), 'Approve')).toBeUndefined();
+      expect(button(card(host, 'Elected Bodies'), 'Return ULBs')).toBeUndefined();
+    });
   });
 
   it('lists the ULBs with their share in crore and an eligibility badge, numbered from 1', () => {

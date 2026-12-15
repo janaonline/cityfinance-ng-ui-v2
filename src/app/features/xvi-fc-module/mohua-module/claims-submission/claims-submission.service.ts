@@ -7,6 +7,7 @@ import {
   CLAIMS_INSTALLMENT,
   ClaimLetterDetail,
   ClaimLetterSoDecision,
+  ClaimLetterStateFormDecision,
   ClaimLetterUlbs,
   ClaimLettersStates,
   StateClaimLetters,
@@ -96,6 +97,19 @@ export class ClaimsSubmissionService {
         // Clearing a mark (PENDING) answers `data: null`, which is a success, not an empty envelope.
         .pipe(map((response) => unwrapNullableResponse(response)))
     );
+  }
+
+  /** The SO's Approve / Return mark on SFC (22) or GTC (35); PENDING clears it. */
+  decideStateForm(
+    claimLetterId: string,
+    formId: number,
+    status: ClaimLetterStateFormDecision | 'PENDING',
+  ): Observable<ClaimLetterStateFormDecision | null> {
+    return this.http
+      .put<
+        ApiEnvelope<ClaimLetterStateFormDecision | null> | ClaimLetterStateFormDecision | null
+      >(`${this.baseUrl}letter/${claimLetterId}/state-form/${formId}/decision`, { status })
+      .pipe(map((response) => unwrapNullableResponse(response)));
   }
 
   private get<T>(path: string, params?: HttpParams): Observable<T> {
