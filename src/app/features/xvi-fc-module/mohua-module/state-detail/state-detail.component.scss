@@ -71,6 +71,18 @@
   font-weight: 700;
 }
 
+// Download State report: right end of the title row; wraps under the title on narrow screens.
+.sd-report {
+  margin-inline-start: auto;
+  margin-top: 0;
+
+  mat-progress-spinner {
+    display: inline-block;
+    vertical-align: middle;
+    margin-inline-end: 4px;
+  }
+}
+
 .sd-meta {
   flex-basis: 100%;
   margin: 0;

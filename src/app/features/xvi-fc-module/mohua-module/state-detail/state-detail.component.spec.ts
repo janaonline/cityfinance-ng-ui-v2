@@ -1,4 +1,5 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -99,7 +100,7 @@ describe('StateDetailComponent', () => {
   let claimsService: { getStateClaimLetters: jasmine.Spy };
   let isMohuaUser: boolean;
   let isPmuUser: boolean;
-  let ulbsService: { getUlbs: jasmine.Spy };
+  let ulbsService: { getUlbs: jasmine.Spy; getAllUlbs: jasmine.Spy };
 
   const create = () => {
     const paramMap = convertToParamMap({ stateId: 'state-1', yearId: 'year-1' });
@@ -125,7 +126,10 @@ describe('StateDetailComponent', () => {
 
   beforeEach(() => {
     detailService = { getDetail: jasmine.createSpy('getDetail').and.returnValue(of(detail)) };
-    ulbsService = { getUlbs: jasmine.createSpy('getUlbs').and.returnValue(of(ulbs)) };
+    ulbsService = {
+      getUlbs: jasmine.createSpy('getUlbs').and.returnValue(of(ulbs)),
+      getAllUlbs: jasmine.createSpy('getAllUlbs').and.returnValue(of(ulbs.items)),
+    };
     claimsService = {
       getStateClaimLetters: jasmine.createSpy('getStateClaimLetters').and.returnValue(of(stateClaims)),
     };
@@ -301,4 +305,28 @@ describe('StateDetailComponent', () => {
       jasmine.objectContaining({ search: 'chirala', page: 1 }),
     );
   }));
+  it('offers the State report download in the page header', () => {
+    const fixture = create();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.sd-head [data-cy="state-detail-download-report"]',
+    );
+
+    expect(button?.textContent).toContain('Download State report');
+    expect(button?.disabled).toBeFalse();
+  });
+
+  it('asks for every ULB of the State for the report, and says so when they cannot be loaded', () => {
+    ulbsService.getAllUlbs.and.returnValue(throwError(() => new Error('offline')));
+    const fixture = create();
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    fixture.componentInstance.downloadReport();
+
+    expect(ulbsService.getAllUlbs).toHaveBeenCalledOnceWith('state-1', 'year-1');
+    expect(snackBar.open).toHaveBeenCalledWith('Could not prepare the State report. Please try again.', 'Dismiss', {
+      duration: 4000,
+    });
+    expect(fixture.componentInstance.preparingReport()).toBeFalse();
+  });
 });
