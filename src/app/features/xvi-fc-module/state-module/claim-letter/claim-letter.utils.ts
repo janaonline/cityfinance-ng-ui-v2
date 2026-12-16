@@ -231,7 +231,8 @@ export function buildBatchNarrative(input: BatchNarrativeInput): string[] {
     `This batch includes ${input.rowCount} of ${input.expectedUlbCount} eligible ULBs (${ulbPercent}%).`,
     `You're claiming ${input.formatAmount(input.liveClaimedTotal)} - ${claimPercent}% of the state's total ` +
       `Installment ${input.installment} allocation (${input.formatAmount(input.totalInstallmentAllocation)}).`,
-    `${input.formatAmount(input.remainingAfterThisBatch)} will remain available for other ULBs after this batch.`,
+    // Unclaimed, not "available": on the last draft no later letter can use it.
+    `${input.formatAmount(input.remainingAfterThisBatch)} of the allocation will remain unclaimed after this batch.`,
   ];
 }
 

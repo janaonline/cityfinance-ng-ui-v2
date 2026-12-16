@@ -183,6 +183,21 @@ export class AfsDigitizationService {
     );
   }
 
+  /** Bulk soft delete of every job matching the list filters (at least one filter is required). */
+  bulkDeleteDigitizationJobs(filters: Parameters<AfsDigitizationService['dumpDigitizationJobs']>[0]) {
+    const params: Record<string, string | number | string[]> = {};
+    for (const [key, value] of Object.entries(filters ?? {})) {
+      if (key === 'sort_order' || value === undefined || value === '' || (Array.isArray(value) && !value.length)) continue;
+      params[key] = value as string | number | string[];
+    }
+    return this.http.delete<{ deleted: number }>(environment.api.url3 + 'afs-digitization/jobs', { params });
+  }
+
+  /** Soft delete: the job is hidden everywhere but kept in the database. */
+  deleteDigitizationJob(jobId: string) {
+    return this.http.delete<void>(environment.api.url3 + `afs-digitization/jobs/${jobId}`);
+  }
+
   updateDigitizationJobNotes(jobId: string, notes: string | null) {
     return this.http.patch<DigitizationJobStatusResponse>(
       environment.api.url3 + `afs-digitization/jobs/${jobId}/notes`,
@@ -243,7 +258,7 @@ export class AfsDigitizationService {
     overall_assessment?: string;
     arithmetic_assessment?: string;
     doc_match?: string;
-    error_type?: string;
+    error_type?: string[];
     accuracy_min?: number;
     accuracy_max?: number;
     confidence_min?: number;
@@ -252,14 +267,14 @@ export class AfsDigitizationService {
     date_to?: string;
     sort_order?: 'asc' | 'desc';
   }) {
-    const queryParams: Record<string, string | number> = {};
+    const queryParams: Record<string, string | number | string[]> = {};
     if (params?.source) queryParams['source'] = params.source;
     if (params?.batch_id) queryParams['batch_id'] = params.batch_id;
     if (params?.job_id) queryParams['job_id'] = params.job_id;
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;
     if (params?.arithmetic_assessment) queryParams['arithmetic_assessment'] = params.arithmetic_assessment;
     if (params?.doc_match) queryParams['doc_match'] = params.doc_match;
-    if (params?.error_type) queryParams['error_type'] = params.error_type;
+    if (params?.error_type?.length) queryParams['error_type'] = params.error_type;
     if (params?.accuracy_min !== undefined) queryParams['accuracy_min'] = params.accuracy_min;
     if (params?.accuracy_max !== undefined) queryParams['accuracy_max'] = params.accuracy_max;
     if (params?.confidence_min !== undefined) queryParams['confidence_min'] = params.confidence_min;
@@ -292,7 +307,7 @@ export class AfsDigitizationService {
     overall_assessment?: string;
     arithmetic_assessment?: string;
     doc_match?: string;
-    error_type?: string;
+    error_type?: string[];
     accuracy_min?: number;
     accuracy_max?: number;
     confidence_min?: number;
@@ -303,14 +318,14 @@ export class AfsDigitizationService {
     skip?: number;
     limit?: number;
   }) {
-    const queryParams: Record<string, string | number> = {};
+    const queryParams: Record<string, string | number | string[]> = {};
     if (params?.source) queryParams['source'] = params.source;
     if (params?.batch_id) queryParams['batch_id'] = params.batch_id;
     if (params?.job_id) queryParams['job_id'] = params.job_id;
     if (params?.overall_assessment) queryParams['overall_assessment'] = params.overall_assessment;
     if (params?.arithmetic_assessment) queryParams['arithmetic_assessment'] = params.arithmetic_assessment;
     if (params?.doc_match) queryParams['doc_match'] = params.doc_match;
-    if (params?.error_type) queryParams['error_type'] = params.error_type;
+    if (params?.error_type?.length) queryParams['error_type'] = params.error_type;
     if (params?.accuracy_min !== undefined) queryParams['accuracy_min'] = params.accuracy_min;
     if (params?.accuracy_max !== undefined) queryParams['accuracy_max'] = params.accuracy_max;
     if (params?.confidence_min !== undefined) queryParams['confidence_min'] = params.confidence_min;

@@ -75,7 +75,8 @@ export interface StateFormLock {
   reason: string;
 }
 
-function lockFor(form: ClaimLetterReturnableStateForm): StateFormLock {
+/** Why SFC / GTC cannot be returned with this letter: a short tag and the full reason. Shared with the letter page's cards. */
+export function stateFormLockFor(form: ClaimLetterReturnableStateForm): StateFormLock {
   switch (form.lockReason) {
     case 'ACCEPTED':
       return {
@@ -197,9 +198,12 @@ export class ReturnClaimLetterDialogComponent {
 
   private readonly selected = signal<ReadonlySet<number>>(
     new Set(
-      this.exemptionMode
-        ? (this.previous?.rejectExemptionFormIds ?? [])
-        : [...(this.previous?.ulbFormIds ?? []), ...(this.previous?.rowFormIds ?? [])],
+      this.data.mode === 'letter'
+        ? // SFC / GTC the SO marked Returned on their cards come in already ticked.
+          this.data.stateForms.filter((f) => f.returnable && f.soDecision === 'RETURNED').map((f) => f.formId)
+        : this.exemptionMode
+          ? (this.previous?.rejectExemptionFormIds ?? [])
+          : [...(this.previous?.ulbFormIds ?? []), ...(this.previous?.rowFormIds ?? [])],
     ),
   );
 
@@ -210,7 +214,7 @@ export class ReturnClaimLetterDialogComponent {
   private readonly lockedStateForms = new Map(
     (this.data.mode === 'letter' ? this.data.stateForms : [])
       .filter((form) => !form.returnable)
-      .map((form) => [form.formId, lockFor(form)]),
+      .map((form) => [form.formId, stateFormLockFor(form)]),
   );
 
   /** Why a State item cannot be ticked, or null when it can. */

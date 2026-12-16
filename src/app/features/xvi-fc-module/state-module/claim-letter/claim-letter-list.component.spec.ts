@@ -175,6 +175,19 @@ describe('ClaimLetterListComponent', () => {
     );
   });
 
+  it('does not offer subsequent claim letters once every place is used', () => {
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
+      of(buildEligibility({ batchSlotsUsed: 3, batchSlotsMax: 3, expectedUlbCount: 33, remainingUlbCount: 5 })),
+    );
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    const text = (banner.nativeElement.textContent as string).replace(/\s+/g, ' ');
+    expect(text).toContain('5 ULBs are yet to be included in a claim letter.');
+    expect(text).not.toContain('subsequent claim letters');
+  });
+
   it('words the final-batch warning as a cost, not a block, with the last-letter rule switched off', () => {
     (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
       of(
@@ -519,7 +532,7 @@ describe('ClaimLetterListComponent', () => {
     fixture.detectChanges();
 
     expect(instructionsText()).not.toContain('±10%');
-    expect(instructionsText()).toContain('every eligible ULB is added and claimed at its full');
+    expect(instructionsText()).toContain('every loaded eligible ULB is added and claimed at its full');
   });
 
   it('goToPage ignores out-of-range page numbers', () => {

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { JSONContent } from '@tiptap/core';
+import type { Editor, JSONContent } from '@tiptap/core';
 import { OmRichEditorComponent } from './om-rich-editor.component';
 
 const doc: JSONContent = {
@@ -30,6 +30,8 @@ describe('OmRichEditorComponent', () => {
     fixture.detectChanges();
     host = fixture.nativeElement as HTMLElement;
   }
+
+  const tiptap = (): Editor => (fixture.componentInstance as unknown as { editor: Editor }).editor;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({ imports: [OmRichEditorComponent] }).compileComponents();
@@ -77,5 +79,47 @@ describe('OmRichEditorComponent', () => {
 
     expect(host.querySelector('[role="toolbar"]')).toBeNull();
     expect(host.querySelector('.om-rich__page')?.getAttribute('contenteditable')).toBe('false');
+  });
+
+  it('never emits a change while read-only (nothing to autosave)', async () => {
+    await create(false);
+    const emitted: JSONContent[] = [];
+    fixture.componentInstance.documentChange.subscribe((d) => emitted.push(d));
+
+    tiptap().commands.insertContent('x');
+
+    expect(emitted).toEqual([]);
+  });
+
+  it('keeps only http(s) and mailto links, pasted or typed', async () => {
+    await create(true);
+
+    tiptap().commands.setContent(
+      '<p><a href="ftp://example.org">f</a> <a href="https://example.org">h</a> <a href="mailto:a@example.org">m</a></p>',
+    );
+
+    const json = JSON.stringify(tiptap().getJSON());
+    expect(json).not.toContain('ftp://');
+    expect(json).toContain('https://example.org');
+    expect(json).toContain('mailto:a@example.org');
+  });
+
+  it('starts a fresh undo history on a new document, so a reset cannot be undone', async () => {
+    await create(true);
+    host.querySelector<HTMLButtonElement>('button[aria-label="Insert table"]')?.click();
+    expect(fixture.componentInstance.can('undo')).toBeTrue();
+
+    fixture.componentRef.setInput('document', {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Reset OM' }] }],
+    });
+    fixture.detectChanges();
+    const emitted: JSONContent[] = [];
+    fixture.componentInstance.documentChange.subscribe((d) => emitted.push(d));
+    fixture.componentInstance.undo();
+
+    expect(fixture.componentInstance.can('undo')).toBeFalse();
+    expect(emitted).toEqual([]);
+    expect(host.querySelector('.om-rich__page')?.textContent).toContain('Reset OM');
   });
 });

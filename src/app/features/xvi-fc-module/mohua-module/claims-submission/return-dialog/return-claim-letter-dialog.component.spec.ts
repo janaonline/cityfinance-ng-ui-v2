@@ -190,6 +190,34 @@ describe('ReturnClaimLetterDialogComponent', () => {
       ]);
     });
 
+    it('opens with SFC / GTC ticked when the SO marked them Returned on their cards, but not Approved ones', () => {
+      create(
+        letterData({
+          stateForms: [
+            {
+              formId: 22,
+              name: 'SFC Status',
+              returnable: true,
+              lockReason: null,
+              acceptedWithLetter: null,
+              soDecision: 'RETURNED',
+            },
+            {
+              formId: 35,
+              name: 'Grant Transfer Certificate',
+              returnable: true,
+              lockReason: null,
+              acceptedWithLetter: null,
+              soDecision: 'APPROVED',
+            },
+          ],
+        }),
+      );
+
+      expect(fixture.componentInstance.isSelected(22)).toBeTrue();
+      expect(fixture.componentInstance.isSelected(35)).toBeFalse();
+    });
+
     it('needs a State item when no ULB is marked returned, and says what will happen', () => {
       const host = create(letterData({ returnedUlbCount: 0 }));
       expect(confirmButton(host).disabled).toBeTrue();

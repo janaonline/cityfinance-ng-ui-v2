@@ -86,7 +86,12 @@ export interface ClaimLetterReturnableStateForm {
   rejectsExemption?: boolean;
   /** Live status of that State exemption request (5, 6 or 7); null or absent when the letter relied on none. */
   exemptionStatus?: number | null;
+  /** The SO's mark from the form's card (TS-1507); null or absent when unmarked. */
+  soDecision?: ClaimLetterStateFormDecision | null;
 }
+
+/** The SO's mark on SFC or GTC; nothing moves until the letter is approved or returned. */
+export type ClaimLetterStateFormDecision = 'APPROVED' | 'RETURNED';
 
 /** The band under a state's claim letters. Money is whole Rupees. */
 export interface StateClaimLettersSummary {
