@@ -46,7 +46,7 @@ import { MohuaStateDetailService } from './mohua-state-detail.service';
 import { MohuaStateUlbsService } from './mohua-state-ulbs.service';
 import { StateDetailData, StateUlbRow, UlbSortField } from './state-detail.models';
 import { CountUpDirective, RevealDirective } from './state-detail.directives';
-import { IconMotion, StatItem, Tone } from './state-detail.types';
+import { CONDITION_ICON, CONDITION_VIEW_ROUTE, IconMotion, StatItem, Tone } from './state-detail.types';
 
 const PAGE_SIZE = 15;
 const ULB_COLUMNS = [
@@ -72,15 +72,6 @@ const UNDER_SO_REVIEW = 15;
 /** How many claim letters the State page shows; the rest are on Claims & Submissions. */
 const CLAIM_LETTERS_SHOWN = 4;
 
-/** Route segments (after review-state-submissions/:stateId) of the read-only form screens, keyed by the API's form keys. */
-const CONDITION_VIEW_ROUTE: Record<string, string[]> = {
-  SFC_STATUS: ['sfc-status'],
-  ELECTED_BODIES: ['elected-body'],
-  DEVOLUTION: ['devolution-formula', '1'],
-  FC_UNSPENT: ['fc-unspent'],
-  GTC: ['gtc', '1'],
-};
-
 const STAGE_LABEL: Record<StateStatus, string> = {
   review: 'Under Review by MoHUA',
   progress: 'In Progress',
@@ -88,15 +79,6 @@ const STAGE_LABEL: Record<StateStatus, string> = {
 };
 
 const STAGE_TONE: Record<StateStatus, Tone> = { review: 'orange', progress: 'teal', notStarted: 'grey' };
-
-/** Icons keyed by the API's form keys. */
-const CONDITION_ICON: Record<string, string> = {
-  SFC_STATUS: 'bi-bank',
-  ELECTED_BODIES: 'bi-people',
-  DEVOLUTION: 'bi-diagram-3',
-  FC_UNSPENT: 'bi-wallet2',
-  GTC: 'bi-file-earmark-check',
-};
 
 const ULB_FORM_ICON: Record<string, string> = {
   AUDITED: 'bi-file-earmark-text',

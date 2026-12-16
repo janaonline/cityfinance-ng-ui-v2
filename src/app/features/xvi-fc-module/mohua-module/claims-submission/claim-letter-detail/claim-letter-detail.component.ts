@@ -15,12 +15,16 @@ import { UtilityService } from '../../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { readEligibilityReturn } from '../../eligibility-return.util';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
+import { MohuaStateDetailService } from '../../state-detail/mohua-state-detail.service';
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
+import { CONDITION_ICON, CONDITION_VIEW_ROUTE } from '../../state-detail/state-detail.types';
+import type { StateForm } from '../../overview/overview.models';
 import {
   CLAIMS_INSTALLMENT,
   ClaimLetterDetail,
   ClaimLetterReturnedForm,
   ClaimLetterSoDecision,
+  ClaimLetterStateFormDecision,
   ClaimLetterUlbRow,
   CLAIM_LETTER_RETURNED_STATUSES,
   CLAIM_LETTER_VERIFIED_STATUS,
@@ -42,6 +46,7 @@ import {
   ReturnLetterDialogResult,
   ReturnUlbDialogResult,
   exemptionFormLabel,
+  stateFormLockFor,
 } from '../return-dialog/return-claim-letter-dialog.component';
 
 const FORM_LABELS = new Map(
@@ -83,8 +88,51 @@ interface ClaimLetterStat {
   emptyNote: string;
 }
 
-/** The State's five condition forms: counted on the State Forms bar, named on hover. */
-const STATE_FORMS = ['SFC Status', 'Elected Body', 'ULB-wise Allocation', 'FC Unspent', 'GTC'];
+/**
+ * The State's five condition forms as cards, keyed by the State page API's form keys. `whole`: the SO approves or
+ * returns the form itself (SFC, GTC); the other three are returned ULB by ULB, from ULB Review.
+ */
+const STATE_FORM_CARDS: readonly { key: string; formId: number; name: string; description: string; whole: boolean }[] =
+  [
+    {
+      key: 'SFC_STATUS',
+      formId: 22,
+      name: 'SFC Status',
+      description: 'State Finance Commission constitution',
+      whole: true,
+    },
+    {
+      key: 'ELECTED_BODIES',
+      formId: 23,
+      name: 'Elected Bodies',
+      description: 'ULBs with elected councils in place',
+      whole: false,
+    },
+    {
+      key: 'DEVOLUTION',
+      formId: 24,
+      name: 'ULB-wise Grant Allocation',
+      description: 'Grant allocation for each ULB',
+      whole: false,
+    },
+    {
+      key: 'FC_UNSPENT',
+      formId: 25,
+      name: 'FC Unspent Disclosure',
+      description: '14th FC unspent balance declaration',
+      whole: false,
+    },
+    {
+      key: 'GTC',
+      formId: 35,
+      name: 'Grant Transfer Certificate',
+      description: '15th FC grants received and transferred to ULBs',
+      whole: true,
+    },
+  ];
+
+export type ClaimLetterTab = 'letter' | 'ulbs';
+const STATE_FORM_DECIDE_ERROR = 'Could not save the decision for this form. Please try again.';
 
 /** One claim letter, read-only: the State-signed document, headline figures and the ULBs it covers. */
 @Component({
@@ -108,6 +156,7 @@ const STATE_FORMS = ['SFC Status', 'Elected Body', 'ULB-wise Allocation', 'FC Un
 export class ClaimLetterDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(ClaimsSubmissionService);
+  private readonly stateDetailService = inject(MohuaStateDetailService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialog = inject(MatDialog);
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -132,13 +181,48 @@ export class ClaimLetterDetailComponent implements OnInit {
   readonly formatDate = formatReceivedOn;
   readonly badgeClass = claimStatusBadgeClass;
   readonly statusLabel = claimStatusLabel;
-  readonly stateFormNames = STATE_FORMS.join(', ');
-  readonly stateFormCount = STATE_FORMS.length;
 
   readonly stateId = this.route.snapshot.paramMap.get('stateId') ?? '';
   readonly claimLetterId = this.route.snapshot.paramMap.get('claimLetterId') ?? '';
 
   readonly letter = signal<ClaimLetterDetail | null>(null);
+
+  /** "Claim Letter and State Forms" or "ULB Review"; kept in `?tab=` so coming back from a ULB page reopens it. */
+  readonly tab = signal<ClaimLetterTab>(this.route.snapshot.queryParamMap.get('tab') === 'ulbs' ? 'ulbs' : 'letter');
+
+  /** The five forms' live statuses (State page API); null until loaded, or when that call failed (cards still show). */
+  private readonly stateFormStatuses = signal<StateForm[] | null>(null);
+
+  /** The SFC / GTC card whose mark is being saved. */
+  readonly decidingFormId = signal<number | null>(null);
+
+  /** One card per State form: its status, its read-only screen and, for SFC / GTC, the SO's mark or its lock. */
+  readonly stateFormCards = computed(() => {
+    const letter = this.letter();
+    const statuses = this.stateFormStatuses();
+    return STATE_FORM_CARDS.map((card) => {
+      const status = statuses?.find((form) => form.key === card.key) ?? null;
+      const returnable = letter?.stateForms?.find((form) => form.formId === card.formId) ?? null;
+      return {
+        ...card,
+        icon: CONDITION_ICON[card.key] ?? 'bi-file-earmark',
+        statusLabel: status?.statusLabel ?? null,
+        approved: status?.approved === true,
+        viewLink: status?.canView
+          ? ['review-state-submissions', this.stateId, ...CONDITION_VIEW_ROUTE[card.key]]
+          : null,
+        soDecision: returnable?.soDecision ?? null,
+        // Only while the letter is under SO review does the API describe SFC / GTC; otherwise there is nothing to act on.
+        lock: returnable && !returnable.returnable ? stateFormLockFor(returnable) : null,
+        decidable: card.whole && !!returnable?.returnable,
+      };
+    });
+  });
+
+  /** SFC / GTC marked Returned: like a marked ULB, it blocks Approve until the letter is returned or the mark cleared. */
+  readonly returnedStateFormCount = computed(
+    () => (this.letter()?.stateForms ?? []).filter((form) => form.soDecision === 'RETURNED').length,
+  );
 
   /** The four headline cards. Grant Released comes last: it is "Coming soon" until the DoE release step exists. */
   readonly stats = computed<ClaimLetterStat[]>(() => {
@@ -219,7 +303,17 @@ export class ClaimLetterDetailComponent implements OnInit {
 
   /** ULBs marked for return across all pages: Approve is blocked while any is. */
   readonly returnedUlbCount = computed(() => this.letter()?.returnedUlbCount ?? 0);
-  readonly busy = computed(() => this.approving() || this.returning() || this.decidingUlbId() !== null);
+  readonly busy = computed(
+    () => this.approving() || this.returning() || this.decidingUlbId() !== null || this.decidingFormId() !== null,
+  );
+  /** Why the letter's Approve is off while marks block it; empty when nothing does. */
+  readonly approveBlockedReason = computed(() =>
+    this.returnedUlbCount() > 0
+      ? 'Some ULBs are marked returned: return the letter, or clear those marks'
+      : this.returnedStateFormCount() > 0
+        ? 'A State form is marked returned: return the letter, or undo that mark'
+        : '',
+  );
 
   readonly firstRowNumber = computed(() => ((this.ulbs()?.pagination.page ?? 1) - 1) * ULBS_PAGE_SIZE + 1);
 
@@ -249,6 +343,7 @@ export class ClaimLetterDetailComponent implements OnInit {
           this.letter.set(letter);
           this.loading.set(false);
           this.loadUlbs();
+          this.loadStateFormStatuses(letter.yearId);
         },
         error: () => {
           this.error.set(LOAD_ERROR);
@@ -260,7 +355,7 @@ export class ClaimLetterDetailComponent implements OnInit {
   /** Asks for confirmation, then approves the whole claim letter; refused while any ULB is marked returned. */
   approve(): void {
     const letter = this.letter();
-    if (!letter || this.busy() || this.returnedUlbCount() > 0) return;
+    if (!letter || this.busy() || this.approveBlockedReason()) return;
     // SFC / GTC this approval settles for every letter of the State (ADR 0009); none when already settled or exempted.
     const settling = (letter.stateForms ?? []).filter((form) => form.returnable).map((form) => form.name);
     this.confirmDialogService
@@ -302,6 +397,61 @@ export class ClaimLetterDetailComponent implements OnInit {
           const message = err.error?.message;
           this.utilityService.triggerSnackbar(typeof message === 'string' ? message : APPROVE_ERROR, 'snackbar-danger');
           // A conflict means the letter changed or was already decided: show it as it is now.
+          if (err.status === 409) this.load();
+        },
+      });
+  }
+
+  /** Switches tab and records it in the URL (replacing the entry), so Back from a ULB page reopens the same tab. */
+  setTab(tab: ClaimLetterTab): void {
+    this.tab.set(tab);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'ulbs' ? 'ulbs' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** The five forms' statuses for the cards. A failure only leaves the status badges out: the actions still work. */
+  private loadStateFormStatuses(yearId: string): void {
+    this.stateDetailService
+      .getDetail(this.stateId, yearId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (detail) => this.stateFormStatuses.set(detail.forms),
+        error: () => this.stateFormStatuses.set(null),
+      });
+  }
+
+  /** Approve / Return / Undo on the SFC or GTC card: saves the SO's mark; nothing moves until the letter is decided. */
+  decideStateForm(formId: number, status: ClaimLetterStateFormDecision | 'PENDING'): void {
+    if (this.busy()) return;
+    this.decidingFormId.set(formId);
+    this.service
+      .decideStateForm(this.claimLetterId, formId, status)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (soDecision) => {
+          this.decidingFormId.set(null);
+          const letter = this.letter();
+          if (letter) {
+            this.letter.set({
+              ...letter,
+              stateForms: (letter.stateForms ?? []).map((form) =>
+                form.formId === formId ? { ...form, soDecision } : form,
+              ),
+            });
+          }
+        },
+        error: (err: HttpErrorResponse) => {
+          this.decidingFormId.set(null);
+          const message = err.error?.message;
+          this.utilityService.triggerSnackbar(
+            typeof message === 'string' ? message : STATE_FORM_DECIDE_ERROR,
+            'snackbar-danger',
+          );
+          // A conflict means the letter or the form moved on: show it as it is now.
           if (err.status === 409) this.load();
         },
       });
