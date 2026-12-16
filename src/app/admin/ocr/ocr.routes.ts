@@ -83,9 +83,4 @@ export const OCR_ROUTES: Route[] = [
     loadComponent: () =>
       import('../afs-xl-files-list/afs-xl-files-list.component').then((m) => m.AfsXlFilesListComponent),
   },
-  {
-    path: 'afs-old-dashboard',
-    loadComponent: () =>
-      import('../afs-dashboard/old-dashboard/old-dashboard.component').then((m) => m.OldDashboardComponent),
-  },
 ];
