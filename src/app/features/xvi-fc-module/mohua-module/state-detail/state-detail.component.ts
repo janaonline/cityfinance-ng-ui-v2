@@ -47,6 +47,7 @@ import { MohuaStateUlbsService } from './mohua-state-ulbs.service';
 import { StateDetailData, StateUlbRow, UlbSortField } from './state-detail.models';
 import { CountUpDirective, RevealDirective } from './state-detail.directives';
 import { CONDITION_ICON, CONDITION_VIEW_ROUTE, IconMotion, StatItem, Tone } from './state-detail.types';
+import { downloadStateReport, stateReportFileName } from './state-report-pdf';
 
 const PAGE_SIZE = 15;
 const ULB_COLUMNS = [
@@ -67,6 +68,7 @@ const ULB_VIEW_PARAM = 'ulbView';
 const LOAD_ERROR = 'Could not load this state. Please try again.';
 const ULBS_ERROR = 'Could not load the ULBs. Please try again.';
 const EXPORT_ERROR = 'Could not download the ULB-wise progress. Please try again.';
+const REPORT_ERROR = 'Could not prepare the State report. Please try again.';
 const COMING_SOON = 'Coming soon';
 const UNDER_SO_REVIEW = 15;
 /** How many claim letters the State page shows; the rest are on Claims & Submissions. */
@@ -249,6 +251,7 @@ export class StateDetailComponent {
   readonly ulbsLoading = signal(true);
   readonly ulbsError = signal<string | null>(null);
   readonly exporting = signal(false);
+  readonly preparingReport = signal(false);
 
   readonly searchTerm = signal('');
   readonly page = signal(1);
@@ -402,6 +405,49 @@ export class StateDetailComponent {
         next: ({ blob, fileName }) =>
           saveAs(blob, fileName ?? `${this.data()?.state.name ?? 'state'}-ulb-progress.xlsx`),
         error: () => this.snackBar.open(EXPORT_ERROR, 'Dismiss', { duration: 4000 }),
+      });
+  }
+
+  /**
+   * Downloads the State report card as a PDF: everything on this page, with every ULB (not one page of them, and not
+   * the table's search). Built in the browser from the page's own figures.
+   */
+  downloadReport(): void {
+    const ids = this.ulbIds;
+    const data = this.data();
+    if (!ids || !data || this.preparingReport()) return;
+
+    this.preparingReport.set(true);
+    this.ulbsService
+      .getAllUlbs(ids.stateId, ids.yearId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ulbs) => {
+          const generatedAt = new Date();
+          downloadStateReport(
+            {
+              stateName: data.state.name,
+              yearLabel: data.year.label,
+              stageLabel: this.stageLabel(),
+              stageTone: this.stageTone(),
+              allocation: data.allocation,
+              stats: this.stats(),
+              conditions: this.conditions(),
+              claimLetters: this.claims()?.claimLetters ?? null,
+              ulbForms: this.ulbForms(),
+              totalUlbs: data.ulbForms.totalUlbs,
+              ulbs,
+              generatedAt,
+            },
+            stateReportFileName(data.state.name, data.year.label, generatedAt),
+          )
+            .catch(() => this.snackBar.open(REPORT_ERROR, 'Dismiss', { duration: 4000 }))
+            .finally(() => this.preparingReport.set(false));
+        },
+        error: () => {
+          this.preparingReport.set(false);
+          this.snackBar.open(REPORT_ERROR, 'Dismiss', { duration: 4000 });
+        },
       });
   }
 

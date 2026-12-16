@@ -13,6 +13,21 @@
     <header class="sd-head" appReveal [revealDelay]="60">
       <h1 class="sd-title">{{ d.state.name }}</h1>
       <span class="sd-chip sd-tone--{{ stageTone() }}">{{ stageLabel() }}</span>
+      <button
+        mat-stroked-button
+        type="button"
+        class="sd-cond__pdf sd-report"
+        data-cy="state-detail-download-report"
+        [disabled]="preparingReport()"
+        (click)="downloadReport()"
+      >
+        @if (preparingReport()) {
+          <mat-progress-spinner mode="indeterminate" [diameter]="14" aria-hidden="true" />
+          Preparing report…
+        } @else {
+          <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Download State report
+        }
+      </button>
       <p class="sd-meta">FY {{ d.year.label }} · {{ formatCrore(d.allocation) }} allocated</p>
     </header>
 

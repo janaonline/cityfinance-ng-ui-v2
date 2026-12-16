@@ -112,6 +112,45 @@ describe('MohuaStateUlbsService', () => {
     request.flush({ success: true, data: page });
   });
 
+  describe('getAllUlbs', () => {
+    const row = (id: string) => ({ ...page.items[0], ulbId: id, name: id });
+    const pageOf = (n: number, ids: string[], totalPages: number): StateUlbsPage => ({
+      items: ids.map(row),
+      pagination: { page: n, limit: 100, total: 0, totalPages },
+    });
+    const requestFor = (n: number) =>
+      httpMock.expectOne((req) => req.url === `${BASE}state-1/year-1/ulbs` && req.params.get('page') === String(n));
+
+    it('fetches every page, 100 at a time, by name and without search, and joins them in page order', () => {
+      let result: string[] | undefined;
+      service.getAllUlbs('state-1', 'year-1').subscribe((rows) => (result = rows.map((r) => r.ulbId)));
+
+      const first = requestFor(1);
+      expect(first.request.params.get('limit')).toBe('100');
+      expect(first.request.params.get('sortBy')).toBe('ulbName');
+      expect(first.request.params.get('sortDir')).toBe('asc');
+      expect(first.request.params.has('search')).toBeFalse();
+      first.flush({ success: true, data: pageOf(1, ['a', 'b'], 3) });
+
+      // Pages 2 and 3 go out together; a later page answering first does not change the order.
+      const third = requestFor(3);
+      const second = requestFor(2);
+      third.flush({ success: true, data: pageOf(3, ['e'], 3) });
+      second.flush({ success: true, data: pageOf(2, ['c', 'd'], 3) });
+
+      expect(result).toEqual(['a', 'b', 'c', 'd', 'e']);
+    });
+
+    it('makes one request when everything fits on the first page', () => {
+      let result: string[] | undefined;
+      service.getAllUlbs('state-1', 'year-1').subscribe((rows) => (result = rows.map((r) => r.ulbId)));
+
+      requestFor(1).flush({ success: true, data: pageOf(1, ['a'], 1) });
+
+      expect(result).toEqual(['a']);
+    });
+  });
+
   describe('exportUlbs', () => {
     it('asks for the whole table with the current search and sort (no paging), as a file', () => {
       let result: { blob: Blob; fileName: string | null } | undefined;
