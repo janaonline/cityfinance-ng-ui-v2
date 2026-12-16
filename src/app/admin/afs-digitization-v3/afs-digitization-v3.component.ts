@@ -80,6 +80,9 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   unknown: 'Unidentified',
 };
 
+/** Failure categories that mean the file itself is unusable: shown as an invalid file, not a failed one. Add more here. */
+const INVALID_FILE_ERROR_TYPES: DigitizationV3ErrorType[] = ['no_table'];
+
 /** How long the presigned S3 upload URL stays valid */
 const SIGNED_URL_EXPIRES_IN_SECONDS = 300;
 
@@ -136,6 +139,8 @@ export class AfsDigitizationV3Component implements OnInit {
     { key: 'digitized', title: 'Digitized', icon: 'bi bi-check-circle', class: 'text-success' },
     { key: 'queued', title: 'Queued', icon: 'bi bi-hourglass-split', class: 'text-warning' },
     { key: 'failed', title: 'Failed', icon: 'bi bi-x-circle', class: 'text-danger' },
+    { key: 'invalid', title: 'Invalid file', icon: 'bi bi-file-earmark-x', class: 'text-secondary' },
+    { key: 'notDigitized', title: 'Remaining', icon: 'bi bi-hourglass-top', class: 'text-secondary' },
     { key: 'consolidated', title: 'Consolidated', icon: 'bi bi-files', class: 'text-primary' },
     { key: 'mismatch', title: 'Mismatch', icon: 'bi bi-exclamation-triangle', class: 'text-danger' },
   ];
@@ -192,6 +197,12 @@ export class AfsDigitizationV3Component implements OnInit {
   errorTypeDraft: DigitizationV3ErrorType[] = [];
   contentFilter: '' | 'consolidated' | 'single' = '';
   mismatchFilter: '' | 'mismatch' | 'match' = '';
+  /** '' = all files, 'unique' = originals only, 'duplicate' = copies of an earlier slot only */
+  duplicateFilter: '' | 'unique' | 'duplicate' = '';
+  /** ULB active flag: 'active' (default), 'inactive' or 'all' */
+  /** '' = all, 'with' = has an uploaded PDF, 'without' = no PDF */
+  pdfFilter: '' | 'with' | 'without' = '';
+  ulbStatusFilter: 'active' | 'inactive' | 'all' = 'active';
 
   rows = signal<DigitizationV3Row[]>([]);
   metrics = signal<DigitizationV3Metrics | null>(null);
@@ -242,6 +253,15 @@ export class AfsDigitizationV3Component implements OnInit {
     if (this.contentFilter) {
       chips.push({ label: 'Contents', value: this.contentFilter === 'consolidated' ? 'Consolidated' : 'Single type', clear: () => this.clearPageFilter('content') });
     }
+    if (this.pdfFilter) {
+      chips.push({ label: 'PDF', value: this.pdfFilter === 'with' ? 'With PDF' : 'Without PDF', clear: () => this.clearPageFilter('pdf') });
+    }
+    if (this.ulbStatusFilter !== 'active') {
+      chips.push({ label: 'ULB', value: this.ulbStatusFilter === 'inactive' ? 'Inactive' : 'All (active + inactive)', clear: () => this.clearPageFilter('ulbStatus') });
+    }
+    if (this.duplicateFilter) {
+      chips.push({ label: 'Duplicates', value: this.duplicateFilter === 'unique' ? 'Unique' : 'Duplicate', clear: () => this.clearPageFilter('duplicate') });
+    }
     if (this.mismatchFilter) {
       chips.push({ label: 'Uploaded type', value: this.mismatchFilter === 'mismatch' ? 'Mismatch' : 'Matches', clear: () => this.clearPageFilter('mismatch') });
     }
@@ -252,10 +272,13 @@ export class AfsDigitizationV3Component implements OnInit {
     return chips;
   }
 
-  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch'): void {
+  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch' | 'duplicate' | 'ulbStatus' | 'pdf'): void {
     if (which === 'status') this.digitizationV3Status = '';
     else if (which === 'error') this.errorTypeFilter = this.errorTypeDraft = [];
     else if (which === 'content') this.contentFilter = '';
+    else if (which === 'duplicate') this.duplicateFilter = '';
+    else if (which === 'pdf') this.pdfFilter = '';
+    else if (which === 'ulbStatus') this.ulbStatusFilter = 'active';
     else this.mismatchFilter = '';
     this.onPageFilterChanged();
   }
@@ -822,6 +845,28 @@ export class AfsDigitizationV3Component implements OnInit {
     });
   }
 
+  /** The error category of a failed file ('' when it has none) */
+  private errorTypeOf(info?: { status?: string; error?: string }): DigitizationV3ErrorType | '' {
+    if (info?.status !== 'failed' || !info.error) return '';
+    const hit = ERROR_TYPE_PATTERNS.find(([, pattern]) => pattern.test(info.error as string));
+    return hit ? hit[0] : 'other';
+  }
+
+  /** A failed file whose error says the file itself is unusable */
+  isInvalidFile(info?: { status?: string; error?: string }): boolean {
+    const type = this.errorTypeOf(info);
+    return !!type && INVALID_FILE_ERROR_TYPES.includes(type);
+  }
+
+  /** Status text and badge class: an invalid file shows as "invalid file", not "failed" */
+  statusText(info?: { status?: string; error?: string }, fallback = 'not-digitized'): string {
+    return this.isInvalidFile(info) ? 'invalid file' : (info?.status ?? fallback);
+  }
+
+  statusClass(info?: { status?: string; error?: string }, fallback = 'not-digitized'): string {
+    return this.isInvalidFile(info) ? 'status-invalid' : 'status-' + (info?.status ?? fallback);
+  }
+
   /** Short name of why a file failed, shown after its status; same categories as the Error filter */
   errorLabel(info?: { status?: string; error?: string }): string {
     if (info?.status !== 'failed' || !info.error) return '';
@@ -896,7 +941,10 @@ export class AfsDigitizationV3Component implements OnInit {
     const m = this.metrics();
     if (!m) return '–';
     // The "Queued" card includes files currently being processed
-    return key === 'queued' ? m.queued + m.processing : m[key];
+    if (key === 'queued') return m.queued + m.processing;
+    // "Remaining" counts only files that have a PDF but are not yet digitized, queued, processing or failed
+    if (key === 'notDigitized') return Math.max(0, m.withPdf - m.digitized - m.queued - m.processing - m.failed - m.invalid);
+    return m[key];
   }
 
   private buildQuery(opts: { paged: boolean; pageFilters: boolean }): DigitizationV3Query {
@@ -918,6 +966,9 @@ export class AfsDigitizationV3Component implements OnInit {
       if (this.errorTypeFilter.length) query.errorType = this.errorTypeFilter;
       if (this.contentFilter) query.isConsolidated = this.contentFilter === 'consolidated';
       if (this.mismatchFilter) query.isMismatch = this.mismatchFilter === 'mismatch';
+      if (this.duplicateFilter) query.duplicate = this.duplicateFilter;
+      if (this.pdfFilter) query.hasPdf = this.pdfFilter === 'with';
+      if (this.ulbStatusFilter !== 'active') query.ulbStatus = this.ulbStatusFilter;
     }
     if (opts.pageFilters) {
       // Whole local days: from 00:00:00.000 of the first day to 23:59:59.999 of the last
