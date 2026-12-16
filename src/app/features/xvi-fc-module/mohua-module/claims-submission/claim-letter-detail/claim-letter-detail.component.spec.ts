@@ -200,6 +200,23 @@ describe('ClaimLetterDetailComponent', () => {
     expect(host.querySelector('.cl-actions')).toBeNull();
   });
 
+  it('shows the OM status to a MoHUA viewer (with View OM) and to PMU (status only)', () => {
+    const withOm = { ...detail, status: 5, statusLabel: 'Verified', om: { status: 'SIGNED_UPLOADED', refNo: 'OM/1' } };
+    canApprove = false;
+    service.getClaimLetter.and.returnValue(of(withOm as typeof detail));
+    let host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).not.toBeNull();
+
+    fixture.destroy();
+    isMohuaUser = false;
+    host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    // The OM page is a MoHUA route, so PMU gets no link to it.
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).toBeNull();
+    expect(host.querySelector('.cl-om-btn')).toBeNull();
+  });
+
   it('shows a MoHUA viewer no Generate OM on a verified letter', () => {
     canApprove = false;
     service.getClaimLetter.and.returnValue(of({ ...detail, status: 5, statusLabel: 'Under Review by MoHUA' }));

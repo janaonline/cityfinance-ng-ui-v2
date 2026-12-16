@@ -157,12 +157,8 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
     if (ineligibleInNoBatch)
       parts.push(`${ineligibleInNoBatch} ineligible ${ulbsAre(ineligibleInNoBatch)} in no claim letter`);
     if (!parts.length) return null;
-    if (this.data.lastLetterNeedsAllUlbs === false) {
-      return (
-        'This is the last place for this installment. ULBs you leave out will have no claim letter for this ' +
-        `installment unless a letter is returned: ${parts.join(', and ')}.`
-      );
-    }
+    // ponytail: TS-1540 hides the "no place this installment" note; the rule itself is unchanged.
+    if (this.data.lastLetterNeedsAllUlbs === false) return null;
     return `This is the last draft for this installment, so it can be submitted only when every ULB is in a claim letter: ${parts.join(', and ')}.`;
   });
 

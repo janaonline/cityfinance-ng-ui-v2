@@ -1,6 +1,6 @@
 import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { UploadedFileMetadata } from '../../../../shared/dynamic-form/components/file/file-metadata.types';
 import { XviFcDownloadedFile, parseContentDispositionFileName } from '../../download-file-name.util';
@@ -62,10 +62,25 @@ export class OmGenerationService {
       .pipe(map((response) => unwrapResponse(response)));
   }
 
-  downloadPdf(omId: string): Observable<XviFcDownloadedFile> {
-    return this.http
-      .get(`${this.baseUrl}${omId}/pdf`, { responseType: 'blob', observe: 'response' })
-      .pipe(map(toDownloadedFile));
+  /**
+   * The OM's PDF. `documentRevision` is the revision the caller has on screen (all edits saved): it is remembered as
+   * the revision of this download, so the signed copy uploaded later is checked against the PDF that was signed.
+   */
+  downloadPdf(omId: string, documentRevision: number): Observable<XviFcDownloadedFile> {
+    return this.http.get(`${this.baseUrl}${omId}/pdf`, { responseType: 'blob', observe: 'response' }).pipe(
+      map(toDownloadedFile),
+      tap(() => writeStored(downloadKey(omId), String(documentRevision))),
+    );
+  }
+
+  /**
+   * The revision of the OM's last PDF downloaded in this browser (it stays in e-Office for days, so it is kept across
+   * sessions), else `fallback`. ponytail: a PDF downloaded in another browser is checked against `fallback` (the
+   * current revision), so an edit after that download is not caught; the API could return the revision with the PDF.
+   */
+  downloadedRevision(omId: string, fallback: number): number {
+    const stored = Number.parseInt(readStored(downloadKey(omId)) ?? '', 10);
+    return Number.isInteger(stored) ? stored : fallback;
   }
 
   /** `documentRevision` = the OM PDF that was signed; a 409 means the OM was edited after that download. */
@@ -85,6 +100,27 @@ export class OmGenerationService {
     return this.http
       .get<ApiEnvelope<T> | T>(`${this.baseUrl}${path}`)
       .pipe(map((response) => unwrapResponse(response)));
+  }
+}
+
+function downloadKey(omId: string): string {
+  return `xvifc-om-downloaded-revision:${omId}`;
+}
+
+/** Storage can be unavailable (private mode, blocked); the check then falls back to the current revision. */
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered: the upload falls back to the current revision.
   }
 }
 

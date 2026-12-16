@@ -20,6 +20,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import TextAlign from '@tiptap/extension-text-align';
 import { BackgroundColor, Color, FontSize, TextStyle } from '@tiptap/extension-text-style';
+import { EditorState } from '@tiptap/pm/state';
 import type { OmEditorValues } from '../om-generation.models';
 
 type Align = 'left' | 'center' | 'right' | 'justify';
@@ -30,6 +31,8 @@ export const OM_HIGHLIGHT_COLORS = ['#ffff00', '#c6efce', '#ddebf7', '#fce4d6', 
 /** Points, as the PDF prints them (the API accepts 6-36pt). */
 export const OM_FONT_SIZES = [9, 10, 11, 12, 14, 16, 18, 24];
 const BLANK_FIELD = '________';
+/** The only links kept, typed or pasted (the API drops any other). */
+const ALLOWED_LINK = /^(https?:\/\/|mailto:)\S+$/i;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 interface FieldChip {
@@ -126,7 +129,13 @@ export class OmRichEditorComponent {
         extensions: [
           StarterKit.configure({
             heading: { levels: [1, 2, 3] },
-            link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'] },
+            link: {
+              openOnClick: false,
+              autolink: true,
+              protocols: ['http', 'https', 'mailto'],
+              // Replaces TipTap's default list, which also admits ftp, tel, sms...
+              isAllowedUri: (url) => ALLOWED_LINK.test(url),
+            },
           }),
           TextStyle,
           Color,
@@ -140,7 +149,10 @@ export class OmRichEditorComponent {
           attributes: { class: 'om-rich__page', 'aria-label': 'Office Memorandum text', role: 'textbox' },
         },
         onTransaction: () => this.tick.update((n) => n + 1),
-        onUpdate: ({ editor }) => this.documentChange.emit(editor.getJSON()),
+        // A read-only OM can still change itself (e.g. a trailing paragraph added on select): never saved.
+        onUpdate: ({ editor }) => {
+          if (this.editable()) this.documentChange.emit(editor.getJSON());
+        },
         onBlur: () => this.blurred.emit(),
       });
       this.applied = this.document();
@@ -153,6 +165,10 @@ export class OmRichEditorComponent {
       if (this.editor && doc !== this.applied) {
         this.applied = doc;
         this.editor.commands.setContent(doc, { emitUpdate: false });
+        // A document from the server (load, Generate, reset) starts a fresh undo history, so Undo can never bring
+        // back text a reset dropped.
+        const { doc: current, plugins } = this.editor.state;
+        this.editor.view.updateState(EditorState.create({ doc: current, plugins }));
       }
     });
     effect(() => {
@@ -258,7 +274,7 @@ export class OmRichEditorComponent {
   /** Only http(s) and mailto links are kept (the API drops any other). */
   applyLink(): void {
     const href = this.linkHref.trim();
-    if (/^(https?:\/\/|mailto:)\S+$/i.test(href)) {
+    if (ALLOWED_LINK.test(href)) {
       this.chain().extendMarkRange('link').setLink({ href }).run();
       this.linkOpen.set(false);
       return;

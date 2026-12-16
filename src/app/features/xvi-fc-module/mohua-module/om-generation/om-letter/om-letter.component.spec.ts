@@ -4,7 +4,9 @@ import { FormControl } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import type { JSONContent } from '@tiptap/core';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
+import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
+import { XviFcDownloadedFile } from '../../../download-file-name.util';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { OmEditorView } from '../om-generation.models';
 import { OmGenerationService } from '../om-generation.service';
@@ -33,6 +35,7 @@ describe('OmLetterComponent (OM editing)', () => {
   let service: jasmine.SpyObj<OmGenerationService>;
   let snackbar: jasmine.Spy;
   let dialog: jasmine.SpyObj<MatDialog>;
+  let confirm: jasmine.Spy;
   let component: OmLetterComponent;
   let fixture: ComponentFixture<OmLetterComponent>;
 
@@ -51,15 +54,18 @@ describe('OmLetterComponent (OM editing)', () => {
       'downloadPdf',
       'generate',
       'saveDraft',
+      'downloadedRevision',
     ]);
     dialog = jasmine.createSpyObj<MatDialog>('MatDialog', ['open']);
     snackbar = jasmine.createSpy('triggerSnackbar');
+    confirm = jasmine.createSpy('confirm').and.returnValue(of(false));
     TestBed.configureTestingModule({
       imports: [OmLetterComponent],
       providers: [
         { provide: OmGenerationService, useValue: service },
         { provide: UtilityService, useValue: { triggerSnackbar: snackbar } },
         { provide: MatDialog, useValue: dialog },
+        { provide: ConfirmDialogService, useValue: { confirm } },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ claimLetterId: 'c1' }) }, parent: null },
@@ -170,6 +176,88 @@ describe('OmLetterComponent (OM editing)', () => {
     expect(service.resetDocument).not.toHaveBeenCalled();
   });
 
+  it('ignores edits and holds download / upload while a reset runs, so no autosave overwrites the reset', fakeAsync(() => {
+    create('GENERATED');
+    dialog.open.and.returnValue({ afterClosed: () => of(true) } as never);
+    service.resetDocument.and.returnValue(NEVER);
+
+    component.confirmReset();
+    expect(component.resetting()).toBeTrue();
+    component.onDocumentChange(doc('typed during reset'));
+    tick(5000);
+
+    expect(service.saveDocument).not.toHaveBeenCalled();
+    expect(component.editsPending()).toBeTrue();
+    component.download();
+    expect(service.downloadPdf).not.toHaveBeenCalled();
+  }));
+
+  it('downloads on the saved revision and uploads the signed copy with the downloaded revision', () => {
+    create('GENERATED');
+    const pdf = new Subject<XviFcDownloadedFile>();
+    service.downloadPdf.and.returnValue(pdf);
+    service.downloadedRevision.and.returnValue(3);
+    dialog.open.and.returnValue({ afterClosed: () => of(undefined) } as never);
+
+    component.download();
+    // The text is locked while the PDF is fetched, so no save can move the revision it was recorded at.
+    expect(component.downloading()).toBeTrue();
+    expect(component.editsPending()).toBeTrue();
+    component.uploadSigned();
+    expect(dialog.open).not.toHaveBeenCalled();
+
+    pdf.complete();
+    expect(component.downloading()).toBeFalse();
+    component.uploadSigned();
+
+    expect(service.downloadPdf).toHaveBeenCalledWith('o1', 4);
+    expect(service.downloadedRevision).toHaveBeenCalledWith('o1', 4);
+    const config = dialog.open.calls.mostRecent().args[1] as { data: { documentRevision: number } };
+    expect(config.data.documentRevision).toBe(3);
+  });
+
+  describe('leaving the page', () => {
+    function leave(): boolean | undefined {
+      let result: boolean | undefined;
+      component.canLeave().subscribe((ok) => (result = ok));
+      TestBed.tick();
+      return result;
+    }
+
+    it('leaves at once with nothing to save', () => {
+      create('DRAFT');
+      expect(leave()).toBeTrue();
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('saves the last edit first and leaves once it is saved', () => {
+      create('DRAFT');
+      const save = new Subject<{ document: JSONContent; documentRevision: number }>();
+      service.saveDocument.and.returnValue(save);
+      component.onDocumentChange(doc('typed'));
+
+      let result: boolean | undefined;
+      component.canLeave().subscribe((ok) => (result = ok));
+      TestBed.tick();
+      expect(service.saveDocument).toHaveBeenCalledOnceWith('c1', doc('typed'), 4);
+      expect(result).toBeUndefined();
+
+      save.next({ document: doc('typed'), documentRevision: 5 });
+      TestBed.tick();
+      expect(result).toBeTrue();
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('asks before leaving when the last edit could not be saved', () => {
+      create('DRAFT');
+      service.saveDocument.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      component.onDocumentChange(doc('typed'));
+
+      expect(leave()).toBeFalse();
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('blocks Generate on a conflict until the page is reloaded', fakeAsync(() => {
     create('DRAFT');
     service.saveDocument.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
@@ -199,5 +287,17 @@ describe('OmLetterComponent (OM editing)', () => {
 
     create('SIGNED_UPLOADED');
     expect(component.editable()).toBeFalse();
+  });
+
+  it('shows the boxes in the text as typed, and saves a picked date as that calendar day', () => {
+    create('DRAFT');
+    service.saveDraft.and.returnValue(of(view('DRAFT')));
+    const omDate = new FormControl<unknown>(new Date(2026, 11, 9));
+    component.editor.set({ fields: {}, controls: { omNumber: new FormControl('F-9'), omDate } } as never);
+
+    expect(component.chipValues()).toEqual({ omNumber: 'F-9', omDate: '2026-12-09T00:00:00.000Z' });
+
+    component.onFieldCommitted('omDate');
+    expect(service.saveDraft).toHaveBeenCalledWith('c1', { omDate: '2026-12-09T00:00:00.000Z' });
   });
 });

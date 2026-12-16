@@ -91,6 +91,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'afs-xl-files',
+    loadComponent: () =>
+      import('./admin/afs-xl-files-list/afs-xl-files-list.component').then((m) => m.AfsXlFilesListComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'afs-old-dashboard',
     loadComponent: () =>
       import('./admin/afs-dashboard/old-dashboard/old-dashboard.component').then((m) => m.OldDashboardComponent),

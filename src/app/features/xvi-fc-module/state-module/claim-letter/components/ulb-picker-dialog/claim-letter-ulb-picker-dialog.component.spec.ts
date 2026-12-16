@@ -342,13 +342,10 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     );
   });
 
-  it('with the last-letter rule switched off, says the ULBs left out lose their place instead', async () => {
+  it('with the last-letter rule switched off, shows no note (TS-1540)', async () => {
     await setup(options, { ...baseData, isFinalBatch: true, lastLetterNeedsAllUlbs: false });
 
-    expect(byCy('claim-letter-ulb-picker-final-batch-note')?.textContent?.trim()).toBe(
-      'This is the last place for this installment. ULBs you leave out will have no claim letter for this ' +
-        'installment unless a letter is returned: 1 ineligible ULB is in no claim letter.',
-    );
+    expect(byCy('claim-letter-ulb-picker-final-batch-note')).toBeNull();
   });
 
   it('shows no final batch note on other batches, or when nothing is left out', async () => {
@@ -410,7 +407,7 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
   it('shows one tips line above the table, with its info icon, and no Shift+click tip', () => {
     const tips = byCy('claim-letter-ulb-picker-tips');
     expect(tips?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Every eligible ULB not yet in this claim letter is selected · hover a status pill for details',
+      'Every loaded eligible ULB not yet in this claim letter is selected · hover a status pill for details',
     );
     expect(tips?.querySelector('i.bi-info-circle')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Shift+click');

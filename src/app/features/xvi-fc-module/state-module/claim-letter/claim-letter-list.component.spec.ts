@@ -99,7 +99,7 @@ describe('ClaimLetterListComponent', () => {
 
     spyOn(claimLetterService, 'getEligibilitySummary').and.returnValue(of(buildEligibility()));
     spyOn(claimLetterService, 'listHistory').and.returnValue(
-      of({ claims: [sampleClaim], page: 1, limit: 10, total: 1 }),
+      of({ claims: [sampleClaim], page: 1, limit: 10, total: 1, batchNumbers: [1, 2] }),
     );
 
     fixture = TestBed.createComponent(ClaimLetterListComponent);
@@ -171,8 +171,21 @@ describe('ClaimLetterListComponent', () => {
     expect(banner.nativeElement.textContent).toContain('33');
     expect(banner.nativeElement.textContent).toContain('5');
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
-      'must all be in a claim letter before the last of your 3 claim letters can be submitted',
+      '28 of 33 eligible ULBs have been included in claim letters submitted so far. 5 ULBs are yet to be included in a claim letter. You may include these ULBs in subsequent claim letters.',
     );
+  });
+
+  it('does not offer subsequent claim letters once every place is used', () => {
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
+      of(buildEligibility({ batchSlotsUsed: 3, batchSlotsMax: 3, expectedUlbCount: 33, remainingUlbCount: 5 })),
+    );
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    const text = (banner.nativeElement.textContent as string).replace(/\s+/g, ' ');
+    expect(text).toContain('5 ULBs are yet to be included in a claim letter.');
+    expect(text).not.toContain('subsequent claim letters');
   });
 
   it('words the final-batch warning as a cost, not a block, with the last-letter rule switched off', () => {
@@ -186,11 +199,9 @@ describe('ClaimLetterListComponent', () => {
 
     const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
     const text = (banner.nativeElement.textContent as string).replace(/\s+/g, ' ');
-    expect(text).toContain(
-      '5 ULBs are in no claim letter yet. The last of your 3 claim letters can be submitted without them, but ' +
-        'any ULB left out then has no place for this installment unless a letter is returned.',
-    );
-    expect(text).not.toContain('must all be in a claim letter');
+    expect(text).toContain('5 ULBs are yet to be included in a claim letter.');
+    expect(text).not.toContain('no place for this installment');
+    expect(text).not.toContain('3 claim letters');
   });
 
   it('words the switched-off warning for a single ULB', () => {
@@ -204,7 +215,7 @@ describe('ClaimLetterListComponent', () => {
 
     const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
-      '1 ULB is in no claim letter yet. The last of your 3 claim letters can be submitted without it, but',
+      '1 ULB is yet to be included in a claim letter. You may include this ULB in subsequent claim letters.',
     );
   });
 
@@ -221,7 +232,7 @@ describe('ClaimLetterListComponent', () => {
 
     const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
-      'must all be in a claim letter before the last of your 3 claim letters can be submitted',
+      '5 ULBs are yet to be included in a claim letter.',
     );
   });
 
@@ -415,7 +426,7 @@ describe('ClaimLetterListComponent', () => {
 
     expect(component.canCreateNewClaim()).toBeFalse();
     expect(component.newClaimDisabledReason()).toBe(
-      'All 3 claim letters for this installment are in use. A letter that is discarded or returned frees its place.',
+      'All claim letters for this installment are in use. A letter that is discarded or returned frees its place.',
     );
   });
 
@@ -482,7 +493,7 @@ describe('ClaimLetterListComponent', () => {
     (claimLetterService.listHistory as jasmine.Spy).calls.reset();
     (claimLetterService.getEligibilitySummary as jasmine.Spy).calls.reset();
     (claimLetterService.listHistory as jasmine.Spy).and.returnValue(
-      of({ claims: [sampleClaim], page: 2, limit: 10, total: 15 }),
+      of({ claims: [sampleClaim], page: 2, limit: 10, total: 15, batchNumbers: [1, 2] }),
     );
     component.total.set(15);
 
@@ -521,7 +532,7 @@ describe('ClaimLetterListComponent', () => {
     fixture.detectChanges();
 
     expect(instructionsText()).not.toContain('±10%');
-    expect(instructionsText()).toContain('every eligible ULB is added and claimed at its full');
+    expect(instructionsText()).toContain('every loaded eligible ULB is added and claimed at its full');
   });
 
   it('goToPage ignores out-of-range page numbers', () => {
@@ -565,8 +576,10 @@ describe('ClaimLetterListComponent', () => {
       expect(component.hasActiveFilters()).toBeFalse();
     });
 
-    it('offers Batch 1 to the cap', () => {
-      expect(component.batchOptions()).toEqual([1, 2, 3]);
+    it('offers only the batches the State has used, never one per place (the cap is not shown)', () => {
+      // The summary still carries the cap (3); the filter must not reveal it.
+      expect(component.eligibility()?.batchSlotsMax).toBe(3);
+      expect(component.batchOptions()).toEqual([1, 2]);
     });
 
     it('sends a header sort, and Last activity, newest first, sends none (the default)', () => {
@@ -609,8 +622,8 @@ describe('ClaimLetterListComponent', () => {
 
       component.filterForm.controls.status.setValue('RETURNED');
       component.filterForm.controls.status.setValue('DISCARDED');
-      newer.next({ claims: [discarded], page: 1, limit: 10, total: 1 });
-      older.next({ claims: [returned], page: 1, limit: 10, total: 1 });
+      newer.next({ claims: [discarded], page: 1, limit: 10, total: 1, batchNumbers: [1] });
+      older.next({ claims: [returned], page: 1, limit: 10, total: 1, batchNumbers: [1] });
 
       expect(component.claims()).toEqual([discarded]);
     });
@@ -630,7 +643,7 @@ describe('ClaimLetterListComponent', () => {
       // Putting the filter back sent nothing.
       expect(history()).toHaveBeenCalledTimes(1);
 
-      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0 }));
+      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0, batchNumbers: [] }));
       component.filterForm.controls.status.setValue('RETURNED');
 
       expect(history()).toHaveBeenCalledTimes(2);
@@ -649,7 +662,7 @@ describe('ClaimLetterListComponent', () => {
     });
 
     it('says no letter matches when a filter leaves none, and keeps the filter panel', () => {
-      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0 }));
+      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0, batchNumbers: [] }));
 
       component.filterForm.controls.status.setValue('DISCARDED');
       fixture.detectChanges();
@@ -659,7 +672,7 @@ describe('ClaimLetterListComponent', () => {
     });
 
     it('hides the filter panel for a State with no letters', () => {
-      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0 }));
+      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0, batchNumbers: [] }));
 
       component.loadAll();
       fixture.detectChanges();
