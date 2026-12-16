@@ -1,0 +1,245 @@
+<div class="wrapper app-wrapper">
+  <section class="xl-list-page">
+    <section class="list-section">
+      <div class="section-header">
+        <div>
+          <h2>AFS Files</h2>
+          <p>Select one or more years and document types. Leave empty to include all.</p>
+        </div>
+        <div class="results-meta">
+          @if (loading()) {
+            <span>Loading...</span>
+          } @else {
+            <span>{{ totalItems }} result{{ totalItems === 1 ? '' : 's' }}</span>
+          }
+          <button
+            type="button"
+            mat-icon-button
+            [disabled]="loading() || exporting() || !totalItems"
+            (click)="exportToExcel()"
+            title="Download all matching files as Excel"
+          >
+            @if (exporting()) {
+              <mat-icon>hourglass_empty</mat-icon>
+            } @else {
+              <mat-icon>download</mat-icon>
+            }
+          </button>
+        </div>
+      </div>
+
+      <form [formGroup]="filterForm" class="filter-grid">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Year</mat-label>
+          <mat-select formControlName="yearId" multiple (selectionChange)="onMultiChange('yearId', years, $event.value)">
+            <mat-select-trigger>{{ triggerText('yearId', years) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
+            @for (y of years; track y.value) {
+              <mat-option [value]="y.value">{{ y.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Document Type</mat-label>
+          <mat-select formControlName="docType" multiple (selectionChange)="onMultiChange('docType', docTypes, $event.value)">
+            <mat-select-trigger>{{ triggerText('docType', docTypes) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
+            @for (d of docTypes; track d.value) {
+              <mat-option [value]="d.value">{{ d.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Audit Type</mat-label>
+          <mat-select formControlName="auditType">
+            <mat-option value="">All</mat-option>
+            @for (a of auditTypes; track a.value) {
+              <mat-option [value]="a.value">{{ a.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Digitization Status</mat-label>
+          <mat-select formControlName="digitizationStatus">
+            <mat-option value="">All</mat-option>
+            @for (s of statuses; track s.value) {
+              <mat-option [value]="s.value">{{ s.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Digitization Flow</mat-label>
+          <mat-select formControlName="digitizationFlow">
+            <mat-option value="">All</mat-option>
+            @for (f of flows; track f.value) {
+              <mat-option [value]="f.value">{{ f.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Error Type</mat-label>
+          <mat-select formControlName="errorType" multiple (selectionChange)="onMultiChange('errorType', errorTypes, $event.value)">
+            <mat-select-trigger>{{ triggerText('errorType', errorTypes) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
+            @for (e of errorTypes; track e.value) {
+              <mat-option [value]="e.value">{{ e.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Digitized Date Range</mat-label>
+          <mat-date-range-input [rangePicker]="rangePicker">
+            <input matStartDate formControlName="digitizedFrom" placeholder="From" />
+            <input matEndDate formControlName="digitizedTo" placeholder="To" />
+          </mat-date-range-input>
+          <mat-datepicker-toggle matSuffix [for]="rangePicker"></mat-datepicker-toggle>
+          <mat-date-range-picker #rangePicker></mat-date-range-picker>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>File Name</mat-label>
+          <input matInput formControlName="filename" placeholder="Part of the PDF name" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Job ID</mat-label>
+          <input matInput formControlName="jobId" placeholder="Exact job id" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Batch ID</mat-label>
+          <input matInput formControlName="batchId" placeholder="Exact batch id" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Arithmetic Assessment</mat-label>
+          <mat-select formControlName="arithmeticAssessment" multiple (selectionChange)="onMultiChange('arithmeticAssessment', arithmeticOptions, $event.value)">
+            <mat-select-trigger>{{ triggerText('arithmeticAssessment', arithmeticOptions) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
+            @for (a of arithmeticOptions; track a.value) {
+              <mat-option [value]="a.value">{{ a.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Overall Assessment</mat-label>
+          <mat-select formControlName="overallAssessment" multiple (selectionChange)="onMultiChange('overallAssessment', overallOptions, $event.value)">
+            <mat-select-trigger>{{ triggerText('overallAssessment', overallOptions) }}</mat-select-trigger>
+            <mat-option [value]="ALL">All</mat-option>
+            @for (o of overallOptions; track o.value) {
+              <mat-option [value]="o.value">{{ o.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Accuracy Min</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="accuracyMin" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>Accuracy Max</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="accuracyMax" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>OCR Conf. Min</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="confidenceMin" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+          <mat-label>OCR Conf. Max</mat-label>
+          <input matInput type="number" min="0" max="100" formControlName="confidenceMax" />
+        </mat-form-field>
+
+        <div class="d-flex align-items-center gap-2 pt-1">
+          <button type="button" mat-flat-button color="primary" (click)="applyFilters()">Apply</button>
+          <button type="button" mat-stroked-button (click)="resetFilters()">Reset</button>
+        </div>
+      </form>
+
+      <div class="table-shell">
+        <table mat-table [dataSource]="dataSource" class="xl-table table-striped">
+          <ng-container matColumnDef="ulb">
+            <th mat-header-cell *matHeaderCellDef>ULB</th>
+            <td mat-cell *matCellDef="let row">
+              <div class="cell-value">{{ row.ulbName }}</div>
+              <div class="cell-sub">{{ row.stateName }} · {{ row.ulbCode }}</div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="year">
+            <th mat-header-cell *matHeaderCellDef>Year</th>
+            <td mat-cell *matCellDef="let row">{{ row.yearLabel }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="docType">
+            <th mat-header-cell *matHeaderCellDef>Document</th>
+            <td mat-cell *matCellDef="let row">{{ row.docTypeLabel }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="auditType">
+            <th mat-header-cell *matHeaderCellDef>Audit Type</th>
+            <td mat-cell *matCellDef="let row">{{ row.auditType === 'unAudited' ? 'Unaudited' : 'Audited' }}</td>
+          </ng-container>
+
+          @for (col of ['ulbFile', 'afsFile']; track col) {
+            <ng-container [matColumnDef]="col">
+              <th mat-header-cell *matHeaderCellDef>{{ col === 'ulbFile' ? 'ULB Upload' : 'AFS Upload' }}</th>
+              <td mat-cell *matCellDef="let row">
+                @if (row[col]; as slot) {
+                  <span
+                    class="status-badge"
+                    [class.status-badge--failed]="slot.status === 'failed'"
+                    [class.status-badge--processing]="slot.status === 'queued' || slot.status === 'processing'"
+                    [class.status-badge--idle]="slot.status === 'not-digitized'"
+                  >
+                    {{ slot.status }}
+                  </span>
+                  <div class="cell-sub">Pages: {{ slot.pages }} · Digitized: {{ slot.digitizedAt }}</div>
+                  <div class="cell-sub">Job: {{ slot.jobId }}</div>
+                  <div class="cell-sub">Batch: {{ slot.batchId }}</div>
+                  <div class="cell-sub">
+                    Accuracy: {{ slot.accuracy }} · OCR: {{ slot.confidence }}
+                  </div>
+                  <div class="cell-sub">
+                    Arithmetic: {{ slot.arithmetic }} · Overall: {{ slot.overall }}
+                  </div>
+                  @if (slot.error) {
+                    <div class="cell-error" [title]="slot.error">{{ slot.error }}</div>
+                  }
+                } @else {
+                  <span class="cell-sub">-</span>
+                }
+              </td>
+            </ng-container>
+          }
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+          <tr class="mat-row" *matNoDataRow>
+            <td class="mat-cell empty-state" [attr.colspan]="displayedColumns.length">
+              No AFS files match the current filters.
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <mat-paginator
+        [length]="totalItems"
+        [pageIndex]="pageIndex"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="[10, 20, 50, 100]"
+        showFirstLastButtons
+        (page)="onPageChange($event)"
+      />
+    </section>
+  </section>
+</div>

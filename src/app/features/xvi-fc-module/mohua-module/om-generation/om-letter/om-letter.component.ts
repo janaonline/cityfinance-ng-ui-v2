@@ -9,7 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormControl, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -18,14 +18,16 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import FileSaver from 'file-saver';
 import type { JSONContent } from '@tiptap/core';
-import { Observable } from 'rxjs';
+import { Observable, filter, finalize, map, of, switchMap, take } from 'rxjs';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { toUtcIsoDateString } from '../../../../../shared/dynamic-form/components/date/utc-iso-date-adapter';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
+  LEAVE_PAGE_CONFIRM_DIALOG_DEFAULTS,
   themedDialogConfig,
 } from '../../../../../shared/components/confirm-dialog/confirm-dialog.component';
+import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import type { ConditionalFieldConfig } from '../../../dynamic-form-visibility.service';
 import {
   ClaimLetterLetterFieldComponent,
@@ -92,6 +94,7 @@ export class OmLetterComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(OmGenerationService);
   private readonly dialog = inject(MatDialog);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly utilityService = inject(UtilityService);
   private readonly destroyRef = inject(DestroyRef);
   /** Must be resolved in this field-initializer injection context — see themedDialogConfig's own doc. */
@@ -113,12 +116,15 @@ export class OmLetterComponent implements OnInit {
   /** The OM text handed to the editor: set on load, Generate and reset only (never from the editor's own changes). */
   readonly document = signal<JSONContent | null>(null);
   readonly resetting = signal(false);
+  /** A PDF download is running: the text stays locked so the revision recorded for it is the one printed. */
+  readonly downloading = signal(false);
   private revision = 0;
   private pending: JSONContent | null = null;
   private saving = false;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Bumped on every box change so the required counter follows the controls. */
   private readonly tick = signal(0);
+  private readonly saveState$ = toObservable(this.saveState);
 
   /** The text's state wins while it has something to say; then the boxes'. */
   readonly saveText = computed(() => {
@@ -158,13 +164,15 @@ export class OmLetterComponent implements OnInit {
   });
   /**
    * Generate, download, upload and reset wait for the latest edit to be saved, so what they act on is what is on
-   * screen. A conflict counts too: the text on screen is not what the server has. So does a reset still running.
+   * screen. A conflict counts too: the text on screen is not what the server has. So does a reset or a PDF download
+   * still running.
    */
   readonly editsPending = computed(
     () =>
       ['dirty', 'saving', 'failed', 'conflict'].includes(this.saveState()) ||
       this.boxState() === 'saving' ||
-      this.resetting(),
+      this.resetting() ||
+      this.downloading(),
   );
   readonly canGenerate = computed(
     () => !this.issued() && this.filledCount() === this.requiredKeys().length && !this.editsPending(),
@@ -194,6 +202,25 @@ export class OmLetterComponent implements OnInit {
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.pending || this.saving) event.preventDefault();
+  }
+
+  /**
+   * Route guard: leaving the page saves the last edit first and waits for it; if it fails (or the text is in
+   * conflict) the SO is asked before the edit is lost.
+   */
+  canLeave(): Observable<boolean> {
+    this.flushDocument();
+    return this.saveState$.pipe(
+      // toObservable replays the last value its effect saw, which can predate the save just started: read the signal.
+      map(() => this.saveState()),
+      filter((state) => state !== 'dirty' && state !== 'saving'),
+      take(1),
+      switchMap((state) =>
+        state === 'failed' || state === 'conflict'
+          ? this.confirmDialog.confirm(LEAVE_PAGE_CONFIRM_DIALOG_DEFAULTS, this.dialogConfig)
+          : of(true),
+      ),
+    );
   }
 
   ngOnInit(): void {
@@ -273,7 +300,7 @@ export class OmLetterComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result) => {
         if (result === 'generate') this.generate();
-        if (result === 'preview') document.querySelector('app-om-rich-editor')?.scrollIntoView({ behavior: 'smooth' });
+        if (result === 'preview') document.getElementById('om-text')?.scrollIntoView({ behavior: 'smooth' });
       });
   }
 
@@ -349,8 +376,12 @@ export class OmLetterComponent implements OnInit {
   download(): void {
     const omId = this.view()?.omId;
     if (!omId || this.editsPending()) return;
-    // Every edit is saved (editsPending), so the PDF prints this revision.
-    this.saveFile(this.service.downloadPdf(omId, this.revision), 'Office-Memorandum.pdf');
+    // Every edit is saved (editsPending) and the text stays locked until the PDF arrives, so it prints this revision.
+    this.downloading.set(true);
+    this.saveFile(
+      this.service.downloadPdf(omId, this.revision).pipe(finalize(() => this.downloading.set(false))),
+      'Office-Memorandum.pdf',
+    );
   }
 
   /** Opens the signed upload for an OM already issued. */

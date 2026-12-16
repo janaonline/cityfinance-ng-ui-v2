@@ -21,6 +21,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { saveAs } from 'file-saver';
 import { EMPTY, Subject, catchError, filter, switchMap } from 'rxjs';
 import { FileService } from '../../shared/dynamic-form/components/file/file.service';
 import {
@@ -39,6 +40,10 @@ import {
   DigitizationV3ConfirmDialogData,
 } from './afs-digitization-v3-confirm-dialog.component';
 import {
+  AfsDigitizationV3RedigitizeDialogComponent,
+  DigitizationV3RedigitizeDialogData,
+} from './afs-digitization-v3-redigitize-dialog.component';
+import {
   AfsDigitizationV3ResultDialogComponent,
   DigitizationV3ResultDialogData,
 } from './afs-digitization-v3-result-dialog.component';
@@ -49,10 +54,21 @@ import {
   DigitizationV3Query,
   DigitizationV3Info,
   DigitizationV3Row,
+  DigitizationV3RunOptions,
+  DigitizationV3ErrorType,
   DigitizationV3Status,
 } from './afs-digitization-v3.service';
 
 import { docTypeShort } from '../ocr/doc-type-short';
+
+/** Same patterns the API uses for the Error filter; anything matching none is 'other' */
+const ERROR_TYPE_PATTERNS: [DigitizationV3ErrorType, RegExp][] = [
+  ['exhausted', /exhaust/i],
+  ['no_table', /no tables?\b/i],
+  ['recitation', /recitation/i],
+  ['invalid_json', /invalid json/i],
+  ['illegal_character', /illegal ?character/i],
+];
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   bal_sheet: 'Balance Sheet',
@@ -63,6 +79,9 @@ const DOC_TYPE_LABELS: Record<string, string> = {
   auditor_report: "Auditor's Report",
   unknown: 'Unidentified',
 };
+
+/** Failure categories that mean the file itself is unusable: shown as an invalid file, not a failed one. Add more here. */
+const INVALID_FILE_ERROR_TYPES: DigitizationV3ErrorType[] = ['no_table'];
 
 /** How long the presigned S3 upload URL stays valid */
 const SIGNED_URL_EXPIRES_IN_SECONDS = 300;
@@ -112,7 +131,7 @@ export class AfsDigitizationV3Component implements OnInit {
   private readonly fileService = inject(FileService);
   private readonly afsService = inject(AfsService);
 
-  readonly displayedColumns = ['select', 'city', 'pdf', 'status', 'digitizedAt', 'scores', 'contents', 'flags', 'actions'];
+  readonly displayedColumns = ['select', 'city', 'status', 'digitizedAt', 'scores', 'contents', 'flags', 'actions'];
 
   readonly cards: MetricCard[] = [
     { key: 'total', title: 'ULBs', icon: 'bi bi-buildings', class: 'text-info' },
@@ -120,6 +139,8 @@ export class AfsDigitizationV3Component implements OnInit {
     { key: 'digitized', title: 'Digitized', icon: 'bi bi-check-circle', class: 'text-success' },
     { key: 'queued', title: 'Queued', icon: 'bi bi-hourglass-split', class: 'text-warning' },
     { key: 'failed', title: 'Failed', icon: 'bi bi-x-circle', class: 'text-danger' },
+    { key: 'invalid', title: 'Invalid file', icon: 'bi bi-file-earmark-x', class: 'text-secondary' },
+    { key: 'notDigitized', title: 'Remaining', icon: 'bi bi-hourglass-top', class: 'text-secondary' },
     { key: 'consolidated', title: 'Consolidated', icon: 'bi bi-files', class: 'text-primary' },
     { key: 'mismatch', title: 'Mismatch', icon: 'bi bi-exclamation-triangle', class: 'text-danger' },
   ];
@@ -150,6 +171,15 @@ export class AfsDigitizationV3Component implements OnInit {
     { value: 'failed', label: 'Failed' },
   ];
 
+  readonly errorTypeOptions: { value: DigitizationV3ErrorType; label: string }[] = [
+    { value: 'exhausted', label: 'Exhausted' },
+    { value: 'no_table', label: 'No table' },
+    { value: 'recitation', label: 'Recitation' },
+    { value: 'invalid_json', label: 'Invalid JSON' },
+    { value: 'illegal_character', label: 'Illegal character' },
+    { value: 'other', label: 'Others' },
+  ];
+
   // Filters coming from the shared AFS filter sidebar
   filters: FilterValues = {
     docType: DEFAULT_DOC_TYPE,
@@ -162,8 +192,17 @@ export class AfsDigitizationV3Component implements OnInit {
 
   // Filters specific to this page
   digitizationV3Status: DigitizationV3Status | '' = '';
+  /** Applied error filter; the dropdown edits `errorTypeDraft`, which is copied here when Apply Filter is pressed */
+  errorTypeFilter: DigitizationV3ErrorType[] = [];
+  errorTypeDraft: DigitizationV3ErrorType[] = [];
   contentFilter: '' | 'consolidated' | 'single' = '';
   mismatchFilter: '' | 'mismatch' | 'match' = '';
+  /** '' = all files, 'unique' = originals only, 'duplicate' = copies of an earlier slot only */
+  duplicateFilter: '' | 'unique' | 'duplicate' = '';
+  /** ULB active flag: 'active' (default), 'inactive' or 'all' */
+  /** '' = all, 'with' = has an uploaded PDF, 'without' = no PDF */
+  pdfFilter: '' | 'with' | 'without' = '';
+  ulbStatusFilter: 'active' | 'inactive' | 'all' = 'active';
 
   rows = signal<DigitizationV3Row[]>([]);
   metrics = signal<DigitizationV3Metrics | null>(null);
@@ -172,6 +211,8 @@ export class AfsDigitizationV3Component implements OnInit {
   totalCount = signal(0);
   loading = signal(false);
   queueing = signal(false);
+  downloading = signal(false);
+  downloadingAll = signal(false);
   showSideBar = signal(false);
 
   pageIndex = 0;
@@ -205,8 +246,21 @@ export class AfsDigitizationV3Component implements OnInit {
       const label = this.statusOptions.find((o) => o.value === status)?.label ?? status;
       chips.push({ label: 'Job Status', value: label, clear: this.digitizationV3Status ? () => this.clearPageFilter('status') : undefined });
     }
+    if (this.errorTypeFilter.length) {
+      const labels = this.errorTypeFilter.map((v) => this.errorTypeOptions.find((o) => o.value === v)?.label ?? v);
+      chips.push({ label: 'Error', value: labels.join(', '), clear: () => this.clearPageFilter('error') });
+    }
     if (this.contentFilter) {
       chips.push({ label: 'Contents', value: this.contentFilter === 'consolidated' ? 'Consolidated' : 'Single type', clear: () => this.clearPageFilter('content') });
+    }
+    if (this.pdfFilter) {
+      chips.push({ label: 'PDF', value: this.pdfFilter === 'with' ? 'With PDF' : 'Without PDF', clear: () => this.clearPageFilter('pdf') });
+    }
+    if (this.ulbStatusFilter !== 'active') {
+      chips.push({ label: 'ULB', value: this.ulbStatusFilter === 'inactive' ? 'Inactive' : 'All (active + inactive)', clear: () => this.clearPageFilter('ulbStatus') });
+    }
+    if (this.duplicateFilter) {
+      chips.push({ label: 'Duplicates', value: this.duplicateFilter === 'unique' ? 'Unique' : 'Duplicate', clear: () => this.clearPageFilter('duplicate') });
     }
     if (this.mismatchFilter) {
       chips.push({ label: 'Uploaded type', value: this.mismatchFilter === 'mismatch' ? 'Mismatch' : 'Matches', clear: () => this.clearPageFilter('mismatch') });
@@ -218,9 +272,13 @@ export class AfsDigitizationV3Component implements OnInit {
     return chips;
   }
 
-  private clearPageFilter(which: 'status' | 'content' | 'mismatch'): void {
+  private clearPageFilter(which: 'status' | 'error' | 'content' | 'mismatch' | 'duplicate' | 'ulbStatus' | 'pdf'): void {
     if (which === 'status') this.digitizationV3Status = '';
+    else if (which === 'error') this.errorTypeFilter = this.errorTypeDraft = [];
     else if (which === 'content') this.contentFilter = '';
+    else if (which === 'duplicate') this.duplicateFilter = '';
+    else if (which === 'pdf') this.pdfFilter = '';
+    else if (which === 'ulbStatus') this.ulbStatusFilter = 'active';
     else this.mismatchFilter = '';
     this.onPageFilterChanged();
   }
@@ -274,6 +332,7 @@ export class AfsDigitizationV3Component implements OnInit {
 
   onFiltersChanged(filters: FilterValues): void {
     this.filters = { ...filters };
+    this.errorTypeFilter = [...this.errorTypeDraft];
     this.pageIndex = 0;
     this.selection.clear();
     this.showSideBar.set(false);
@@ -290,16 +349,16 @@ export class AfsDigitizationV3Component implements OnInit {
   // Row selection
   // ---------------------------------------------------------------------------
 
-  /** Only files that have a PDF and are not already queued, processing or digitized can be queued. */
+  /** Files with a PDF that are not already queued or processing can be selected; digitized ones are re-run. */
   isSelectable(row: DigitizationV3Row): boolean {
     const status = row.digitization?.status;
-    return !!row.pdfUrl && status !== 'queued' && status !== 'processing' && status !== 'digitized';
+    return !!row.pdfUrl && status !== 'queued' && status !== 'processing';
   }
 
   disabledReason(row: DigitizationV3Row): string {
     if (!row.pdfUrl) return 'No PDF uploaded';
     const status = row.digitization?.status;
-    return status === 'queued' || status === 'processing' || status === 'digitized' ? `Already ${status}` : '';
+    return status === 'queued' || status === 'processing' ? `Already ${status}` : '';
   }
 
   allPageSelected(): boolean {
@@ -321,7 +380,21 @@ export class AfsDigitizationV3Component implements OnInit {
     const ulbIds = this.selection.selected;
     if (!ulbIds.length || this.queueing()) return;
 
-    this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: ulbIds });
+    this.askRunOptions(
+      {
+        title: `Digitize ${ulbIds.length} selected file(s)?`,
+        message:
+          'Already digitized files are processed again and their previous result is replaced. OCR and Gemini are charged for each file.',
+        confirmLabel: 'Digitize',
+      },
+      (options) =>
+        this.enqueue({
+          ...this.buildQuery({ paged: false, pageFilters: false }),
+          ulbId: ulbIds,
+          redigitize: true,
+          ...options,
+        }),
+    );
   }
 
   onPage(event: PageEvent): void {
@@ -519,6 +592,57 @@ export class AfsDigitizationV3Component implements OnInit {
     );
   }
 
+  /** "Download Dump": an Excel of every row matching the current filters (all pages, in the table's order). */
+  downloadDump(): void {
+    if (!this.totalCount() || this.downloading()) return;
+    this.downloading.set(true);
+    this.api
+      .downloadDump(this.buildQuery({ paged: false, pageFilters: true }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ blob, fileName }) => {
+          this.downloading.set(false);
+          saveAs(blob, fileName ?? `afs_dump_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`);
+        },
+        error: async (err: HttpErrorResponse) => {
+          this.downloading.set(false);
+          this.notify(await this.blobErrorMessage(err, 'Could not download the dump'));
+        },
+      });
+  }
+
+  /** "Download All": every year, audit type and document in one Excel, whatever the filters say. */
+  downloadDumpAll(): void {
+    if (this.downloadingAll()) return;
+    this.downloadingAll.set(true);
+    this.api
+      .downloadDumpAll()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ blob, fileName }) => {
+          this.downloadingAll.set(false);
+          saveAs(blob, fileName ?? `afs_dump_all_years_docs_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.xlsx`);
+        },
+        error: async (err: HttpErrorResponse) => {
+          this.downloadingAll.set(false);
+          this.notify(await this.blobErrorMessage(err, 'Could not download the full dump'));
+        },
+      });
+  }
+
+  /** A blob request's error body is a Blob too: read the API's JSON message out of it */
+  private async blobErrorMessage(err: HttpErrorResponse, fallback: string): Promise<string> {
+    if (err.error instanceof Blob) {
+      try {
+        const message = JSON.parse(await err.error.text())?.message;
+        return Array.isArray(message) ? message.join(', ') : (message ?? fallback);
+      } catch {
+        return fallback;
+      }
+    }
+    return this.errorMessage(err, fallback);
+  }
+
   private enqueue(query: DigitizationV3Query, which: 'ulb' | 'afs' = 'ulb'): void {
     this.queueing.set(true);
     (which === 'afs' ? this.api.enqueueAfs(query) : this.api.enqueueByFilter(query))
@@ -646,27 +770,38 @@ export class AfsDigitizationV3Component implements OnInit {
     this.enqueue({ ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb] }, 'afs');
   }
 
-  /** Only a file that is already digitized can be re-digitized */
+  /** A digitized or failed file can be re-digitized (queued / processing ones are already running) */
   canRedigitize(row: DigitizationV3Row, which: 'ulb' | 'afs'): boolean {
-    return this.infoOf(row, which)?.status === 'digitized';
+    const status = this.infoOf(row, which)?.status;
+    return status === 'digitized' || status === 'failed';
   }
 
   /** "Redigitize" in the row menus: queues this row's already-digitized file again */
   redigitize(row: DigitizationV3Row, which: 'ulb' | 'afs'): void {
     if (!this.canRedigitize(row, which) || this.queueing()) return;
-    this.confirmThen(
+    this.askRunOptions(
       {
         title: `Re-digitize ${row.ulbName}?`,
-        message:
-          'The PDF is processed again (OCR and Gemini are charged again) and the previous result is replaced.',
+        message: 'The PDF is processed again (OCR and Gemini are charged again) and the previous result is replaced.',
         confirmLabel: 'Redigitize',
       },
-      () =>
+      (options) =>
         this.enqueue(
-          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true },
+          { ...this.buildQuery({ paged: false, pageFilters: false }), ulbId: [row.ulb], redigitize: true, ...options },
           which,
         ),
     );
+  }
+
+  /** Opens the engine / validations modal and runs `action` with the choice; nothing happens on cancel. */
+  private askRunOptions(data: DigitizationV3RedigitizeDialogData, action: (options: DigitizationV3RunOptions) => void): void {
+    this.dialog
+      .open(AfsDigitizationV3RedigitizeDialogComponent, { width: '480px', maxWidth: '95vw', data })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((options?: DigitizationV3RunOptions) => {
+        if (options) action(options);
+      });
   }
 
   /** Opens the confirm modal and runs `action` only if the user confirms. */
@@ -708,6 +843,36 @@ export class AfsDigitizationV3Component implements OnInit {
       maxWidth: '95vw',
       data: { ulbName: row.ulbName, afsDigitizationJobId },
     });
+  }
+
+  /** The error category of a failed file ('' when it has none) */
+  private errorTypeOf(info?: { status?: string; error?: string }): DigitizationV3ErrorType | '' {
+    if (info?.status !== 'failed' || !info.error) return '';
+    const hit = ERROR_TYPE_PATTERNS.find(([, pattern]) => pattern.test(info.error as string));
+    return hit ? hit[0] : 'other';
+  }
+
+  /** A failed file whose error says the file itself is unusable */
+  isInvalidFile(info?: { status?: string; error?: string }): boolean {
+    const type = this.errorTypeOf(info);
+    return !!type && INVALID_FILE_ERROR_TYPES.includes(type);
+  }
+
+  /** Status text and badge class: an invalid file shows as "invalid file", not "failed" */
+  statusText(info?: { status?: string; error?: string }, fallback = 'not-digitized'): string {
+    return this.isInvalidFile(info) ? 'invalid file' : (info?.status ?? fallback);
+  }
+
+  statusClass(info?: { status?: string; error?: string }, fallback = 'not-digitized'): string {
+    return this.isInvalidFile(info) ? 'status-invalid' : 'status-' + (info?.status ?? fallback);
+  }
+
+  /** Short name of why a file failed, shown after its status; same categories as the Error filter */
+  errorLabel(info?: { status?: string; error?: string }): string {
+    if (info?.status !== 'failed' || !info.error) return '';
+    const hit = ERROR_TYPE_PATTERNS.find(([, pattern]) => pattern.test(info.error as string));
+    const type = hit ? hit[0] : 'other';
+    return this.errorTypeOptions.find((o) => o.value === type)?.label ?? 'Others';
   }
 
   docLabel(key: string): string {
@@ -776,7 +941,10 @@ export class AfsDigitizationV3Component implements OnInit {
     const m = this.metrics();
     if (!m) return '–';
     // The "Queued" card includes files currently being processed
-    return key === 'queued' ? m.queued + m.processing : m[key];
+    if (key === 'queued') return m.queued + m.processing;
+    // "Remaining" counts only files that have a PDF but are not yet digitized, queued, processing or failed
+    if (key === 'notDigitized') return Math.max(0, m.withPdf - m.digitized - m.queued - m.processing - m.failed - m.invalid);
+    return m[key];
   }
 
   private buildQuery(opts: { paged: boolean; pageFilters: boolean }): DigitizationV3Query {
@@ -795,8 +963,12 @@ export class AfsDigitizationV3Component implements OnInit {
       const sidebarStatus = f.digitizationStatus as DigitizationV3Status | '' | undefined;
       const status = this.digitizationV3Status || sidebarStatus;
       if (status) query.digitizationV3Status = status;
+      if (this.errorTypeFilter.length) query.errorType = this.errorTypeFilter;
       if (this.contentFilter) query.isConsolidated = this.contentFilter === 'consolidated';
       if (this.mismatchFilter) query.isMismatch = this.mismatchFilter === 'mismatch';
+      if (this.duplicateFilter) query.duplicate = this.duplicateFilter;
+      if (this.pdfFilter) query.hasPdf = this.pdfFilter === 'with';
+      if (this.ulbStatusFilter !== 'active') query.ulbStatus = this.ulbStatusFilter;
     }
     if (opts.pageFilters) {
       // Whole local days: from 00:00:00.000 of the first day to 23:59:59.999 of the last
