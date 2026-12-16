@@ -368,13 +368,7 @@
                     >{{ row.name }}</a
                   >
                 </td>
-                <td
-                  class="ue-code"
-                  [matTooltip]="row.censusCode ? 'Census code' : 'SB code'"
-                  [matTooltipDisabled]="!row.censusCode && !row.sbCode"
-                >
-                  {{ row.censusCode || row.sbCode || '-' }}
-                </td>
+                <td class="ue-code">{{ row.censusCode || row.sbCode || '-' }}</td>
                 <td>
                   @let badge = eligibilityBadge(row);
                   <span
