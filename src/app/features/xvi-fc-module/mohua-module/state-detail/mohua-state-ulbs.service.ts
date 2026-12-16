@@ -1,9 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { ApiEnvelope, unwrapResponse } from '../api-response.util';
-import { StateUlbsPage, StateUlbsQuery } from './state-detail.models';
+import { StateUlbRow, StateUlbsPage, StateUlbsQuery } from './state-detail.models';
+
+/** The most ULBs the API returns per page (the API's MOHUA_STATE_ULBS_MAX_LIMIT). */
+const ALL_ULBS_PAGE_SIZE = 100;
 
 @Injectable({ providedIn: 'root' })
 export class MohuaStateUlbsService {
@@ -21,6 +24,21 @@ export class MohuaStateUlbsService {
     return this.http
       .get<ApiEnvelope<StateUlbsPage> | StateUlbsPage>(`${this.baseUrl}${stateId}/${yearId}/ulbs`, { params })
       .pipe(map((response) => unwrapResponse(response)));
+  }
+
+  /** Every ULB of the State, sorted by name: page 1 first for the total, then the other pages together, in order. */
+  getAllUlbs(stateId: string, yearId: string): Observable<StateUlbRow[]> {
+    const pageOf = (page: number) =>
+      this.getUlbs(stateId, yearId, { page, limit: ALL_ULBS_PAGE_SIZE, search: '', sortBy: 'ulbName', sortDir: 'asc' });
+
+    return pageOf(1).pipe(
+      switchMap((first) => {
+        const rest = Array.from({ length: Math.max(0, first.pagination.totalPages - 1) }, (_, i) => pageOf(i + 2));
+        return rest.length
+          ? forkJoin(rest).pipe(map((pages) => [first, ...pages].flatMap((p) => p.items)))
+          : of(first.items);
+      }),
+    );
   }
 
   /**
