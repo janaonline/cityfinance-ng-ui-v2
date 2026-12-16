@@ -7,7 +7,7 @@ import { Subject, Subscription, debounceTime, distinctUntilChanged, filter } fro
 import { DynamicFormComponent } from '../../../../shared/dynamic-form/dynamic-form.component';
 import { DynamicFormService } from '../../../../shared/dynamic-form/dynamic-form.service';
 import { UtilityService } from '../../../../core/services/utility.service';
-import { ReviewAcknowledgmentComponent } from '../../shared/review-acknowledgment/review-acknowledgment.component';
+import { ReviewAcknowledgmentComponent, ReviewRejectEvent } from '../../shared/review-acknowledgment/review-acknowledgment.component';
 import { XvifcBreadcrumbComponent, XvifcBreadcrumbLink } from '../../shared/breadcrumb/breadcrumb.component';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { MatSortModule, Sort } from '@angular/material/sort';
@@ -462,7 +462,7 @@ export class PmuRowReviewDetailComponent {
       });
   }
 
-  onReject(remarks: string, ack: ReviewAcknowledgmentComponent): void {
+  onReject({ remarks, markIneligible }: ReviewRejectEvent, ack: ReviewAcknowledgmentComponent): void {
     if (!this.canReject() || this.isBusy()) return;
     const yearId = this.moduleService.yearId();
     if (!yearId) return;
@@ -470,12 +470,15 @@ export class PmuRowReviewDetailComponent {
     this.mutationError.set(null);
     this.isRejecting.set(true);
     this.reviewService
-      .rejectForm(this.formOption, this.stateId, yearId, remarks)
+      .rejectForm(this.formOption, this.stateId, yearId, remarks, markIneligible)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           ack.resetReject();
-          this.utilityService.triggerSnackbar('Form rejected.', 'snackbar-danger');
+          this.utilityService.triggerSnackbar(
+            markIneligible ? 'Form returned and marked ineligible.' : 'Form rejected.',
+            'snackbar-danger',
+          );
           // Keep the page loader up until the refreshed review is in, so the old status never flashes back.
           this.reloadAfterMutation(() => this.isRejecting.set(false));
         },
