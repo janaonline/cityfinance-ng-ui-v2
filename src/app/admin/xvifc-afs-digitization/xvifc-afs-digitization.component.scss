@@ -494,3 +494,33 @@ mat-card {
     color: #6c757d;
   }
 }
+
+.doc-tag {
+  margin-left: 6px;
+  background: #e7f1ff;
+  color: #0b5ed7;
+  font-weight: 600;
+}
+
+.doc-tag {
+  &.doc-bs {
+    background: #e7f1ff;
+    color: #0b5ed7;
+  }
+  &.doc-bss {
+    background: #e0f2f1;
+    color: #00796b;
+  }
+  &.doc-ie {
+    background: #fff3e0;
+    color: #e65100;
+  }
+  &.doc-ies {
+    background: #f3e5f5;
+    color: #7b1fa2;
+  }
+  &.doc-cf {
+    background: #fce4ec;
+    color: #c2185b;
+  }
+}

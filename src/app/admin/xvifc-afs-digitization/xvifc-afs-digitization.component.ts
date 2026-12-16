@@ -47,6 +47,15 @@ import {
   XvifcUlbOption,
 } from './xvifc-afs-digitization.service';
 
+/** Same abbreviations as the other AFS screens (see ocr/doc-type-short.ts), keyed by the 16th FC docId */
+const DOC_SHORT: Record<string, string> = {
+  'balance-sheet': 'BS',
+  'balance-sheet-schedules': 'BSS',
+  'income-expenditure': 'IE',
+  'income-statement-schedules': 'IES',
+  'cash-flow': 'CF',
+};
+
 interface MetricCard {
   key: keyof XvifcDigitizationMetrics;
   title: string;
@@ -110,11 +119,9 @@ export class XvifcAfsDigitizationComponent implements OnInit {
     'ulb',
     'state',
     'year',
-    'docType',
     'status',
     'result',
     'digitizedAt',
-    'elapsed',
     'actions',
   ];
 
@@ -297,6 +304,11 @@ export class XvifcAfsDigitizationComponent implements OnInit {
       this.ulbs.set([]);
     }
     this.applyFilters();
+  }
+
+  /** Short name of a document (BS, BSS, IE, IES, CF) shown beside the ULB name */
+  docShort(docId: string): string {
+    return DOC_SHORT[docId] ?? docId;
   }
 
   sectionLabel(key: string): string {
