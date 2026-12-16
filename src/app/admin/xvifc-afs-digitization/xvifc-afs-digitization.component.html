@@ -50,15 +50,14 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Audit type</mat-label>
-        <mat-select [(ngModel)]="draft.sectionType">
-          <mat-option value="">All</mat-option>
+      <div class="audit-type">
+        <label id="audit-type-label" class="audit-type-label">Audit type</label>
+        <mat-radio-group aria-labelledby="audit-type-label" [(ngModel)]="draft.sectionType">
           @for (s of options().sectionTypes; track s.key) {
-          <mat-option [value]="s.key">{{ s.label }}</mat-option>
+          <mat-radio-button [value]="s.key">{{ s.label }}</mat-radio-button>
           }
-        </mat-select>
-      </mat-form-field>
+        </mat-radio-group>
+      </div>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Job Status</mat-label>

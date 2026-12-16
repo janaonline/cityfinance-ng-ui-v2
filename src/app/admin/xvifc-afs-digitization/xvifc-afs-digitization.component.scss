@@ -483,3 +483,14 @@ mat-card {
 .status-not-digitized {
   background-color: #6c757d;
 }
+
+.audit-type {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  .audit-type-label {
+    font-size: 0.8rem;
+    color: #6c757d;
+  }
+}

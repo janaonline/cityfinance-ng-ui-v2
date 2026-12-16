@@ -13,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
@@ -67,7 +68,8 @@ interface XvifcFilterDraft {
 const EMPTY_FILTERS = (): XvifcFilterDraft => ({
   yearId: '',
   docType: '',
-  sectionType: '',
+  // Radio buttons, no "all": a file is audited or provisional, never both
+  sectionType: 'audited',
   stateId: [],
   ulbId: [],
   status: '',
@@ -89,6 +91,7 @@ const EMPTY_FILTERS = (): XvifcFilterDraft => ({
     MatMenuModule,
     MatPaginatorModule,
     MatProgressSpinnerModule,
+    MatRadioModule,
     MatSelectModule,
     MatTableModule,
     MatTooltipModule,
@@ -274,9 +277,6 @@ export class XvifcAfsDigitizationComponent implements OnInit {
     }
     if (f.docType) {
       chips.push({ label: 'Document', value: o.docTypes.find((d) => d.key === f.docType)?.label ?? f.docType, clear: () => this.clearFilter('docType') });
-    }
-    if (f.sectionType) {
-      chips.push({ label: 'Audit', value: this.sectionLabel(f.sectionType), clear: () => this.clearFilter('sectionType') });
     }
     if (f.stateId.length) names('State', f.stateId, (id) => o.states.find((s) => s._id === id)?.name, 'stateId');
     if (f.ulbId.length) names('ULB', f.ulbId, (id) => this.ulbs().find((u) => u._id === id)?.name, 'ulbId');
