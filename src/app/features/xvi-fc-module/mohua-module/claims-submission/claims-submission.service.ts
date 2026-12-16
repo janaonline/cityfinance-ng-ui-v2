@@ -52,7 +52,10 @@ export class ClaimsSubmissionService {
   getUlbEligibility(stateId: string, yearId: string, query: UlbEligibilityQuery): Observable<UlbEligibility> {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined && value !== null && value !== '' && value !== false) params = params.set(key, value);
+      // A list (the column filters) goes as the same param repeated.
+      if (Array.isArray(value)) for (const item of value) params = params.append(key, item);
+      else if (value !== undefined && value !== null && value !== '' && value !== false)
+        params = params.set(key, value);
     }
     return this.get<UlbEligibility>(`ulb-eligibility/${stateId}/${yearId}/${CLAIMS_INSTALLMENT}`, params);
   }

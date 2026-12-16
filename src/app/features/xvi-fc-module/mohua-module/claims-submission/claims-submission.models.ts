@@ -335,7 +335,12 @@ export interface UlbEligibility {
   stateGate: { passed: boolean; failedConditions: { label: string; statusLabel: string }[] };
   noneStarted: boolean;
   columns: UlbEligibilityColumn[];
+  /** Every condition's label, for the Eligibility badge's "Not met" tooltip. */
   conditions: { key: string; label: string }[];
+  /** The column filters' choices: each text / yes-no column's cell texts among the rows passing every other filter. */
+  columnOptions: { key: string; values: { value: string; count: number }[] }[];
+  /** The Batch filter's choices, among the rows passing every other filter. */
+  batchOptions: { batches: { batchNumber: number; count: number }[]; notInLetter: number };
   /** State-wide, before filters. */
   counts: {
     total: number;
@@ -359,13 +364,23 @@ export interface UlbEligibility {
   pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 
+/** Columns the table sorts by (the API's `sortBy`). */
+export const ULB_ELIGIBILITY_SORT_FIELDS = ['name', 'code', 'batch', 'tied', 'untied'] as const;
+export type UlbEligibilitySortField = (typeof ULB_ELIGIBILITY_SORT_FIELDS)[number];
+
 export interface UlbEligibilityQuery {
-  search?: string;
+  /** The ULB column: name contains. */
+  name?: string;
+  /** The Code column: the shown code (census, else SB) contains. */
+  code?: string;
   eligibility?: UlbEligibilityFilter;
   exemptionStatus?: number;
   batch?: string;
   letterStatus?: number;
-  condition?: string;
+  /** Condition column filters, each `KEY:value` (sent as a repeated param). */
+  cell?: string[];
+  sortBy?: UlbEligibilitySortField;
+  sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
   refresh?: boolean;
