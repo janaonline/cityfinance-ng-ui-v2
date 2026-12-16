@@ -68,4 +68,24 @@ export const OCR_ROUTES: Route[] = [
     path: 'afs-digitization',
     loadChildren: () => import('./afs-digitization/afs-digitization.routes').then((mod) => mod.AFS_DIGITIZATION_ROUTES),
   },
+  {
+    path: 'afs-dashboard',
+    loadComponent: () =>
+      import('../afs-dashboard/afs-dashboard.component').then((m) => m.AfsDashboardComponent),
+  },
+  {
+    path: 'afs-digitization-v3',
+    loadComponent: () =>
+      import('../afs-digitization-v3/afs-digitization-v3.component').then((m) => m.AfsDigitizationV3Component),
+  },
+  {
+    path: 'afs-xl-files',
+    loadComponent: () =>
+      import('../afs-xl-files-list/afs-xl-files-list.component').then((m) => m.AfsXlFilesListComponent),
+  },
+  {
+    path: 'afs-old-dashboard',
+    loadComponent: () =>
+      import('../afs-dashboard/old-dashboard/old-dashboard.component').then((m) => m.OldDashboardComponent),
+  },
 ];
