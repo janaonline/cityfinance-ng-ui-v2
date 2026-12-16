@@ -572,3 +572,37 @@ mat-card {
     margin-left: 0;
   }
 }
+
+button.state-circle {
+  background-clip: padding-box;
+  cursor: default;
+  font-family: inherit;
+
+  &:disabled {
+    opacity: 0.6;
+  }
+
+  &.selectable {
+    cursor: pointer;
+
+    &:hover {
+      box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.25);
+    }
+  }
+
+  &.selected {
+    background: #0d6efd !important;
+    border-color: #0d6efd !important;
+    color: #fff !important;
+    font-size: 1rem;
+  }
+}
+
+// Selected rows (ticked state circle) are tinted across all cells
+tr.row-selected td {
+  background: #eaf2ff;
+}
+
+tr.row-selected td:first-child {
+  box-shadow: inset 3px 0 0 #0d6efd;
+}

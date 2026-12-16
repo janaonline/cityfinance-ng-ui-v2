@@ -69,6 +69,16 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Form status</mat-label>
+        <mat-select [(ngModel)]="draft.formStatus">
+          <mat-option value="">All</mat-option>
+          @for (s of options().formStatuses; track s.key) {
+          <mat-option [value]="s.key">{{ s.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Overall result</mat-label>
         <mat-select [(ngModel)]="draft.result">
           @for (o of resultOptions; track o.value) {
@@ -183,23 +193,29 @@
           }
 
           <table mat-table [dataSource]="rows()" class="mat-elevation-z1 w-100 mat-elevation-z0 bordered-mat-table">
-            <ng-container matColumnDef="select">
-              <th mat-header-cell *matHeaderCellDef style="width: 40px">
-                <mat-checkbox aria-label="Select all queueable files on this page" [checked]="allPageSelected()"
-                  [indeterminate]="somePageSelected()" (change)="toggleAllOnPage()"></mat-checkbox>
+            <ng-container matColumnDef="ulb">
+              <th class="fw-bold" mat-header-cell *matHeaderCellDef style="min-width: 240px">
+                <div class="d-flex align-items-center gap-2">
+                  <mat-checkbox aria-label="Select all queueable files on this page" [checked]="allPageSelected()"
+                    [indeterminate]="somePageSelected()" (change)="toggleAllOnPage()"></mat-checkbox>
+                  ULB
+                </div>
               </th>
               <td mat-cell *matCellDef="let row">
-                <mat-checkbox [aria-label]="'Select ' + row.ulbName" [checked]="selection.isSelected(row.key)"
-                  [disabled]="!isSelectable(row) || queueing()" [matTooltip]="disabledReason(row)"
-                  (click)="$event.stopPropagation()" (change)="selection.toggle(row.key)"></mat-checkbox>
-              </td>
-            </ng-container>
-
-            <ng-container matColumnDef="ulb">
-              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="min-width: 220px">ULB</th>
-              <td mat-cell *matCellDef="let row">
                 <div class="ulb-cell text-nowrap">
-                  <span class="state-circle" [ngStyle]="stateStyle(row.stateCode)" [matTooltip]="row.stateName">{{ row.stateCode || '–' }}</span>
+                  <!-- The state circle is also the row's selector: click to select, a tick shows when selected -->
+                  <button type="button" class="state-circle" [class.selectable]="isSelectable(row) && !queueing()"
+                    [class.selected]="selection.isSelected(row.key)" [ngStyle]="stateStyle(row.stateCode)"
+                    [disabled]="!isSelectable(row) || queueing()"
+                    [matTooltip]="disabledReason(row) || row.stateName"
+                    [attr.aria-pressed]="selection.isSelected(row.key)" [attr.aria-label]="'Select ' + row.ulbName"
+                    (click)="selection.toggle(row.key)">
+                    @if (selection.isSelected(row.key)) {
+                    <i class="bi bi-check-lg"></i>
+                    } @else {
+                    {{ row.stateCode || '–' }}
+                    }
+                  </button>
                   <div class="ulb-details">
                     <div class="ulb-name">{{ row.ulbName }}</div>
                     <div class="ulb-line">
@@ -283,7 +299,7 @@
             </ng-container>
 
             <tr mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: displayedColumns" [class.row-selected]="selection.isSelected(row.key)"></tr>
             <tr class="mat-row" *matNoDataRow>
               <td class="mat-cell text-center p-4" [attr.colspan]="displayedColumns.length">
                 {{ loading() ? 'Loading…' : 'No records match the filters' }}

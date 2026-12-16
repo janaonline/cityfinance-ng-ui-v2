@@ -70,6 +70,7 @@ interface XvifcFilterDraft {
   sectionType: XvifcSectionType | '';
   stateId: string[];
   ulbId: string[];
+  formStatus: string;
   status: XvifcDigitizationStatus | '';
   result: XvifcOverallResult | '';
 }
@@ -81,6 +82,7 @@ const EMPTY_FILTERS = (): XvifcFilterDraft => ({
   sectionType: 'audited',
   stateId: [],
   ulbId: [],
+  formStatus: '',
   status: '',
   result: '',
 });
@@ -115,7 +117,6 @@ export class XvifcAfsDigitizationComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly displayedColumns = [
-    'select',
     'ulb',
     'year',
     'status',
@@ -167,7 +168,7 @@ export class XvifcAfsDigitizationComponent implements OnInit {
   ];
 
   /** Option lists from GET /filters and GET /filters/ulbs */
-  options = signal<XvifcFilterOptions>({ years: [], states: [], docTypes: [], sectionTypes: [] });
+  options = signal<XvifcFilterOptions>({ years: [], states: [], docTypes: [], sectionTypes: [], formStatuses: [] });
   ulbs = signal<XvifcUlbOption[]>([]);
   loadingUlbs = signal(false);
 
@@ -288,6 +289,9 @@ export class XvifcAfsDigitizationComponent implements OnInit {
     if (f.ulbId.length) names('ULB', f.ulbId, (id) => this.ulbs().find((u) => u._id === id)?.name, 'ulbId');
     if (f.status) {
       chips.push({ label: 'Job Status', value: this.statusOptions.find((s) => s.value === f.status)?.label ?? f.status, clear: () => this.clearFilter('status') });
+    }
+    if (f.formStatus) {
+      chips.push({ label: 'Form Status', value: o.formStatuses.find((s) => s.key === f.formStatus)?.label ?? f.formStatus, clear: () => this.clearFilter('formStatus') });
     }
     if (f.result) {
       chips.push({ label: 'Result', value: this.resultOptions.find((r) => r.value === f.result)?.label ?? f.result, clear: () => this.clearFilter('result') });
@@ -646,6 +650,7 @@ export class XvifcAfsDigitizationComponent implements OnInit {
     if (f.sectionType) query.sectionType = f.sectionType;
     if (f.stateId.length) query.stateId = f.stateId;
     if (f.ulbId.length) query.ulbId = f.ulbId;
+    if (f.formStatus) query.formStatus = f.formStatus;
     if (f.status) query.status = f.status;
     if (f.result) query.result = f.result;
     return query;

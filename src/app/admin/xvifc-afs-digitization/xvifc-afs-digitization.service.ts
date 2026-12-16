@@ -70,6 +70,8 @@ export interface XvifcFilterOptions {
   states: { _id: string; name: string }[];
   docTypes: { key: string; label: string }[];
   sectionTypes: { key: XvifcSectionType; label: string }[];
+  /** Form status of the annual account, e.g. IN_PROGRESS / UNDER_REVIEW_BY_STATE */
+  formStatuses: { key: string; label: string }[];
 }
 
 export interface XvifcUlbOption {
@@ -85,6 +87,7 @@ export interface XvifcFilterQuery {
   sectionType?: XvifcSectionType;
   stateId?: string[];
   ulbId?: string[];
+  formStatus?: string;
   status?: XvifcDigitizationStatus;
   result?: XvifcOverallResult;
 }
