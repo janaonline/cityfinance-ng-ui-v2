@@ -79,6 +79,11 @@ export const OCR_ROUTES: Route[] = [
       import('../afs-digitization-v3/afs-digitization-v3.component').then((m) => m.AfsDigitizationV3Component),
   },
   {
+    path: 'xvifc-afs-digitization',
+    loadComponent: () =>
+      import('../xvifc-afs-digitization/xvifc-afs-digitization.component').then((m) => m.XvifcAfsDigitizationComponent),
+  },
+  {
     path: 'afs-xl-files',
     loadComponent: () =>
       import('../afs-xl-files-list/afs-xl-files-list.component').then((m) => m.AfsXlFilesListComponent),

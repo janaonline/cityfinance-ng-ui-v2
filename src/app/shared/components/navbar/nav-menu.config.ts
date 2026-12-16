@@ -320,6 +320,14 @@ export const NAV_MENU_ITEMS: NavMenuItem[] = [
         apps: ['v2'],
       },
       {
+        id: 'digitization.xvifc-afs-digitization',
+        order: 22,
+        label: '16th FC AFS Digitization',
+        hostApp: 'v2',
+        path: '/ocr/xvifc-afs-digitization',
+        apps: ['v2'],
+      },
+      {
         id: 'digitization.afs-xl-files',
         order: 25,
         label: 'AFS Excel Files',
