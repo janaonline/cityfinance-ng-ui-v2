@@ -163,7 +163,9 @@
             Redigitize Selected ({{ selection.selected.length }})
           </button>
           <button type="button" class="btn btn-sm btn-cfPrimary"
-            [disabled]="queueing() || loading() || totalCount() === 0" (click)="queueAllMatching()">
+            [disabled]="queueing() || loading() || totalCount() === 0 || !hasYearAndDocType()"
+            [matTooltip]="hasYearAndDocType() ? '' : 'Select a year and a document type, then apply the filter'"
+            (click)="queueAllMatching()">
             @if (queueing()) {
             <mat-spinner diameter="16" class="d-inline-block me-1" style="vertical-align: middle"></mat-spinner>
             Queueing...

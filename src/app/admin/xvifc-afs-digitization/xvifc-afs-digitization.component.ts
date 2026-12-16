@@ -311,6 +311,11 @@ export class XvifcAfsDigitizationComponent implements OnInit {
     return DOC_SHORT[docId] ?? docId;
   }
 
+  /** "Digitize All Filtered" needs a year and a document type in the applied filters, so it can never run on everything */
+  hasYearAndDocType(): boolean {
+    return !!this.filters.yearId && !!this.filters.docType;
+  }
+
   formatSize(kb: number | null | undefined): string {
     if (kb == null) return '';
     return kb < 1024 ? `${Math.round(kb)} KB` : `${(kb / 1024).toFixed(1)} MB`;
@@ -483,7 +488,7 @@ export class XvifcAfsDigitizationComponent implements OnInit {
 
   queueAllMatching(): void {
     const total = this.totalCount();
-    if (!total || this.queueing()) return;
+    if (!total || this.queueing() || !this.hasYearAndDocType()) return;
     this.confirmThen(
       {
         title: `Digitize all ${total} filtered file(s)?`,
