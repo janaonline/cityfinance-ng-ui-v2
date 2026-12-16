@@ -275,5 +275,55 @@ describe('UlbFormsComponent', () => {
 
       expect(rowFor('Elected Body Status').textContent).toContain('AWAITING STATE UPLOAD');
     });
+
+    it('lists the State forms PMU marked ineligible, with the remark, above the conditions (TS-1490)', () => {
+      createComponent(
+        baseStatus({
+          stateConditions: conditions({
+            ineligibleForms: [
+              { formName: 'SFC Status', remarks: 'SFC lapsed.' },
+              { formName: 'Grant Transfer Certificate', remarks: null },
+            ],
+          }),
+        }),
+      );
+
+      const notice: HTMLElement = fixture.nativeElement.querySelector('.alert-danger[role="alert"]');
+      expect(notice.textContent).toContain('marked ineligible');
+      expect(notice.textContent).toContain('SFC Status');
+      expect(notice.textContent).toContain('SFC lapsed.');
+      expect(notice.querySelectorAll('li').length).toBe(2);
+    });
+
+    it('shows RETURNED TO STATE / INELIGIBLE on rows PMU sent back, and the allocation note in the banner', () => {
+      createComponent(
+        baseStatus({
+          stateConditions: conditions({
+            sfcStatus: { ...hidden, returned: true, ineligible: true },
+            electedBody: { ...hidden, returned: true, ineligible: false },
+            fcUnspent: shown({ amount: 1200 }),
+            devolution: { ...hidden, returned: true },
+          }),
+        }),
+      );
+
+      const sfc = rowFor('State Finance Commission Status');
+      expect(sfc.querySelector('.returned-state-badge')?.textContent).toContain('INELIGIBLE');
+      expect(sfc.textContent).toContain('Returned to the State for correction');
+      expect(sfc.textContent).not.toContain('AWAITING STATE UPLOAD');
+      expect(rowFor('Elected Body Status').querySelector('.returned-state-badge')?.textContent).toContain(
+        'RETURNED TO STATE',
+      );
+      expect(rowFor('14th FC Unspent Balance').querySelector('.returned-state-badge')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.grant-band__amount').textContent).toContain(
+        'Allocation returned to the State for correction',
+      );
+    });
+
+    it('shows no ineligible notice when no State form is marked ineligible', () => {
+      createComponent(baseStatus({ stateConditions: conditions({ ineligibleForms: [] }) }));
+
+      expect(fixture.nativeElement.textContent).not.toContain('marked ineligible');
+    });
   });
 });

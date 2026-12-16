@@ -93,6 +93,13 @@ export class AfsDigitizationListComponent implements OnInit {
     { value: 'ocr', label: 'OCR tool' },
   ];
 
+  readonly ocrEngineOptions = [
+    { value: '', label: 'All' },
+    { value: 'textract', label: 'Textract' },
+    { value: 'sarvam', label: 'Sarvam' },
+    { value: 'gemini', label: 'Gemini' },
+  ];
+
   readonly assessmentOptions = [
     { value: '', label: 'All' },
     { value: 'PASS', label: 'Pass' },
@@ -112,7 +119,6 @@ export class AfsDigitizationListComponent implements OnInit {
     { value: 'mismatch', label: 'Mismatch' },
   ];
   readonly errorTypeOptions = [
-    { value: '', label: 'All' },
     { value: 'exhausted', label: 'Exhausted' },
     { value: 'no_table', label: 'No table' },
     { value: 'recitation', label: 'Recitation' },
@@ -132,6 +138,7 @@ export class AfsDigitizationListComponent implements OnInit {
   readonly filterForm = this.fb.nonNullable.group({
     status: [''],
     source: [''],
+    ocrEngine: [''],
     filename: [''],
     ulbName: [''],
     batchId: [''],
@@ -141,7 +148,7 @@ export class AfsDigitizationListComponent implements OnInit {
     overall: [''],
     arithmetic: [''],
     docMatch: [''],
-    errorType: [''],
+    errorType: this.fb.nonNullable.control<string[]>([]),
     accuracy: [''],
     confidence: [''],
     dateFrom: this.fb.control<Date | null>(null),
@@ -188,6 +195,7 @@ export class AfsDigitizationListComponent implements OnInit {
     this.filterForm.reset({
       status: '',
       source: '',
+      ocrEngine: '',
       filename: '',
       ulbName: '',
       batchId: '',
@@ -197,7 +205,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall: '',
       arithmetic: '',
       docMatch: '',
-      errorType: '',
+      errorType: [],
       accuracy: '',
       confidence: '',
       dateFrom: null,
@@ -507,6 +515,59 @@ export class AfsDigitizationListComponent implements OnInit {
       });
   }
 
+  readonly deletingJobId = signal<string | null>(null);
+  readonly bulkDeleting = signal(false);
+
+  /** True once at least one filter is set; the API refuses a bulk delete with none. */
+  get hasActiveFilter(): boolean {
+    const { sort_order, ...filters } = this.buildFilterParams();
+    return Object.values(filters).some((v) => v !== undefined && v !== '');
+  }
+
+  /** Soft-deletes every job matching the filters (queued / processing ones are skipped by the API). */
+  bulkDeleteFiltered(): void {
+    if (this.bulkDeleting() || !this.hasActiveFilter) return;
+    const message = `Delete all jobs matching the current filters (${this.totalItems} shown)? Queued and processing jobs are skipped. They will be hidden from the list and metrics.`;
+    if (!window.confirm(message)) return;
+    this.bulkDeleting.set(true);
+    this.digitizationService
+      .bulkDeleteDigitizationJobs(this.buildFilterParams())
+      .pipe(finalize(() => this.bulkDeleting.set(false)))
+      .subscribe({
+        next: ({ deleted }) => {
+          this.utilityService.swalPopup('Jobs deleted', `${deleted} job(s) deleted.`, 'success');
+          this.pageIndex = 0;
+          this.loadJobs();
+        },
+        error: (err) => {
+          this.utilityService.swalPopup(
+            'Delete failed',
+            err?.error?.detail || err?.error?.message || 'Please try again.',
+            'error',
+          );
+        },
+      });
+  }
+
+  deleteJob(row: DigitizationListRow): void {
+    if (this.deletingJobId()) return;
+    if (!window.confirm(`Delete job for "${row.filename}"? It will be hidden from the list and metrics.`)) return;
+    this.deletingJobId.set(row.jobId);
+    this.digitizationService
+      .deleteDigitizationJob(row.jobId)
+      .pipe(finalize(() => this.deletingJobId.set(null)))
+      .subscribe({
+        next: () => this.loadJobs(),
+        error: (err) => {
+          this.utilityService.swalPopup(
+            'Delete failed',
+            err?.error?.detail || err?.error?.message || 'Please try again.',
+            'error',
+          );
+        },
+      });
+  }
+
   regenerateExcel(row: DigitizationListRow): void {
     if (this.regeneratingJobId()) return;
     this.regeneratingJobId.set(row.jobId);
@@ -543,6 +604,7 @@ export class AfsDigitizationListComponent implements OnInit {
     return {
       status: f.status || undefined,
       source: f.source || undefined,
+      ocr_engine: (f.ocrEngine || undefined) as DigitizationOcrEngine | undefined,
       filename: f.filename.trim() || undefined,
       ulb_name: f.ulbName.trim() || undefined,
       batch_id: f.batchId.trim() || undefined,
@@ -552,7 +614,7 @@ export class AfsDigitizationListComponent implements OnInit {
       overall_assessment: f.overall || undefined,
       arithmetic_assessment: f.arithmetic || undefined,
       doc_match: f.docMatch || undefined,
-      error_type: f.errorType || undefined,
+      error_type: f.errorType.length ? f.errorType : undefined,
       ...scoreBounds(f.accuracy, 'accuracy'),
       ...scoreBounds(f.confidence, 'confidence'),
       sort_order: this.sortOrder(),

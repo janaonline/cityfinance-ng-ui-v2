@@ -218,7 +218,7 @@
           </div>
         }
       </header>
-      <div class="om-editor__body">
+      <div class="om-editor__body" id="om-text">
         @if (document(); as doc) {
           @if (!issued() && editor(); as boxes) {
             <!-- The No. and Dated boxes: shown in the text as locked chips, filled in here. -->
@@ -238,7 +238,7 @@
           <app-om-rich-editor
             [document]="doc"
             [values]="chipValues()"
-            [editable]="editable() && saveState() !== 'conflict' && !generating() && !resetting()"
+            [editable]="editable() && saveState() !== 'conflict' && !generating() && !resetting() && !downloading()"
             (documentChange)="onDocumentChange($event)"
             (blurred)="flushDocument()"
           />
