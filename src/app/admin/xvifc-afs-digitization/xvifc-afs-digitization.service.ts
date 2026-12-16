@@ -25,6 +25,7 @@ export interface XvifcDigitizationRow {
   ulbCode: string;
   stateId: string;
   stateName: string;
+  stateCode?: string;
   yearId: string;
   yearLabel: string;
   sectionType: XvifcSectionType;

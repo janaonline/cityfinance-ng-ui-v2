@@ -524,3 +524,51 @@ mat-card {
     color: #c2185b;
   }
 }
+
+.state-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 4px;
+  margin-right: 6px;
+  border: 1.5px solid #6c757d;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #495057;
+  vertical-align: middle;
+}
+
+.ulb-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .state-circle {
+    flex: none;
+    margin-right: 0;
+  }
+
+  .ulb-details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .ulb-name {
+    font-weight: 600;
+  }
+
+  .ulb-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .doc-tag {
+    margin-left: 0;
+  }
+}

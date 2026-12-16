@@ -117,7 +117,6 @@ export class XvifcAfsDigitizationComponent implements OnInit {
   readonly displayedColumns = [
     'select',
     'ulb',
-    'state',
     'year',
     'status',
     'result',
@@ -314,6 +313,19 @@ export class XvifcAfsDigitizationComponent implements OnInit {
   /** "Digitize All Filtered" needs a year and a document type in the applied filters, so it can never run on everything */
   hasYearAndDocType(): boolean {
     return !!this.filters.yearId && !!this.filters.docType;
+  }
+
+  /** A stable colour per state: the hue comes from the state code, so a state looks the same on every row and visit */
+  stateStyle(code: string | null | undefined): Record<string, string> {
+    if (!code) return {};
+    let hash = 0;
+    for (const ch of code) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    const hue = (hash * 137) % 360;
+    return {
+      color: `hsl(${hue}, 65%, 28%)`,
+      background: `hsl(${hue}, 70%, 92%)`,
+      'border-color': `hsl(${hue}, 55%, 45%)`,
+    };
   }
 
   formatSize(kb: number | null | undefined): string {
