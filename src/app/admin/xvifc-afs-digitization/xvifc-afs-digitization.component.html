@@ -200,6 +200,21 @@
                   {{ row.ulbName }}
                   <br /><small class="text-muted">{{ row.ulbCode }}</small>
                   <span class="badge doc-tag" [ngClass]="'doc-' + docShort(row.docType).toLowerCase()" [matTooltip]="row.docTypeLabel">{{ docShort(row.docType) }}</span>
+                  <div class="d-inline-flex align-items-center gap-1 d-flex">
+                    @if (row.pdfUrlSigned) {
+                    <a [href]="row.pdfUrlSigned" target="_blank" rel="noopener" matTooltip="View PDF">
+                      <i class="bi bi-filetype-pdf fs-4 text-danger"></i>
+                    </a>
+                    @if (row.pdfPageCount ?? row.digitization.noOfPages; as pages) {
+                    <span class="text-muted small">·</span><strong>{{ pages }}p</strong>
+                    }
+                    @if (row.pdfSizeKb) {
+                    <span class="text-muted small">· {{ formatSize(row.pdfSizeKb) }}</span>
+                    }
+                    } @else {
+                    <span class="text-muted small">No PDF</span>
+                    }
+                  </div>
                 </div>
               </td>
             </ng-container>

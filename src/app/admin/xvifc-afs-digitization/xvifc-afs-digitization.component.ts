@@ -311,6 +311,11 @@ export class XvifcAfsDigitizationComponent implements OnInit {
     return DOC_SHORT[docId] ?? docId;
   }
 
+  formatSize(kb: number | null | undefined): string {
+    if (kb == null) return '';
+    return kb < 1024 ? `${Math.round(kb)} KB` : `${(kb / 1024).toFixed(1)} MB`;
+  }
+
   sectionLabel(key: string): string {
     return this.options().sectionTypes.find((s) => s.key === key)?.label ?? (key === 'audited' ? 'Audited' : 'Provisional');
   }

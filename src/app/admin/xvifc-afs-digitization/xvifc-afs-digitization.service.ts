@@ -33,6 +33,8 @@ export interface XvifcDigitizationRow {
   pdfUrl: string | null;
   pdfUrlSigned: string | null;
   pdfPageCount: number | null;
+  /** Size of the uploaded PDF in KB; null when not recorded */
+  pdfSizeKb: number | null;
   excelUrlSigned: string | null;
   digitization: XvifcDigitizationInfo;
 }
