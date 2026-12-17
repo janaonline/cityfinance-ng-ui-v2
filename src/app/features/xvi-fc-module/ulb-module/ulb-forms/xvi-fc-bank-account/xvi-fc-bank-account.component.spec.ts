@@ -631,13 +631,9 @@ describe('XviFcBankAccountComponent', () => {
 
   it('blocks submit when account numbers mismatch', () => {
     createComponent();
-    component.form.patchValue({
-      ifscCode: 'SBIN0123456',
-      'bankDetails.name': record().bankDetails.name,
-      accountNumber: '123456789012',
-      confirmAccountNumber: '123456789013',
-    });
-    component.selectedProof.set(proofFile);
+    // A fully valid form with only the confirmation changed, so the mismatch is the one thing blocking submit.
+    hydrateValidForm();
+    component.form.patchValue({ confirmAccountNumber: '123456789013' });
 
     component.submit();
 

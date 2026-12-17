@@ -161,7 +161,8 @@ export class UlbDetailComponent {
       case 'PROVISIONAL_STATEMENTS':
         return forms.unaudited.failed || forms.provisionalConfig.failed;
       case 'PFMS_BANK_ACCOUNT':
-        return forms.bank.failed;
+        // The config labels the agency rows; without it they would silently vanish, so offer Try again instead.
+        return forms.bank.failed || forms.bankConfig.failed;
       case 'SERVICE_LEVEL_BENCHMARKS':
         return forms.slb.failed;
       case 'DUR':
