@@ -1,9 +1,9 @@
 <div class="wrapper app-wrapper container-fluid">
   <section class="progress-page">
-    <div class="hero-card text-white rounded-4 px-4 py-4 d-flex align-items-center justify-content-between gap-3">
+    <div class="hero-card px-1 py-2 d-flex align-items-center justify-content-between gap-3">
       <div>
         <h3 class="h4 mb-1">AFS Digitization Dashboard</h3>
-        <p class="small opacity-75 mb-0">Digitized files by financial year and statement type.</p>
+        <p class="small text-muted mb-0">Digitized files by financial year and statement type.</p>
       </div>
       <div class="d-flex gap-2 flex-shrink-0">
         <button type="button" class="btn btn-light" (click)="refresh()" [disabled]="loading() || refreshing()">
@@ -31,33 +31,65 @@
     </div>
     }
 
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <label class="small text-muted mb-0" for="summaryAudit">Audit type</label>
+      <select id="summaryAudit" class="form-select form-select-sm w-auto" (change)="onSummaryAudit($event)">
+        <option value="audited" [selected]="summaryAudit() === 'audited'">Audited</option>
+        <option value="unAudited" [selected]="summaryAudit() === 'unAudited'">Un-audited</option>
+        <option value="" [selected]="!summaryAudit()">All audit types</option>
+      </select>
+    </div>
+
     <div class="metrics">
-      <div class="metric">
-        <span>Digitized so far</span>
-        <b>{{ d.totals.total | number }}</b>
-      </div>
-      <div class="metric">
-        <span>Pages digitized</span>
-        <b>{{ d.totals.pages | number }}</b>
-      </div>
-      @if (topYear(); as top) {
-      <div class="metric">
-        <span>Largest year</span>
-        <b>{{ top.year }} · {{ top.total | number }}</b>
+      @if (overall(); as o) {
+      <div class="overall-card">
+        <div>
+          <b class="overall-total">{{ o.total | number }}</b>
+          <div class="overall-label">Total unique PDFs</div>
+        </div>
+        <div class="overall-body">
+          <div class="donut" [style.background]="o.gradient"></div>
+          <ul class="overall-legend">
+            <li><i class="dot dot-done"></i><span>Digitized</span><b>{{ o.digitized | number }}</b></li>
+            <li><i class="dot dot-failed"></i><span>Failed</span><b>{{ o.failed | number }}</b></li>
+            <li><i class="dot dot-invalid"></i><span>Invalid file</span><b>{{ o.invalid | number }}</b></li>
+            <li><i class="dot dot-pending"></i><span>Pending</span><b>{{ o.pending | number }}</b></li>
+          </ul>
+        </div>
       </div>
       }
+      <ng-template #tile let-label="label" let-value="value" let-p="p" let-cls="cls">
+        <div class="metric" [class]="cls">
+          <b class="metric-value">{{ value }}</b>
+          <span class="metric-label">{{ label }}</span>
+          @if (p) {
+          <div class="metric-goal">
+            <div class="d-flex justify-content-between">
+              <strong>{{ p.toGo | number }} to Goal</strong>
+              <span>{{ p.pct }}%</span>
+            </div>
+            <div class="goal-bar"><div class="goal-fill" [style.width.%]="p.pct"></div></div>
+          </div>
+          }
+        </div>
+      </ng-template>
+      <ng-container
+        *ngTemplateOutlet="tile; context: { label: 'Digitized so far', value: (summary()!.totals.total | number), p: progress(summary()!.totals.total, summary()!.goals?.files) }"
+      ></ng-container>
+      <ng-container
+        *ngTemplateOutlet="tile; context: { label: 'Pages digitized', cls: 'hide-below-xl', value: (summary()!.totals.pages | number), p: progress(summary()!.totals.pages, summary()!.goals?.pages) }"
+      ></ng-container>
       @for (t of d.docTypes; track t.key) {
-      <div class="metric">
-        <span>{{ docTypeLabel(t.key) }}</span>
-        <b>{{ d.totals.counts[t.key] | number }}</b>
-      </div>
+      <ng-container
+        *ngTemplateOutlet="tile; context: { label: docTypeLabel(t.key), value: (summary()!.totals.counts[t.key] | number), p: progress(summary()!.totals.counts[t.key], summary()!.goals?.docs?.[t.key]) }"
+      ></ng-container>
       }
     </div>
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
-      <div class="d-flex align-items-center justify-content-between mb-2">
+    <section class="dash-card p-3 p-md-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">By year</h2>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="chart-controls">
           @if (yearOverview()) {
           <div class="btn-group btn-group-sm" role="group" aria-label="Chart view">
             <button
@@ -66,7 +98,7 @@
               [class.active]="effectiveView() === 'overview'"
               (click)="setChartView('overview')"
             >
-              Total · Digitized · Failed
+              Total · Digitized · Failed · Invalid
             </button>
             <button
               type="button"
@@ -106,13 +138,13 @@
           #chartCanvas
           [attr.aria-label]="
             effectiveView() === 'overview'
-              ? 'Total, digitized and failed files by year and statement'
+              ? 'Total, digitized, failed and invalid files by year and statement'
               : 'Digitized files by year and statement type'
           "
         ></canvas></div></div>
     </section>
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">Digitized · year × statement</h2>
         @if (statementGrid()) {
@@ -194,7 +226,7 @@
     </section>
 
     @if (pendingGrid(); as p) {
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">Pending · year × statement</h2>
         <select class="form-select form-select-sm w-auto" aria-label="Pending audit type" (change)="onPendingAudit($event)">
@@ -219,9 +251,9 @@
             <tr>
               <td>{{ r.label }}</td>
               @for (t of d.docTypes; track t.key) {
-              <td class="text-end" [class.text-muted]="!r.cells[t.key]">{{ show(r.cells[t.key]) }}</td>
+              <td class="text-end" [class.text-muted]="!r.cells[t.key]">{{ pendingText(r.cells[t.key], r.uniqueCells[t.key]) }}</td>
               }
-              <td class="text-end fw-semibold">{{ show(r.sum) }}</td>
+              <td class="text-end fw-semibold">{{ pendingText(r.sum, r.uniqueSum) }}</td>
             </tr>
             }
           </tbody>
@@ -229,20 +261,20 @@
             <tr class="fw-semibold">
               <td>Total</td>
               @for (t of d.docTypes; track t.key) {
-              <td class="text-end">{{ show(p.totals.cells[t.key]) }}</td>
+              <td class="text-end">{{ pendingText(p.totals.cells[t.key], p.totals.uniqueCells[t.key]) }}</td>
               }
-              <td class="text-end">{{ show(p.totals.sum) }}</td>
+              <td class="text-end">{{ pendingText(p.totals.sum, p.totals.uniqueSum) }}</td>
             </tr>
           </tfoot>
         </table>
       </div>
       <p class="small text-muted mt-2 mb-0">
-        Pending = unique PDFs − digitized − failed. Shows a dash until the uniqueness baseline is built.
+        Each cell is pending / total PDFs (every file with a PDF, duplicates included), where pending = unique PDFs − digitized − failed − invalid files. Shows a dash until the uniqueness baseline is built.
       </p>
     </section>
     }
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <h2 class="h5 mb-3">Audited vs un-audited</h2>
       @if (d.auditTypeMetrics; as a) {
       <div class="table-responsive">
@@ -276,7 +308,7 @@
       }
     </section>
 
-    <section class="bg-white border rounded-3 p-3 p-md-4">
+    <section class="dash-card p-3 p-md-4">
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h2 class="h5 mb-0">Year × statement × audit type</h2>
         <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -317,6 +349,8 @@
               <th class="text-end">% of unique</th>
               <th class="text-end">Failed</th>
               <th class="text-end">Pages failed</th>
+              <th class="text-end">Invalid file</th>
+              <th class="text-end">Pages invalid</th>
               <th class="text-end">Overall pass</th>
               <th class="text-end">Partial</th>
               <th class="text-end">Fail</th>
@@ -337,6 +371,8 @@
               <td class="text-end">{{ digitizedShare(r.digitized, r.unique) }}</td>
               <td class="text-end" [class.text-muted]="!r.failed">{{ show(r.failed) }}</td>
               <td class="text-end" [class.text-muted]="!r.failedPages">{{ show(r.failedPages) }}</td>
+              <td class="text-end" [class.text-muted]="!r.invalid">{{ show(r.invalid ?? 0) }}</td>
+              <td class="text-end" [class.text-muted]="!r.invalidPages">{{ show(r.invalidPages ?? 0) }}</td>
               <td class="text-end">{{ show(r.overall.pass) }}</td>
               <td class="text-end">{{ show(r.overall.partial) }}</td>
               <td class="text-end">{{ show(r.overall.fail) }}</td>
@@ -344,7 +380,7 @@
             </tr>
             } @empty {
             <tr>
-              <td colspan="15" class="text-center text-muted py-3">No rows for these filters.</td>
+              <td colspan="17" class="text-center text-muted py-3">No rows for these filters.</td>
             </tr>
             }
           </tbody>
@@ -360,6 +396,8 @@
               <td class="text-end">{{ digitizedShare(detailTotals().digitized, detailTotals().unique) }}</td>
               <td class="text-end">{{ show(detailTotals().failed) }}</td>
               <td class="text-end">{{ show(detailTotals().failedPages) }}</td>
+              <td class="text-end">{{ show(detailTotals().invalid) }}</td>
+              <td class="text-end">{{ show(detailTotals().invalidPages) }}</td>
               <td class="text-end">{{ show(detailTotals().pass) }}</td>
               <td class="text-end">{{ show(detailTotals().partial) }}</td>
               <td class="text-end">{{ show(detailTotals().fail) }}</td>
