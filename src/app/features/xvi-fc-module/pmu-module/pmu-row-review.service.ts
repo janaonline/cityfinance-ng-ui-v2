@@ -81,10 +81,17 @@ export class PmuRowReviewService {
       .pipe(map((response) => ensureSuccessfulResponse(response).data as PmuFormSubmitData));
   }
 
-  rejectForm(form: PmuFormOption, stateId: string, yearId: string, rejectionRemarks: string): Observable<PmuFormSubmitData> {
+  rejectForm(
+    form: PmuFormOption,
+    stateId: string,
+    yearId: string,
+    rejectionRemarks: string,
+    markIneligible = false,
+  ): Observable<PmuFormSubmitData> {
     return this.http
       .post<PmuApiResponse<PmuFormSubmitData>>(`${environment.api.url2}${form.basePath}${stateId}/${yearId}/reject`, {
         rejectionRemarks,
+        markIneligible,
       })
       .pipe(map((response) => ensureSuccessfulResponse(response).data as PmuFormSubmitData));
   }
