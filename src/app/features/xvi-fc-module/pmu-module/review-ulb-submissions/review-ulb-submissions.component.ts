@@ -237,7 +237,6 @@ export class ReviewUlbSubmissionsComponent {
       subText: `${summaryPercent(s[o.summaryKey], s.total)}% of ${s.total}`,
       accent: o.accent,
       info: o.info,
-      next: o.next,
     }));
   });
 

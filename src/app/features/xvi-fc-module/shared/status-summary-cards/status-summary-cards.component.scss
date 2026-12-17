@@ -16,8 +16,12 @@
 }
 
 // Plain, non-interactive card: no cursor, hover or focus styling on purpose.
+// Two fixed lines (label, then number + sub-text), so a card's height never depends on its counts.
 .summary-card {
   --summary-accent: var(--bs-secondary, #6c757d);
+  min-width: 0;
+  // Scale cqw units to this card's width, as the claim letter's summary tiles do.
+  container-type: inline-size;
   padding: 0.75rem 1rem 0.85rem;
   background: #fff;
   border: 1px solid var(--bs-border-color, #dee2e6);
@@ -47,29 +51,40 @@
   }
 
   &__label {
+    overflow: hidden;
     font-size: 0.78rem;
     font-weight: 600;
     color: var(--bs-secondary-color, #6c757d);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__body {
     display: flex;
-    flex-wrap: wrap;
     align-items: baseline;
     gap: 0.5rem;
+    min-width: 0;
     margin-top: 0.25rem;
   }
 
   &__value {
-    font-size: 1.75rem;
+    flex-shrink: 0;
+    // Full size on a desktop card, smaller on a narrow one.
+    font-size: clamp(1.15rem, 16cqw, 1.75rem);
     font-weight: 700;
     line-height: 1.1;
     color: var(--color-primary);
+    white-space: nowrap;
   }
 
   &__sub {
-    font-size: 0.75rem;
+    min-width: 0;
+    overflow: hidden;
+    // 0.75rem once the card's content is 150px wide (any desktop card); only a narrower card goes smaller.
+    font-size: clamp(0.7rem, 8cqw, 0.75rem);
     color: var(--bs-secondary-color, #6c757d);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

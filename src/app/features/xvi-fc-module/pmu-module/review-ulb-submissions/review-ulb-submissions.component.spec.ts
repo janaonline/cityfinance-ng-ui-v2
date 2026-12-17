@@ -100,7 +100,7 @@ describe('ReviewUlbSubmissionsComponent', () => {
     );
   });
 
-  it('shows five status cards in flow order, each with what it means and who acts next', async () => {
+  it('shows five status cards in flow order, each with its label and meaning on one line', async () => {
     await setup(worklist());
 
     const cards = component.summaryCards();
@@ -113,10 +113,14 @@ describe('ReviewUlbSubmissionsComponent', () => {
     ]);
     expect(cards.map((c) => c.value)).toEqual([3, 1, 0, 0, 2]);
     expect(cards[1].subText).toBe('17% of 6');
-    expect(cards.every((c) => c.info && c.next)).toBeTrue();
+    expect(cards.every((c) => c.info)).toBeTrue();
     const shown: HTMLElement = fixture.nativeElement;
-    expect(shown.querySelectorAll('.card-info').length).toBe(5);
-    expect(shown.querySelector('.card-next')?.textContent).toContain('Next:');
+    const rows = Array.from(shown.querySelectorAll('.label-row'));
+    expect(rows.length).toBe(5);
+    expect(rows.every((r) => r.querySelector('.label-text') && r.querySelector('.card-info'))).toBeTrue();
+    expect(rows[0].querySelector('.label-text')?.getAttribute('title')).toBe('Pending PMU Review');
+    expect(shown.querySelector('.card-next')).toBeNull();
+    expect(shown.textContent).not.toContain('Next:');
   });
 
   it('offers every stage in the Form Status filter in flow order, then the exemptions', async () => {

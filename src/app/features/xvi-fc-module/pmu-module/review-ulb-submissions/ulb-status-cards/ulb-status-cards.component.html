@@ -14,8 +14,8 @@
     } @else {
       @for (card of cards(); track card.key) {
         <div class="summary-card" [class]="'summary-card--' + card.accent">
-          <div class="summary-card__label">
-            {{ card.label }}
+          <div class="summary-card__label label-row">
+            <span class="label-text" [attr.title]="card.label">{{ card.label }}</span>
             <i
               class="bi bi-info-circle card-info"
               tabindex="0"
@@ -27,9 +27,8 @@
           </div>
           <div class="summary-card__body">
             <span class="summary-card__value">{{ card.value }}</span>
-            <span class="summary-card__sub">{{ card.subText }}</span>
+            <span class="summary-card__sub" [attr.title]="card.subText">{{ card.subText }}</span>
           </div>
-          <div class="card-next"><span class="fw-semibold">Next:</span> {{ card.next }}</div>
         </div>
       }
     }

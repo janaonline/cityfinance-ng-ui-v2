@@ -4,10 +4,9 @@ import { StatusSummaryCard } from '../../../shared/status-summary-cards/status-s
 
 export interface UlbStatusCard extends StatusSummaryCard {
   info: string;
-  next: string;
 }
 
-/** The shared overview cards' look, plus what each status means (info tooltip) and who acts next. */
+/** The shared overview cards' look, plus what each status means (info tooltip). */
 @Component({
   selector: 'app-ulb-status-cards',
   standalone: true,
