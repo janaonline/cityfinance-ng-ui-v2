@@ -470,25 +470,24 @@ export function buildStateReportDoc(input: StateReportInput): TDocumentDefinitio
 }
 
 type PdfMakeApi = typeof import('pdfmake/build/pdfmake');
+/** pdfmake's virtual file system: font file name -> base64 font. */
 type Vfs = Record<string, string>;
-interface VfsModule {
-  pdfMake?: { vfs?: Vfs };
-  vfs?: Vfs;
-  default?: VfsModule;
-}
 
-/** Builds and downloads the report. pdfmake and its fonts load only now, so they stay out of the page's bundle. */
+/**
+ * Builds and downloads the report. pdfmake and its fonts load only now, so they stay out of the page's bundle.
+ * Needs pdfmake 0.2+: 0.1.x parses fonts with `new Function`, which the site's CSP (no 'unsafe-eval') blocks.
+ */
 export async function downloadStateReport(input: StateReportInput, fileName: string): Promise<void> {
   const [pdfMakeModule, fontsModule] = await Promise.all([
     import('pdfmake/build/pdfmake'),
     import('pdfmake/build/vfs_fonts') as Promise<unknown>,
   ]);
-  // A CommonJS bundle: depending on the bundler the API is the module itself or its `default`.
+  // Both are CommonJS bundles: depending on the bundler the export is the module itself or its `default`.
   const pdfMakeApi = pdfMakeModule as unknown as PdfMakeApi & { default?: PdfMakeApi };
   const pdfMake = pdfMakeApi.default ?? pdfMakeApi;
-  const fonts = fontsModule as VfsModule;
-  const vfs = fonts.pdfMake?.vfs ?? fonts.default?.pdfMake?.vfs ?? fonts.vfs ?? fonts.default?.vfs;
-  if (!vfs) throw new Error('pdfmake fonts did not load');
+  const fonts = fontsModule as Vfs & { default?: Vfs };
+  const vfs = fonts.default ?? fonts;
+  if (!vfs['Roboto-Regular.ttf']) throw new Error('pdfmake fonts did not load');
 
   await new Promise<void>((resolve) =>
     pdfMake.createPdf(buildStateReportDoc(input), undefined, undefined, vfs).download(fileName, () => resolve()),
