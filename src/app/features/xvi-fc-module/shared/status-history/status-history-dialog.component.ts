@@ -8,6 +8,7 @@ import {
   StatusHistoryEntry,
   StatusHistoryLoader,
   StatusHistoryPage,
+  statusHistoryAccent,
   statusHistoryDotClass,
 } from './status-history.models';
 
@@ -15,7 +16,13 @@ export interface StatusHistoryDialogData {
   /** Header line, e.g. "Gujarat · GTC · Installment 1". */
   heading: string;
   loader: StatusHistoryLoader;
+  /** The table pill's text: shown as "Now: ..." under the latest step when the step alone doesn't say it. */
+  currentLabel?: string;
 }
+
+const ACTOR_TITLES: Readonly<Partial<Record<StatusHistoryEntry['actorRole'], string>>> = {
+  SO: 'MoHUA Section Officer',
+};
 
 /** Reasons longer than this get the clamp + "Show more" toggle (≈ 3 lines of the dialog). */
 const REMARKS_CLAMP_THRESHOLD = 140;
@@ -47,6 +54,17 @@ export class StatusHistoryDialogComponent implements OnInit {
 
   readonly dotClass = statusHistoryDotClass;
   readonly clampThreshold = REMARKS_CLAMP_THRESHOLD;
+
+  /** Where the form is now, under the latest step: e.g. "Approved by State" while the table says "Pending PMU Review". */
+  nowLabel(entry: StatusHistoryEntry, latest: boolean): string | null {
+    const current = this.data.currentLabel;
+    if (!latest || !current || entry.undo || statusHistoryAccent(entry.toStatus) === 'danger') return null;
+    return current === entry.toStatusLabel ? null : current;
+  }
+
+  actorTitle(entry: StatusHistoryEntry): string | null {
+    return ACTOR_TITLES[entry.actorRole] ?? null;
+  }
 
   ngOnInit(): void {
     this.load();

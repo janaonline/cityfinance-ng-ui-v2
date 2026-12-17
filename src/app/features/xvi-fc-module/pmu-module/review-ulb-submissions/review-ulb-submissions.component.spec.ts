@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
@@ -6,6 +7,8 @@ import { of, throwError } from 'rxjs';
 import { StateService } from '../../../../core/services/state/state.service';
 import { ConfirmDialogService } from '../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
+import { FormStatusHistoryService } from '../../shared/status-history/form-status-history.service';
+import { StatusHistoryDialogData } from '../../shared/status-history/status-history-dialog.component';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { PmuUlbWorklist, PmuUlbWorklistRow } from '../pmu-ulb-forms.models';
 import { PmuUlbFormsService } from '../pmu-ulb-forms.service';
@@ -50,6 +53,7 @@ describe('ReviewUlbSubmissionsComponent', () => {
   let getWorklist: jasmine.Spy;
   let bulkApprove: jasmine.Spy;
   let confirm: jasmine.Spy;
+  let getUlbFormHistory: jasmine.Spy;
 
   const setup = async (list: PmuUlbWorklist, url?: string) => {
     getWorklist = jasmine.createSpy('getWorklist').and.returnValue(of(list));
@@ -57,6 +61,9 @@ describe('ReviewUlbSubmissionsComponent', () => {
       .createSpy('bulkApprove')
       .and.returnValue(of({ approved: 2, skipped: 0, failed: 0, remaining: 0, batchId: 'b1' }));
     confirm = jasmine.createSpy('confirm').and.returnValue(of(true));
+    getUlbFormHistory = jasmine
+      .createSpy('getUlbFormHistory')
+      .and.returnValue(of({ entries: [], hasMore: false, nextCursor: null }));
 
     await TestBed.configureTestingModule({
       imports: [ReviewUlbSubmissionsComponent],
@@ -74,6 +81,7 @@ describe('ReviewUlbSubmissionsComponent', () => {
         { provide: StateService, useValue: { getStates: () => of({ data: [] }) } },
         { provide: XvifcModuleService, useValue: { yearId: signal('year-1') } },
         { provide: ConfirmDialogService, useValue: { confirm } },
+        { provide: FormStatusHistoryService, useValue: { getUlbFormHistory } },
       ],
     }).compileComponents();
 
@@ -367,5 +375,32 @@ describe('ReviewUlbSubmissionsComponent', () => {
     await component.approveSelected();
 
     expect(bulkApprove).not.toHaveBeenCalled();
+  });
+
+  it("opens a form row's status history, but not an exemption request's or an auto-exempted stub's", async () => {
+    const exemption: PmuUlbWorklistRow = {
+      ...row('x'),
+      status: null,
+      exemptionStatus: FORM_STATUS.UNDER_REVIEW_BY_MOHUA,
+      statusLabel: 'Exemption Under Review',
+    };
+    const stub: PmuUlbWorklistRow = { ...row('y', FORM_STATUS.EXEMPTED_ACKNOWLEDGED), statusLabel: 'Exempted (Auto)' };
+    await setup(worklist({ rows: [row('a'), exemption, stub] }));
+
+    const el: HTMLElement = fixture.nativeElement;
+    const pills = el.querySelectorAll('app-status-history-pill');
+    expect(pills.length).toBe(1);
+    expect(pills[0].textContent).toContain('Pending PMU Review');
+    expect(el.textContent).toContain('Exemption Under Review');
+    expect(el.textContent).toContain('Exempted (Auto)');
+
+    const open = spyOn(TestBed.inject(MatDialog), 'open').and.stub();
+    pills[0].querySelector('button')!.click();
+    const data = open.calls.mostRecent().args[1]!.data as StatusHistoryDialogData;
+    expect(data.heading).toBe('ULB a · Telangana · Audited Annual Accounts');
+    expect(data.currentLabel).toBe('Pending PMU Review');
+
+    data.loader('c1').subscribe();
+    expect(getUlbFormHistory).toHaveBeenCalledWith(30, 'a', 'c1');
   });
 });

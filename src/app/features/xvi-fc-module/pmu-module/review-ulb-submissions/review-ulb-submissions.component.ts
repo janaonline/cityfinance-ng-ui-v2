@@ -21,6 +21,9 @@ import { themedDialogConfig } from '../../../../shared/components/confirm-dialog
 import { ConfirmDialogService } from '../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { PreLoaderComponent } from '../../../../shared/components/pre-loader/pre-loader.component';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
+import { FormStatusHistoryService } from '../../shared/status-history/form-status-history.service';
+import { StatusHistoryPillComponent } from '../../shared/status-history/status-history-pill.component';
+import { StatusHistoryLoader } from '../../shared/status-history/status-history.models';
 import { summaryPercent } from '../../shared/status-summary-cards/status-summary-cards.models';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { extractFormLevelErrorMessage, isLongSnackbarMessage } from '../pmu-review.utils';
@@ -77,6 +80,7 @@ const SORTABLE: ReadonlySet<string> = new Set<PmuUlbWorklistSort>([
     MatTooltipModule,
     PreLoaderComponent,
     RouterLink,
+    StatusHistoryPillComponent,
     UlbStatusCardsComponent,
   ],
   templateUrl: './review-ulb-submissions.component.html',
@@ -91,6 +95,7 @@ export class ReviewUlbSubmissionsComponent {
   private readonly utilityService = inject(UtilityService);
   private readonly moduleService = inject(XvifcModuleService);
   private readonly ulbForms = inject(PmuUlbFormsService);
+  private readonly historyService = inject(FormStatusHistoryService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly dialogConfig = themedDialogConfig();
 
@@ -370,6 +375,18 @@ export class ReviewUlbSubmissionsComponent {
       search: '',
     });
     this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+  }
+
+  // Status history
+
+  /** None for exemption requests (no form record) or auto-exempted stubs (never logged). */
+  historyLoader(row: PmuUlbWorklistRow): StatusHistoryLoader | null {
+    if (row.status === null || row.status === FORM_STATUS.EXEMPTED_ACKNOWLEDGED) return null;
+    return (cursor?: string) => this.historyService.getUlbFormHistory(row.formId, row.id, cursor);
+  }
+
+  historyHeading(row: PmuUlbWorklistRow): string {
+    return [row.ulbName, row.stateName, this.selectedForm()?.label].filter(Boolean).join(' · ');
   }
 
   // Selection

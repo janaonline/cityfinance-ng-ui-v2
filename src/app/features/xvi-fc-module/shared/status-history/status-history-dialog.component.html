@@ -34,19 +34,28 @@
 
           <div class="timeline-body">
             <div class="entry-title">
-              {{ entry.toStatusLabel }}
+              {{ entry.undo ? 'Decision undone' : entry.toStatusLabel }}
               @if (first) {
                 <span class="badge rounded-pill text-bg-light border current-tag">Current</span>
               }
             </div>
 
             <div class="entry-meta">
-              <span class="badge text-bg-light border role-chip">{{ entry.actorRole }}</span>
+              <span class="badge text-bg-light border role-chip" [attr.title]="actorTitle(entry)">{{
+                entry.actorRole
+              }}</span>
               <i class="bi bi-calendar3" aria-hidden="true"></i>
               <time [attr.datetime]="entry.changedAt" [attr.title]="entry.changedAt">{{
                 entry.changedAt | date: 'dd MMM yyyy, hh:mm a' : '+0530'
               }}</time>
             </div>
+
+            @let now = nowLabel(entry, first);
+            @if (entry.undo) {
+              <div class="entry-note">Back to {{ entry.toStatusLabel }}</div>
+            } @else if (now) {
+              <div class="entry-note">Now: {{ now }}</div>
+            }
 
             @if (entry.remarks) {
               <div class="reason">
