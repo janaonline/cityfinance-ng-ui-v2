@@ -15,8 +15,17 @@
   }
 
   .summary-tile-value {
-    // Shrink long values to fit; scroll only when necessary.
+    // Shrink long values to fit; the percentage wraps below the amount when the tile is narrow.
     font-size: clamp(0.95rem, 9cqw, 1.3rem);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.3em;
+  }
+
+  .summary-tile-amount {
+    // Scroll only when the amount alone is wider than the tile.
+    max-width: 100%;
     white-space: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -24,5 +33,10 @@
     &::-webkit-scrollbar {
       display: none;
     }
+  }
+
+  .summary-tile-percent {
+    white-space: nowrap;
+    font-size: 0.8em;
   }
 }

@@ -70,6 +70,7 @@ describe('DurListComponent', () => {
             grant_type_match: false,
             format_valid: true,
             signature_present: true,
+            expenditure_details_consistent: false,
             overall_valid: true,
           },
           created_at: '2026-01-15T10:00:00Z',
@@ -93,6 +94,7 @@ describe('DurListComponent', () => {
     expect(row.financialYear).toBe('2026-27');
     expect(row.grantType).toBe('untied');
     expect(row.grantTypeMatch).toBeFalse();
+    expect(row.expenditureDetailsConsistent).toBeFalse();
     expect(row.overallValid).toBeTrue();
   });
 

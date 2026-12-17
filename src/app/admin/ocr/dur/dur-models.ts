@@ -24,6 +24,14 @@ export interface DurExtraction {
   format_issues: string[];
   signature_present: boolean | null;
   seal_present: boolean | null;
+  /** ULB name read from the seal; a different ULB from `ulb_name` fails the ULB check. */
+  seal_ulb_name?: string | null;
+  /** Financial summary row 3, "Expenditure incurred during the previous year". Absent on results from before TS-1479. */
+  expenditure_incurred?: number | null;
+  /** Component / activity rows (tied: Section A row 5; untied: Section B). */
+  component_rows?: { name: string | null; amount: number | null }[];
+  /** Project details rows (tied: Section B; untied: Section C). */
+  project_rows?: { project_name: string | null }[];
   extraction_notes: string | null;
 }
 
@@ -34,6 +42,9 @@ export interface DurChecks {
   format_valid: boolean | null;
   signature_present: boolean | null;
   seal_present: boolean | null;
+  /** Row 3 expenditure agrees with the component and project sections. null = not checked
+   *  (document isn't a valid DUR); absent on results from before TS-1479. */
+  expenditure_details_consistent?: boolean | null;
   overall_valid: boolean;
 }
 
