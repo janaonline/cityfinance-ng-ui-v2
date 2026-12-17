@@ -4,6 +4,10 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import {
   AdminFormActionPayload,
+  AdminFormActionType,
+  AdminFormBulkPayload,
+  AdminFormBulkPreview,
+  AdminFormBulkResult,
   AdminFormDetail,
   AdminFormOption,
   AdminFormUlbList,
@@ -50,6 +54,26 @@ export class AdminFormActionsService {
       .post<
         ApiEnvelope<{ status: number; statusLabel: string }>
       >(`${this.baseUrl}${formId}/${yearId}/ulb/${ulbId}`, payload)
+      .pipe(map((res) => res.data));
+  }
+
+  /** A State's forms the action can reach, and those left out with the reason. Writes nothing. */
+  bulkPreview(
+    formId: number,
+    yearId: string,
+    action: AdminFormActionType,
+    stateId: string,
+  ): Observable<AdminFormBulkPreview> {
+    const params = new HttpParams().set('action', action).set('stateId', stateId);
+    return this.http
+      .get<ApiEnvelope<AdminFormBulkPreview>>(`${this.baseUrl}${formId}/${yearId}/bulk-preview`, { params })
+      .pipe(map((res) => res.data));
+  }
+
+  /** One action on many ULBs; each ULB that can't take it comes back with its reason. */
+  performBulk(formId: number, yearId: string, payload: AdminFormBulkPayload): Observable<AdminFormBulkResult> {
+    return this.http
+      .post<ApiEnvelope<AdminFormBulkResult>>(`${this.baseUrl}${formId}/${yearId}/bulk`, payload)
       .pipe(map((res) => res.data));
   }
 }
