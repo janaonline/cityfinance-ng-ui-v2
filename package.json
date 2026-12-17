@@ -64,7 +64,7 @@
     "lodash-es": "^4.17.21",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.0.227",
-    "pdfmake": "^0.1.68",
+    "pdfmake": "^0.2.23",
     "pizzip": "^3.2.0",
     "rxjs": "~7.8.0",
     "sweetalert2": "^11.22.0",
