@@ -376,6 +376,13 @@ describe('AdminUlbSubmissionsComponent', () => {
         "MoHUA is reviewing this form in a claim letter, so it can't be returned.",
       );
       expect(fixture.nativeElement.querySelectorAll('tbody mat-checkbox').length).toBe(5);
+      // The name reaches the native checkbox a screen reader announces, not just the mat-checkbox host.
+      const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'tbody mat-checkbox input[type=checkbox]',
+      );
+      expect(Array.from(inputs, (input) => input.getAttribute('aria-label'))).toEqual(
+        rows.map((r) => `Select ${r.ulbName}`),
+      );
     });
 
     it('explains every other status in plain words, with a general sentence for one it has no text for', () => {

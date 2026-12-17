@@ -139,7 +139,7 @@
                     [checked]="selectedIds().has(row.ulbId)"
                     [disabled]="!isRowSelectable(row)"
                     (change)="toggleRow(row)"
-                    [attr.aria-label]="'Select ' + row.ulbName"
+                    [aria-label]="'Select ' + row.ulbName"
                   ></mat-checkbox>
                 </span>
               </td>
