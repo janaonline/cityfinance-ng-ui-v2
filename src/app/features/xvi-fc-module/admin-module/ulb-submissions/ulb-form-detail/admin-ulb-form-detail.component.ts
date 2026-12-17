@@ -40,6 +40,11 @@ export function historyTitle(entry: AdminFormHistoryEntry): string {
     return entry.action === 'RETURNED' ? 'Returned by Portal Admin' : 'Portal Admin action';
   if (entry.actorStage === 'MOHUA')
     return entry.action === 'APPROVED' ? 'Approved on claim letter' : 'Returned on claim letter';
+  if (entry.actorStage === 'PMU') {
+    if (entry.action === 'APPROVED') return 'Approved by PMU';
+    if (entry.action === 'RETURNED') return 'Returned by PMU';
+    return 'PMU undid its decision';
+  }
   return entry.action;
 }
 

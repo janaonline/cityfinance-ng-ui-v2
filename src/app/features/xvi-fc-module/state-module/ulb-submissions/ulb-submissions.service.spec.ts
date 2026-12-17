@@ -154,6 +154,30 @@ describe('UlbSubmissionsService', () => {
     req.flush({ success: true, data: { total: 0, page: 1, pageSize: 20, rows: [], counts: {} } });
   });
 
+  it("list() maps PMU's return (14) and approval (15) on PFMS, both ways", () => {
+    let result: unknown;
+    service
+      .list({ ...baseQuery, form: 'PFMS_BANK_ACCOUNT', status: ['RETURNED_BY_PMU', 'UNDER_REVIEW_BY_SO'] })
+      .subscribe((value) => (result = value));
+
+    const req = httpMock.expectOne((r) => r.url === `${BASE_URL}xvi-fc/bank-account/state/ulb-submissions`);
+    expect(req.request.params.get('status')).toBe('14,15');
+    req.flush({
+      success: true,
+      data: {
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        rows: [{ ulbId: 'u1', ulbCode: 'U1', censusCode: '1', ulbName: 'Agra', formStatus: 14, lastUpdatedAt: null }],
+        counts: { 14: 1, 15: 2 },
+      },
+    });
+
+    const typed = result as { rows: Array<{ formStatus: string }>; counts: Record<string, number> };
+    expect(typed.rows[0].formStatus).toBe('RETURNED_BY_PMU');
+    expect(typed.counts).toEqual({ RETURNED_BY_PMU: 1, UNDER_REVIEW_BY_SO: 2 });
+  });
+
   it('list() still routes PFMS_BANK_ACCOUNT to the bank-account endpoint', () => {
     service.list({ ...baseQuery, form: 'PFMS_BANK_ACCOUNT' }).subscribe();
 

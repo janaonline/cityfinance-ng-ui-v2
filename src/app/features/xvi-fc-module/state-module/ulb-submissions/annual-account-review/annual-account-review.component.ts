@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -29,6 +29,17 @@ type SectionKey = 'auditedData' | 'unauditedData';
 type TabKey = SectionKey | 'PFMS' | 'SLB' | 'DUR';
 type Decision = 'APPROVED' | 'RETURNED';
 
+interface ReturnInfo {
+  note: string | null;
+}
+
+type UndoPermissions = {
+  canReview: boolean;
+  canApprove: boolean;
+  canUndoApproval: boolean;
+  undoBlockedReason?: string | null;
+};
+
 interface DecisionEntry {
   status: Decision;
   note: string | null;
@@ -44,6 +55,8 @@ interface SectionPermissions {
   canApprove: boolean;
   /** True only while the section is Approved by State — the door STATE can still undo through. */
   canUndoApproval: boolean;
+  /** Why undo is off at Approved by State, e.g. the ULB is in a claim letter. */
+  undoBlockedReason?: string | null;
   canMohuaReview: boolean;
   canMohuaApprove: boolean;
 }
@@ -70,6 +83,8 @@ interface StatusSection {
   permissions: SectionPermissions;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  /** MoHUA's (PMU's) return, sent only while the form is at 14. */
+  returnInfo?: ReturnInfo | null;
   documents: StatusDoc[];
 }
 
@@ -121,8 +136,9 @@ interface BankAccountData {
   currentFormStatusLabel: string;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: ReturnInfo | null;
   submittedAt: string | null;
-  permissions: { canReview: boolean; canApprove: boolean; canUndoApproval: boolean };
+  permissions: UndoPermissions;
 }
 
 /** Raw shape returned by GET /xvi-fc/bank-account — the record id comes back as `_id`, not `id`. */
@@ -159,7 +175,8 @@ interface DurData {
   declaredAt: string | null;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
-  permissions: { canReview: boolean; canApprove: boolean; canUndoApproval: boolean };
+  returnInfo?: ReturnInfo | null;
+  permissions: UndoPermissions;
   documents: DurDocumentInfo[];
 }
 
@@ -172,7 +189,8 @@ interface DurApiResponse {
   declaredAt: string | null;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
-  permissions: { canReview: boolean; canApprove: boolean; canUndoApproval: boolean };
+  returnInfo?: ReturnInfo | null;
+  permissions: UndoPermissions;
   documents: Array<{
     docId: string;
     label: string;
@@ -265,6 +283,12 @@ const TAB_SLIDE = trigger('tabSlide', [
     animate('420ms ease-out', style({ transform: 'translateX(0)', opacity: 1 })),
   ]),
 ]);
+
+/** The API's own message (e.g. why an undo is refused), else a generic one. */
+function apiErrorMessage(err: unknown): string {
+  const message = err instanceof HttpErrorResponse ? (err.error as { message?: unknown } | null)?.message : null;
+  return typeof message === 'string' && message ? message : 'Something went wrong. Please try again.';
+}
 
 const RETURN_NOTE_MIN_LENGTH = 10;
 const RETURN_NOTE_MAX_LENGTH = 200;
@@ -466,6 +490,7 @@ export class AnnualAccountReviewComponent {
   readonly canReview = computed(() => this.currentSection()?.permissions.canReview ?? false);
   readonly canApprove = computed(() => this.currentSection()?.permissions.canApprove ?? false);
   readonly canUndoApproval = computed(() => this.currentSection()?.permissions.canUndoApproval ?? false);
+  readonly undoBlockedReason = computed(() => this.currentSection()?.permissions.undoBlockedReason ?? null);
 
   // Inputs for the shared document-action-row component — the gate is a UI-visibility hint
   // only; canReview() (real backend permission) is what actually gates the click.
@@ -479,12 +504,17 @@ export class AnnualAccountReviewComponent {
   readonly canReviewPfms = computed(() => this.bankAccountData()?.permissions.canReview ?? false);
   readonly canApprovePfms = computed(() => this.bankAccountData()?.permissions.canApprove ?? false);
   readonly canUndoApprovalPfms = computed(() => this.bankAccountData()?.permissions.canUndoApproval ?? false);
+  readonly undoBlockedReasonPfms = computed(() => this.bankAccountData()?.permissions.undoBlockedReason ?? null);
+  /** MoHUA's (PMU's) remark while the form is back with the ULB at 14. */
+  readonly pfmsMohuaReturnNote = computed(() => this.mohuaReturnNote(this.bankAccountData()));
 
   /** Status-to-badge-color for the PFMS header — reuses the same visual language as the per-document badges. */
   readonly pfmsStatusBadgeClass = computed(() => {
     switch (this.bankAccountData()?.currentFormStatus) {
       case 4: // RETURNED_BY_STATE
       case 6: // RETURNED_BY_MOHUA
+      case 14: // RETURNED_BY_PMU, shown as Returned by MoHUA
+      case 16: // RETURNED_BY_SO
         return 'failed-badge';
       case 8: // APPROVED_BY_STATE
       case 7: // SUBMISSION_ACKNOWLEDGED_BY_MOHUA
@@ -515,12 +545,16 @@ export class AnnualAccountReviewComponent {
   readonly canReviewDur = computed(() => this.durData()?.permissions.canReview ?? false);
   readonly canApproveDur = computed(() => this.durData()?.permissions.canApprove ?? false);
   readonly canUndoApprovalDur = computed(() => this.durData()?.permissions.canUndoApproval ?? false);
+  readonly undoBlockedReasonDur = computed(() => this.durData()?.permissions.undoBlockedReason ?? null);
+  readonly durMohuaReturnNote = computed(() => this.mohuaReturnNote(this.durData()));
 
   /** Status-to-badge-color for the DUR header — same numeric FORM_STATUS scheme as PFMS. */
   readonly durStatusBadgeClass = computed(() => {
     switch (this.durData()?.currentFormStatus) {
       case 4: // RETURNED_BY_STATE
       case 6: // RETURNED_BY_MOHUA
+      case 14: // RETURNED_BY_PMU, shown as Returned by MoHUA
+      case 16: // RETURNED_BY_SO
         return 'failed-badge';
       case 8: // APPROVED_BY_STATE
       case 7: // SUBMISSION_ACKNOWLEDGED_BY_MOHUA
@@ -733,10 +767,10 @@ export class AnnualAccountReviewComponent {
     } else {
       const message =
         approvedCount === 0
-          ? `This will approve all ${total} documents in this section. You can still undo this from here until you generate the claim letter.`
+          ? `This will approve all ${total} documents in this section. You can still undo this from here until MoHUA reviews it.`
           : remainingCount > 0
-            ? `You've already approved ${approvedCount} of ${total} documents individually. Approving the section will automatically approve the remaining ${remainingCount} as well. You can still undo this from here until you generate the claim letter.`
-            : 'You can still undo this from here until you generate the claim letter.';
+            ? `You've already approved ${approvedCount} of ${total} documents individually. Approving the section will automatically approve the remaining ${remainingCount} as well. You can still undo this from here until MoHUA reviews it.`
+            : 'You can still undo this from here until MoHUA reviews it.';
 
       const confirmed = await firstValueFrom(
         this.confirmDialogService.confirm(
@@ -797,8 +831,8 @@ export class AnnualAccountReviewComponent {
       await firstValueFrom(this.http.post<unknown>(`${API_ANNUAL}${id}/undo-approval?section=${section}`, {}));
       this.utilityService.triggerSnackbar('Approval undone.');
       await this.loadStatus();
-    } catch {
-      this.utilityService.triggerSnackbar('Something went wrong. Please try again.', 'snackbar-danger');
+    } catch (err) {
+      this.utilityService.triggerSnackbar(apiErrorMessage(err), 'snackbar-danger');
     } finally {
       this.isDeciding.set(false);
     }
@@ -809,7 +843,7 @@ export class AnnualAccountReviewComponent {
       this.confirmDialogService.confirm(
         {
           title: 'Approve this bank account form?',
-          message: 'You can still undo this from here until you generate the claim letter.',
+          message: 'You can still undo this from here until MoHUA reviews it.',
           confirmText: 'Yes, approve',
           confirmButtonColor: 'primary',
           icon: 'bi-check-circle-fill',
@@ -844,8 +878,8 @@ export class AnnualAccountReviewComponent {
       await firstValueFrom(this.http.post<unknown>(`${API_BANK}${id}/undo-approval`, {}));
       this.utilityService.triggerSnackbar('Approval undone.');
       await this.loadBankAccount();
-    } catch {
-      this.utilityService.triggerSnackbar('Something went wrong. Please try again.', 'snackbar-danger');
+    } catch (err) {
+      this.utilityService.triggerSnackbar(apiErrorMessage(err), 'snackbar-danger');
     } finally {
       this.isDeciding.set(false);
     }
@@ -917,7 +951,7 @@ export class AnnualAccountReviewComponent {
       this.confirmDialogService.confirm(
         {
           title: 'Approve this DUR form?',
-          message: 'You can still undo this from here until you generate the claim letter.',
+          message: 'You can still undo this from here until MoHUA reviews it.',
           confirmText: 'Yes, approve',
           confirmButtonColor: 'primary',
           icon: 'bi-check-circle-fill',
@@ -952,8 +986,8 @@ export class AnnualAccountReviewComponent {
       await firstValueFrom(this.http.post<unknown>(`${API_DUR}${id}/undo-approval`, {}));
       this.utilityService.triggerSnackbar('Approval undone.');
       await this.loadDur();
-    } catch {
-      this.utilityService.triggerSnackbar('Something went wrong. Please try again.', 'snackbar-danger');
+    } catch (err) {
+      this.utilityService.triggerSnackbar(apiErrorMessage(err), 'snackbar-danger');
     } finally {
       this.isDeciding.set(false);
     }
@@ -1064,6 +1098,10 @@ export class AnnualAccountReviewComponent {
         [section]: { ...(byId[section] ?? EMPTY_SECTION_LOGS_STATE), loading: false },
       }));
     }
+  }
+
+  private mohuaReturnNote(data: { currentFormStatus: number; returnInfo?: ReturnInfo | null } | null): string | null {
+    return data?.currentFormStatus === 14 ? (data.returnInfo?.note ?? '') : null;
   }
 
   goBack(): void {
@@ -1205,6 +1243,7 @@ export class AnnualAccountReviewComponent {
               declaredAt: raw.declaredAt,
               stateDecision: raw.stateDecision,
               mohuaDecision: raw.mohuaDecision,
+              returnInfo: raw.returnInfo ?? null,
               permissions: raw.permissions,
               documents: raw.documents.map((d) => ({
                 docId: d.docId,

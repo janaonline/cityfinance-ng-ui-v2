@@ -15,7 +15,7 @@ import { findRouteParam } from '../route-params.util';
 import { MohuaStateDetailService } from '../state-detail/mohua-state-detail.service';
 import { RevealDirective } from '../state-detail/state-detail.directives';
 import { MohuaUlbFormsService } from './mohua-ulb-forms.service';
-import { DecisionEntry, ProcessingStatus, UlbFormsData } from './ulb-detail.models';
+import { DecisionEntry, PmuReturnInfo, ProcessingStatus, UlbFormsData } from './ulb-detail.models';
 
 type Tone = 'good' | 'orange' | 'grey' | 'bad';
 
@@ -51,8 +51,16 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** Approved wins over returned; MoHUA's decision wins over the State's. */
-function approvalOf(mohua: DecisionEntry | null | undefined, state: DecisionEntry | null | undefined): Approval | null {
+/** PMU's pending return comes first; then MoHUA's decision wins over the State's. */
+function approvalOf(
+  mohua: DecisionEntry | null | undefined,
+  state: DecisionEntry | null | undefined,
+  pmuReturn?: PmuReturnInfo | null,
+): Approval | null {
+  if (pmuReturn) {
+    const on = pmuReturn.returnedAt ? ` on ${formatDate(pmuReturn.returnedAt)}` : '';
+    return { text: `Returned by PMU${on}${pmuReturn.note ? ` — ${pmuReturn.note}` : ''}`, tone: 'orange' };
+  }
   const describe = (decision: DecisionEntry, by: string): Approval => ({
     text: `${decision.status === 'APPROVED' ? 'Approved' : 'Returned'} by ${by} on ${formatDate(decision.decidedAt)}${
       decision.status === 'RETURNED' && decision.note ? ` — ${decision.note}` : ''
@@ -273,13 +281,21 @@ export class UlbDetailComponent {
     if (!forms) return null;
     switch (this.selectedKey()) {
       case 'AUDITED_STATEMENTS':
-        return approvalOf(forms.audited.data?.data?.mohuaDecision, forms.audited.data?.data?.stateDecision);
+        return approvalOf(
+          forms.audited.data?.data?.mohuaDecision,
+          forms.audited.data?.data?.stateDecision,
+          forms.audited.data?.data?.returnInfo,
+        );
       case 'PROVISIONAL_STATEMENTS':
-        return approvalOf(forms.unaudited.data?.data?.mohuaDecision, forms.unaudited.data?.data?.stateDecision);
+        return approvalOf(
+          forms.unaudited.data?.data?.mohuaDecision,
+          forms.unaudited.data?.data?.stateDecision,
+          forms.unaudited.data?.data?.returnInfo,
+        );
       case 'PFMS_BANK_ACCOUNT':
-        return approvalOf(forms.bank.data?.mohuaDecision, forms.bank.data?.stateDecision);
+        return approvalOf(forms.bank.data?.mohuaDecision, forms.bank.data?.stateDecision, forms.bank.data?.returnInfo);
       case 'DUR':
-        return approvalOf(forms.dur.data?.mohuaDecision, forms.dur.data?.stateDecision);
+        return approvalOf(forms.dur.data?.mohuaDecision, forms.dur.data?.stateDecision, forms.dur.data?.returnInfo);
       default:
         return null;
     }

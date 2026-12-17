@@ -474,4 +474,39 @@ describe('AnnualAccountReviewComponent — DUR status badge', () => {
 
     expect(component.durStatusBadgeClass()).toBe('pending-badge');
   });
+
+  it("shows PMU's return (14) as returned, with MoHUA's remark", () => {
+    component.durData.set({
+      id: 'dur-1',
+      currentFormStatus: 14,
+      currentFormStatusLabel: 'Returned by MoHUA',
+      declaredAt: null,
+      stateDecision: { status: 'APPROVED', note: null, decidedAt: '2026-12-01T00:00:00.000Z' },
+      mohuaDecision: null,
+      returnInfo: { note: 'Wrong year on the report' },
+      permissions: { canReview: false, canApprove: false, canUndoApproval: false },
+      documents: [],
+    });
+
+    expect(component.durStatusBadgeClass()).toBe('failed-badge');
+    expect(component.durMohuaReturnNote()).toBe('Wrong year on the report');
+  });
+
+  it('says why undo is off when a claim letter holds the ULB', () => {
+    const reason = 'This ULB is in a claim letter the State has not submitted yet.';
+    component.durData.set({
+      id: 'dur-1',
+      currentFormStatus: 8,
+      currentFormStatusLabel: 'Approved by State',
+      declaredAt: null,
+      stateDecision: { status: 'APPROVED', note: null, decidedAt: '2026-12-01T00:00:00.000Z' },
+      mohuaDecision: null,
+      permissions: { canReview: false, canApprove: false, canUndoApproval: false, undoBlockedReason: reason },
+      documents: [],
+    });
+
+    expect(component.canUndoApprovalDur()).toBeFalse();
+    expect(component.undoBlockedReasonDur()).toBe(reason);
+    expect(component.durMohuaReturnNote()).toBeNull();
+  });
 });

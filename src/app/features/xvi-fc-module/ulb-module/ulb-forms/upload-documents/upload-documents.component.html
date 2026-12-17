@@ -376,7 +376,8 @@
                           <div class="px-3 pb-3">
                             <p class="doc-returned-note mb-0">
                               <mat-icon class="align-middle">error_outline</mat-icon>
-                              Returned by your state: {{ doc.latestDecision?.note ?? 'No reason given.' }}
+                              Returned by {{ doc.latestDecision?.by === 'MOHUA' ? 'MoHUA' : 'your state' }}:
+                              {{ doc.latestDecision?.note ?? 'No reason given.' }}
                             </p>
                           </div>
                         } @else if (passedReplacementsExhausted(doc)) {

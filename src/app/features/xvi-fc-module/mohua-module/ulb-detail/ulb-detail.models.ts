@@ -12,10 +12,18 @@ export interface DecisionEntry {
   decidedBy?: { name: string | null } | null;
 }
 
+/** PMU's return, sent only while the form is at RETURNED_BY_PMU (14). */
+export interface PmuReturnInfo {
+  note: string | null;
+  returnedAt: string | null;
+}
+
 /** GET annual-account/by-ulb/:ulbId/:yearId?section=... — one section per call. */
 export interface AnnualDocument {
   docId: string;
   processingStatus: ProcessingStatus;
+  /** The latest decision on this document; `by` is MOHUA for a PMU or SO decision. */
+  stateDecision?: (DecisionEntry & { by?: 'STATE' | 'MOHUA' }) | null;
   currentUpload: {
     file: { originalName: string; sizeKb: number; fileUrl: string | null };
     uploadedAt: string;
@@ -28,6 +36,7 @@ export interface AnnualSection {
   form_status_id: number;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: PmuReturnInfo | null;
   documents: AnnualDocument[];
 }
 
@@ -48,6 +57,7 @@ export interface BankAccountRecord {
   currentFormStatusLabel: string;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: PmuReturnInfo | null;
   /** Set when the record belongs to another year (the account is submitted once and reused every year). */
   designYearLabel?: string | null;
 }
@@ -58,6 +68,7 @@ export interface DurRecord {
   currentFormStatusLabel: string;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: PmuReturnInfo | null;
   documents: Array<{
     docId: string;
     label: string;

@@ -404,12 +404,31 @@ describe('XviFcBankAccountComponent', () => {
       FORM_STATUS.IN_PROGRESS,
       FORM_STATUS.RETURNED_BY_STATE,
       FORM_STATUS.RETURNED_BY_MOHUA,
+      FORM_STATUS.RETURNED_BY_PMU,
+      FORM_STATUS.RETURNED_BY_SO,
     ]) {
       service.getBankAccount.and.returnValue(of(record({ currentFormStatus: status })));
       createComponent();
       expect(component.isEditable()).withContext(`status ${status}`).toBeTrue();
       fixture.destroy();
     }
+  });
+
+  it("shows PMU's return as MoHUA's, with its remark", () => {
+    service.getBankAccount.and.returnValue(
+      of(record({ currentFormStatus: FORM_STATUS.RETURNED_BY_PMU, returnInfo: { note: 'IFSC does not match' } })),
+    );
+    createComponent();
+
+    expect(component.returnNotice()).toBe('Returned by MoHUA: IFSC does not match');
+  });
+
+  it('locks a PMU-approved form with the MoHUA wording', () => {
+    service.getBankAccount.and.returnValue(of(record({ currentFormStatus: FORM_STATUS.UNDER_REVIEW_BY_SO })));
+    createComponent();
+
+    expect(component.isEditable()).toBeFalse();
+    expect(component.lockedBannerMessage()).toContain('under review by MoHUA');
   });
 
   it('rejects invalid file type', async () => {
