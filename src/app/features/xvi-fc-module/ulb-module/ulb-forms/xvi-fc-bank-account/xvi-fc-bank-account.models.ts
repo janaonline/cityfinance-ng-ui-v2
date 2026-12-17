@@ -45,6 +45,10 @@ export interface SubmitXviFcBankAccountPayload {
   ulbId?: string;
   stateId: string;
   designYearId: string;
+  /** PFMS agency details (TS-1442). The server saves the two codes upper case with no spaces. */
+  agencyUniqueId: string;
+  agencyName: string;
+  slsCode: string;
   ifscCode: string;
   accountNumber: string;
   confirmAccountNumber: string;
@@ -71,6 +75,10 @@ export interface XviFcBankAccountResponse {
   designYearLabel?: string | null;
   /** Drives the ONCE_EVER redirect on the frontend - never hardcode "this form is special". */
   submissionScope?: SubmissionScope;
+  /** PFMS agency details (TS-1442); '' on forms submitted before they were added. */
+  agencyUniqueId?: string;
+  agencyName?: string;
+  slsCode?: string;
   ifscCode: string;
   bankDetails: XviFcBankDetails;
   accountNumberMasked?: string;

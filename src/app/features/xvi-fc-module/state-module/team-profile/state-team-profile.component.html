@@ -1,0 +1,220 @@
+@if (status() === 'loading') {
+  <div class="profile-loading d-flex align-items-center gap-2 small text-muted mb-4" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+    Loading State details…
+  </div>
+} @else if (status() === 'error') {
+  <div class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3 mb-4 small" role="alert">
+    <i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i>
+    <span>We couldn't load the State details.</span>
+    <button mat-stroked-button type="button" class="ms-auto" (click)="load()">Retry</button>
+  </div>
+} @else {
+  <div class="profile-grid mb-4">
+    <!-- ══ Department details ═══════════════════════════════════════════════════════ -->
+    <mat-card class="profile-card reveal">
+      <div class="px-4 py-3 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-building profile-card__icon" aria-hidden="true"></i>
+          <h2 class="fw-bold text-uppercase profile-card__title mb-0">Department details</h2>
+        </div>
+        @if (profile().canEdit && !editing().department) {
+          <button mat-stroked-button type="button" class="edit-btn" (click)="startEdit('department')">
+            <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+          </button>
+        }
+      </div>
+      <mat-divider></mat-divider>
+
+      <div class="px-4 py-4">
+        <p class="profile-card__lead small mb-3">Enter these once. They are used on every Claim Letter.</p>
+
+        @if (editing().department) {
+          <form [formGroup]="departmentForm" (ngSubmit)="save('department')" novalidate>
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Department Name</mat-label>
+                  <input
+                    matInput
+                    formControlName="departmentName"
+                    placeholder="e.g. Municipal Administration & Urban Development Department"
+                    [attr.maxlength]="maxLengths.departmentName"
+                    aria-describedby="dept-name-err"
+                  />
+                </mat-form-field>
+                <div id="dept-name-err" aria-live="polite">
+                  @if (fieldError('department', 'departmentName', 'Department Name'); as msg) {
+                    <p class="text-danger small mt-1 mb-0">{{ msg }}</p>
+                  }
+                </div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Email ID</mat-label>
+                  <input
+                    matInput
+                    type="email"
+                    formControlName="departmentEmail"
+                    placeholder="e.g. dma@ap.gov.in"
+                    autocomplete="email"
+                    [attr.maxlength]="maxLengths.departmentEmail"
+                    aria-describedby="dept-email-err"
+                  />
+                </mat-form-field>
+                <div id="dept-email-err" aria-live="polite">
+                  @if (fieldError('department', 'departmentEmail', 'Email ID'); as msg) {
+                    <p class="text-danger small mt-1 mb-0">{{ msg }}</p>
+                  }
+                </div>
+              </div>
+
+              <div class="col-12">
+                <mat-form-field class="w-100" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Office Address</mat-label>
+                  <textarea
+                    matInput
+                    rows="2"
+                    formControlName="departmentAddress"
+                    placeholder="Office address as it appears on the letterhead"
+                    [attr.maxlength]="maxLengths.departmentAddress"
+                    aria-describedby="dept-address-err"
+                  ></textarea>
+                </mat-form-field>
+                <div id="dept-address-err" aria-live="polite">
+                  @if (fieldError('department', 'departmentAddress', 'Office Address'); as msg) {
+                    <p class="text-danger small mt-1 mb-0">{{ msg }}</p>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div aria-live="assertive">
+              @if (saveError().department; as err) {
+                <div class="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 mt-3 mb-0 small" role="alert">
+                  <i class="bi bi-exclamation-circle-fill flex-shrink-0" aria-hidden="true"></i>{{ err }}
+                </div>
+              }
+            </div>
+
+            <div class="d-flex gap-2 justify-content-end mt-4 pt-3 border-top">
+              @if (hasDepartment()) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="saving().department"
+                  (click)="cancelEdit('department')"
+                >
+                  Cancel
+                </button>
+              }
+              <button mat-flat-button color="primary" type="submit" [disabled]="saving().department">
+                @if (saving().department) {
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Saving…
+                } @else {
+                  <i class="bi bi-check2 me-1" aria-hidden="true"></i>Save
+                }
+              </button>
+            </div>
+          </form>
+        } @else {
+          <dl class="profile-values row g-3 mb-0">
+            <div class="col-12 col-md-6">
+              <dt>Department Name</dt>
+              <dd>{{ profile().departmentName || 'Not added yet' }}</dd>
+            </div>
+            <div class="col-12 col-md-6">
+              <dt>Email ID</dt>
+              <dd>{{ profile().departmentEmail || 'Not added yet' }}</dd>
+            </div>
+            <div class="col-12">
+              <dt>Office Address</dt>
+              <dd class="profile-values__address">{{ profile().departmentAddress || 'Not added yet' }}</dd>
+            </div>
+          </dl>
+        }
+      </div>
+    </mat-card>
+
+    <!-- ══ PFMS linkage ═════════════════════════════════════════════════════════════ -->
+    <mat-card class="profile-card reveal reveal--late">
+      <div class="px-4 py-3 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-link-45deg profile-card__icon" aria-hidden="true"></i>
+          <h2 class="fw-bold text-uppercase profile-card__title mb-0">PFMS linkage</h2>
+        </div>
+        @if (profile().canEdit && !editing().pfms) {
+          <button mat-stroked-button type="button" class="edit-btn" (click)="startEdit('pfms')">
+            <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+          </button>
+        }
+      </div>
+      <mat-divider></mat-divider>
+
+      <div class="px-4 py-4">
+        <p class="profile-card__lead small mb-3">
+          ULBs map their PFMS agency to this code. It does not appear on the Claim Letter.
+        </p>
+
+        @if (editing().pfms) {
+          <form [formGroup]="pfmsForm" (ngSubmit)="save('pfms')" novalidate>
+            <div class="sls-block">
+              <mat-form-field class="w-100 sls-field" appearance="outline" subscriptSizing="dynamic">
+                <mat-label>SLS Code</mat-label>
+                <input
+                  matInput
+                  formControlName="slsCode"
+                  placeholder="e.g. AP9990"
+                  autocomplete="off"
+                  [attr.maxlength]="maxLengths.slsCode"
+                  aria-describedby="sls-hint sls-err"
+                  (input)="onSlsInput($event)"
+                />
+              </mat-form-field>
+              <p id="sls-hint" class="profile-card__hint small mt-1 mb-0">
+                The State Linked Scheme code for XVI FC grants on PFMS (scheme 2085).
+              </p>
+              <div id="sls-err" aria-live="polite">
+                @if (fieldError('pfms', 'slsCode', 'SLS Code'); as msg) {
+                  <p class="text-danger small mt-1 mb-0">{{ msg }}</p>
+                }
+              </div>
+            </div>
+
+            <div aria-live="assertive">
+              @if (saveError().pfms; as err) {
+                <div class="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 mt-3 mb-0 small" role="alert">
+                  <i class="bi bi-exclamation-circle-fill flex-shrink-0" aria-hidden="true"></i>{{ err }}
+                </div>
+              }
+            </div>
+
+            <div class="d-flex gap-2 justify-content-end mt-4 pt-3 border-top">
+              @if (profile().slsCode) {
+                <button mat-stroked-button type="button" [disabled]="saving().pfms" (click)="cancelEdit('pfms')">
+                  Cancel
+                </button>
+              }
+              <button mat-flat-button color="primary" type="submit" [disabled]="saving().pfms">
+                @if (saving().pfms) {
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Saving…
+                } @else {
+                  <i class="bi bi-check2 me-1" aria-hidden="true"></i>Save
+                }
+              </button>
+            </div>
+          </form>
+        } @else {
+          <dl class="profile-values mb-0">
+            <dt>SLS Code</dt>
+            <dd class="profile-values__code">{{ profile().slsCode || 'Not added yet' }}</dd>
+          </dl>
+          <p class="profile-card__hint small mt-2 mb-0">
+            The State Linked Scheme code for XVI FC grants on PFMS (scheme 2085).
+          </p>
+        }
+      </div>
+    </mat-card>
+  </div>
+}
