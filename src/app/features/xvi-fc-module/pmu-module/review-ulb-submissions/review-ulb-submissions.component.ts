@@ -48,7 +48,7 @@ import { UlbStatusCard, UlbStatusCardsComponent } from './ulb-status-cards/ulb-s
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 const DEFAULT_PAGE_SIZE = 10;
-/** API caps: ticked ids per request, and forms one "select all" request approves. */
+/** API caps: ticked (or, after "select all", unticked) ids per request, and forms one "select all" request approves. */
 const MAX_TICKED = 1000;
 const SELECT_ALL_CAP = 5000;
 const ALL_STATUSES = 'all';
@@ -454,6 +454,13 @@ export class ReviewUlbSubmissionsComponent {
     if (!this.selectAll() && count > MAX_TICKED) {
       this.utilityService.triggerSnackbar(
         `Tick at most ${MAX_TICKED} forms, or use "Select all" instead.`,
+        'snackbar-danger',
+      );
+      return;
+    }
+    if (this.selectAll() && this.excludedIds().size > MAX_TICKED) {
+      this.utilityService.triggerSnackbar(
+        `Untick at most ${MAX_TICKED} forms, or narrow the list with the filters instead.`,
         'snackbar-danger',
       );
       return;

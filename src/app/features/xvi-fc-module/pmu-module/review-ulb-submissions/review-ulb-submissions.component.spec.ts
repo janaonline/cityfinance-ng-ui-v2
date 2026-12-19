@@ -5,6 +5,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { StateService } from '../../../../core/services/state/state.service';
+import { UtilityService } from '../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
 import { FormStatusHistoryService } from '../../shared/status-history/form-status-history.service';
@@ -352,6 +353,20 @@ describe('ReviewUlbSubmissionsComponent', () => {
       excludeIds: ['b'],
     });
     expect(confirm.calls.mostRecent().args[0].message).toContain('All States.');
+  });
+
+  it('stops "select all" with more unticked rows than the API takes', async () => {
+    await setup(worklist({ total: 3000 }));
+    const snackbar = spyOn(TestBed.inject(UtilityService), 'triggerSnackbar');
+    component.togglePage();
+    component.selectAllMatching();
+    component.excludedIds.set(new Set(Array.from({ length: 1001 }, (_, i) => `x${i}`)));
+
+    await component.approveSelected();
+
+    expect(snackbar).toHaveBeenCalledWith(jasmine.stringContaining('Untick at most 1000 forms'), 'snackbar-danger');
+    expect(confirm).not.toHaveBeenCalled();
+    expect(bulkApprove).not.toHaveBeenCalled();
   });
 
   it('never treats half-typed State text as All States for "select all"', async () => {
