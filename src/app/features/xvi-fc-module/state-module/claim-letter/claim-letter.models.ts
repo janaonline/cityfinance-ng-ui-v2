@@ -32,8 +32,12 @@ export interface ClaimLetterExemptionNote {
 }
 
 /** The other batch a ULB is locked in; null only when the backend could not read that batch. */
+/** The letter a ULB is locked in; `batchNumber` and `statusLabel` are null only when it could not be read. */
 export interface ClaimLetterClaimedBatch {
   batchNumber: number | null;
+  resubmissionNumber: number;
+  /** That letter's status as the State list shows it, e.g. "In Progress". */
+  statusLabel: string | null;
 }
 
 /** One checklist line: only the fields this UI renders, not the backend's full evaluation result. */
@@ -148,7 +152,7 @@ export interface ClaimLetterUlbOption {
   allocationAmount: number | null;
   eligible: boolean;
   ineligibleReasonCode: string | null;
-  /** Names the failing form(s); only for ULB_LEVEL_ELIGIBILITY_CRITERIA_NOT_MET, else null (the code is humanized). */
+  /** The reason in words, for no allocation or failing forms; null for other codes (the code is humanized). */
   ineligibleReasonDetail: string | null;
   exemptionNotes?: ClaimLetterExemptionNote[];
   /** Set when the ULB is in another batch (then `eligible` is false); shown instead of "Ineligible". */
@@ -185,6 +189,8 @@ export interface ClaimLetterUlbRow {
   /** The State-level gate, the same on every row. False makes every row ineligible for a reason that
    *  removing ULBs cannot fix. */
   stateGatePassed?: boolean;
+  /** Why the row can't be claimed, in words; null when eligible or when the State gate fails. */
+  ineligibleReason?: string | null;
   exemptionNotes?: ClaimLetterExemptionNote[];
 }
 

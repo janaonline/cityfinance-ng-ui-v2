@@ -165,7 +165,7 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     const inBatch = makeOption('ulb-4', 'Delta ULB', {
       eligible: false,
       ineligibleReasonCode: 'ALREADY_LOCKED_IN_ANOTHER_CLAIM',
-      claimedInBatch: { batchNumber: 1 },
+      claimedInBatch: { batchNumber: 1, resubmissionNumber: 0, statusLabel: 'In Progress' },
     });
     component.allOptions.set([...options, inBatch]);
 
@@ -333,7 +333,10 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
   // ─── Final batch note ─────────────────────────────────────────────────────────
 
   it('on the last draft, notes the ineligible ULBs in no claim letter, counting the selected ones as added', async () => {
-    const inBatch = makeOption('ulb-4', 'Delta ULB', { eligible: false, claimedInBatch: { batchNumber: 1 } });
+    const inBatch = makeOption('ulb-4', 'Delta ULB', {
+      eligible: false,
+      claimedInBatch: { batchNumber: 1, resubmissionNumber: 0, statusLabel: 'In Progress' },
+    });
     await setup([...options, inBatch], { ...baseData, isFinalBatch: true });
 
     expect(byCy('claim-letter-ulb-picker-final-batch-note')?.textContent?.trim()).toBe(
@@ -381,22 +384,30 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
       claimedInBatch,
     });
 
-  it('shows "In Batch #N" for a ULB in another batch, and leaves it out of the selection', async () => {
-    await setup([claimedOption({ batchNumber: 2 })]);
+  it('shows "In Letter N" for a ULB in another letter, and leaves it out of the selection', async () => {
+    await setup([claimedOption({ batchNumber: 2, resubmissionNumber: 0, statusLabel: 'In Progress' })]);
     const row = rowFor('ulb-9');
 
     const badge = row.query(By.css('[data-cy="claim-letter-ulb-picker-claimed-badge"]'));
-    expect((badge.nativeElement as HTMLElement).textContent?.trim()).toBe('In Batch #2');
-    expect(badge.injector.get(MatTooltip).message).toBe('Already in Claim Batch #2');
+    expect((badge.nativeElement as HTMLElement).textContent?.trim()).toBe('In Letter 2');
+    // The same words as the table's refused row.
+    expect(badge.injector.get(MatTooltip).message).toBe('Already in Claim Letter 2 (In Progress).');
     expect((row.nativeElement as HTMLElement).textContent).not.toContain('Ineligible');
     expect(component.isSelected('ulb-9')).toBeFalse();
   });
 
-  it('says "In another batch" when the batch number is unknown', async () => {
-    await setup([claimedOption({ batchNumber: null })]);
+  it('names a resubmitted letter with -R<n>', async () => {
+    await setup([claimedOption({ batchNumber: 1, resubmissionNumber: 1, statusLabel: 'Under Review by SO' })]);
     const badge = rowFor('ulb-9').query(By.css('[data-cy="claim-letter-ulb-picker-claimed-badge"]'));
-    expect((badge.nativeElement as HTMLElement).textContent?.trim()).toBe('In another batch');
-    expect(badge.injector.get(MatTooltip).message).toBe('Already in another claim batch');
+    expect((badge.nativeElement as HTMLElement).textContent?.trim()).toBe('In Letter 1-R1');
+    expect(badge.injector.get(MatTooltip).message).toBe('Already in Claim Letter 1-R1 (Under Review by SO).');
+  });
+
+  it('says "In another letter" when the letter is unknown', async () => {
+    await setup([claimedOption({ batchNumber: null, resubmissionNumber: 0, statusLabel: null })]);
+    const badge = rowFor('ulb-9').query(By.css('[data-cy="claim-letter-ulb-picker-claimed-badge"]'));
+    expect((badge.nativeElement as HTMLElement).textContent?.trim()).toBe('In another letter');
+    expect(badge.injector.get(MatTooltip).message).toBe('Already in another claim letter.');
   });
 
   it('keeps the "Ineligible" badge for a ULB that is not in another batch', () => {
