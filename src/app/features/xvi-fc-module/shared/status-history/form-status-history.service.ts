@@ -10,15 +10,15 @@ interface FormHistoryResponse {
   data?: StatusHistoryPage;
 }
 
-/** Role-neutral: any reviewer table (PMU today, MoHUA later) passes the same form id the worklist
- *  already uses (`PmuReviewFormId` values — SFC_STATUS, GTC, DEVOLUTION_FORMULA, ELECTED_BODY,
- *  FC_UNSPENT). `installment` is only sent for installment-scoped forms (GTC, Devolution Formula). */
+/** Role-neutral status history for any role's table. Every call returns one page (server default 20, hard max
+ *  50): omit `cursor` for the newest page, pass the previous page's `nextCursor` for the next, older one. */
 @Injectable({ providedIn: 'root' })
 export class FormStatusHistoryService {
   private readonly http = inject(HttpClient);
+  private readonly api = `${environment.api.url2}xvi-fc/form-history/`;
 
-  /** One page (server default 20, hard max 50). Omit `cursor` for the newest page; pass the previous
-   *  page's `nextCursor` for the next, older one. */
+  /** A State form, by the worklist's form key (`PmuReviewFormId` values — SFC_STATUS, GTC, DEVOLUTION_FORMULA,
+   *  ELECTED_BODY, FC_UNSPENT). `installment` is only sent for installment-scoped forms (GTC, Devolution Formula). */
   getHistory(
     form: string,
     stateId: string,
@@ -28,15 +28,21 @@ export class FormStatusHistoryService {
   ): Observable<StatusHistoryPage> {
     let params = new HttpParams();
     if (installment !== undefined) params = params.set('installment', String(installment));
-    if (cursor) params = params.set('cursor', cursor);
+    return this.fetchPage(`${form}/${stateId}/${yearId}`, params, cursor);
+  }
 
-    return this.http
-      .get<FormHistoryResponse>(`${environment.api.url2}xvi-fc/form-history/${form}/${stateId}/${yearId}`, { params })
-      .pipe(
-        map((res) => {
-          if (!res.success) throw res;
-          return res.data ?? { entries: [], hasMore: false, nextCursor: null };
-        }),
-      );
+  /** A ULB form (AFS 30, PFS 31, PFMS 33, DUR 36) by its record id. The API words it for the viewer's role. */
+  getUlbFormHistory(formId: number, id: string, cursor?: string): Observable<StatusHistoryPage> {
+    return this.fetchPage(`ulb/${formId}/${id}`, new HttpParams(), cursor);
+  }
+
+  private fetchPage(path: string, params: HttpParams, cursor?: string): Observable<StatusHistoryPage> {
+    if (cursor) params = params.set('cursor', cursor);
+    return this.http.get<FormHistoryResponse>(`${this.api}${path}`, { params }).pipe(
+      map((res) => {
+        if (!res.success) throw res;
+        return res.data ?? { entries: [], hasMore: false, nextCursor: null };
+      }),
+    );
   }
 }

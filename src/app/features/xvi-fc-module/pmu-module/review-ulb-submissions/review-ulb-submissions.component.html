@@ -1,0 +1,287 @@
+<div class="top-accent"></div>
+
+<section class="p-3 p-md-4">
+  <div class="content-stack d-flex flex-column gap-4">
+    <div>
+      <h1 class="page-title my-2">Review ULB Submissions</h1>
+      <p class="page-subtitle text-secondary mb-0">
+        Approve or return ULB forms the State has approved. Only forms approved here can go into a claim letter.
+      </p>
+    </div>
+
+    <hr class="my-0 text-body-tertiary" />
+
+    @if (isPageLoading()) {
+      <app-pre-loader></app-pre-loader>
+      <app-pre-loader></app-pre-loader>
+      <app-pre-loader></app-pre-loader>
+    } @else if (formsLoadFailed()) {
+      <p class="text-secondary text-center py-4 mb-0">
+        We couldn't load the forms in PMU review. Please refresh the page.
+      </p>
+    } @else if (!forms().length) {
+      <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+          <i class="bi bi-hourglass-split fs-3 text-secondary"></i>
+          <p class="fw-semibold mt-2 mb-1">PMU review of ULB forms isn't switched on yet</p>
+          <p class="text-secondary small mb-0">Forms will appear here once it is switched on for this year.</p>
+        </div>
+      </div>
+    } @else {
+      <fieldset class="border rounded-3 shadow-sm filters" [formGroup]="filterForm">
+        <legend class="float-none w-auto m-2 p-0">Filter By:</legend>
+
+        <div class="d-flex flex-wrap gap-3 m-3 mt-0 align-items-center justify-content-between">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
+            <mat-label>Form</mat-label>
+            <mat-select formControlName="form" panelClass="pmu-compact-panel">
+              @for (option of forms(); track option.formId) {
+                <mat-option [value]="option.formId">{{ option.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
+            <mat-label>State</mat-label>
+            <input
+              type="text"
+              matInput
+              formControlName="state"
+              [matAutocomplete]="stateAuto"
+              placeholder="All states"
+            />
+            <mat-autocomplete
+              #stateAuto="matAutocomplete"
+              class="pmu-compact-panel"
+              (optionSelected)="onStateSelected($event.option.value)"
+            >
+              @for (state of filteredStates(); track state._id) {
+                <mat-option [value]="state._id">{{ state.name }}</mat-option>
+              }
+            </mat-autocomplete>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field">
+            <mat-label>ULB</mat-label>
+            <input type="text" matInput formControlName="search" placeholder="Name or code" />
+            <i matSuffix class="bi bi-search text-secondary me-3"></i>
+          </mat-form-field>
+
+          <div class="d-flex align-items-center gap-1 filter-field filter-field--status">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="flex-grow-1">
+              <mat-label>Form Status</mat-label>
+              <mat-select formControlName="status" aria-label="Form Status" panelClass="pmu-compact-panel">
+                <mat-option [value]="allStatuses">All Statuses</mat-option>
+                @for (option of statusOptions; track option.value) {
+                  <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <button
+              type="button"
+              class="btn btn-link p-2"
+              (click)="resetFilters()"
+              aria-label="Reset filters"
+              title="Reset filters"
+            >
+              <i class="fs-4 bi bi-arrow-counterclockwise" style="color: var(--color-primary)"></i>
+            </button>
+          </div>
+        </div>
+      </fieldset>
+
+      <app-ulb-status-cards
+        [heading]="(selectedForm()?.label ?? 'ULB forms') + ' - Overview'"
+        [cards]="summaryCards()"
+        [loading]="isSummaryLoading()"
+      ></app-ulb-status-cards>
+
+      <div class="card shadow-sm worklist-card">
+        <div class="card-body p-0">
+          <h2 class="h6 fw-bold p-3 border-bottom border-3 border-success m-0">{{ worklistTitle() }}</h2>
+
+          @if (canApprove() && selectedCount() > 0) {
+            <div class="selection-bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2">
+              <span class="small fw-semibold">
+                {{ selectedCount() }} selected
+                @if (selectAll() && selectAllCapped()) {
+                  <span class="text-secondary fw-normal"
+                    >(the first {{ selectAllCount() }}; run again for the rest)</span
+                  >
+                }
+              </span>
+              <div class="d-flex gap-2">
+                <button type="button" matButton [disabled]="isApproving()" (click)="clearSelection()">Clear</button>
+                <button type="button" matButton="filled" [disabled]="isApproving()" (click)="approveSelected()">
+                  @if (isApproving()) {
+                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                  } @else {
+                    <i class="bi bi-check-circle-fill me-1"></i>
+                  }
+                  Approve selected
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (showSelectAllBanner()) {
+            <div class="select-all-banner text-center small px-3 py-2">
+              All {{ pageSelectableCount() }} pending forms on this page are selected.
+              <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="selectAllMatching()">
+                Select all {{ selectAllCount() }} pending forms that match these filters
+              </button>
+            </div>
+          } @else if (selectAll()) {
+            <div class="select-all-banner text-center small px-3 py-2">
+              All {{ selectAllCount() }} pending forms that match these filters are selected.
+              <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="clearSelection()">
+                Clear selection
+              </button>
+            </div>
+          }
+
+          <div class="table-responsive">
+            @if (isTableLoading()) {
+              <div class="d-flex justify-content-center align-items-center py-5">
+                <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
+                <span class="small text-secondary">Loading submissions…</span>
+              </div>
+            } @else if (!rows().length) {
+              <p class="text-center text-secondary py-5 mb-0">No submissions found for the selected filters.</p>
+            } @else {
+              <table
+                mat-table
+                [dataSource]="rows()"
+                matSort
+                [matSortActive]="sort().active"
+                [matSortDirection]="sort().direction"
+                (matSortChange)="onSortChange($event)"
+                class="w-100"
+              >
+                <ng-container matColumnDef="select">
+                  <th mat-header-cell *matHeaderCellDef class="select-cell">
+                    <mat-checkbox
+                      [checked]="allOnPageSelected()"
+                      [indeterminate]="someOnPageSelected()"
+                      [disabled]="isApproving()"
+                      (change)="togglePage()"
+                      aria-label="Select all pending forms on this page"
+                    ></mat-checkbox>
+                  </th>
+                  <td mat-cell *matCellDef="let row" class="select-cell">
+                    @if (isSelectable(row)) {
+                      <mat-checkbox
+                        [checked]="isSelected(row)"
+                        [disabled]="isApproving()"
+                        (change)="toggleRow(row)"
+                        [attr.aria-label]="'Select ' + row.ulbName"
+                      ></mat-checkbox>
+                    }
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="ulbName">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>ULB</th>
+                  <td mat-cell *matCellDef="let row">
+                    <div class="fw-semibold">{{ row.ulbName }}</div>
+                    @if (ulbCode(row); as code) {
+                      <div class="small text-secondary">{{ code }}</div>
+                    }
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="stateName">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>State</th>
+                  <td mat-cell *matCellDef="let row">{{ row.stateName ?? '—' }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="status">
+                  <th mat-header-cell *matHeaderCellDef>Status</th>
+                  <td mat-cell *matCellDef="let row">
+                    @let loader = historyLoader(row);
+                    @if (loader) {
+                      <app-status-history-pill
+                        [label]="row.statusLabel"
+                        [badgeClass]="rowBadgeClass(row)"
+                        [heading]="historyHeading(row)"
+                        [loader]="loader"
+                      />
+                    } @else {
+                      <span [class]="'badge rounded-pill ' + rowBadgeClass(row)">{{ row.statusLabel }}</span>
+                    }
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="stateApprovedAt">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>State Approved</th>
+                  <td mat-cell *matCellDef="let row">{{ (row.stateApprovedAt | date: 'd MMM y') ?? '—' }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="pmuDecidedAt">
+                  <th mat-header-cell *matHeaderCellDef mat-sort-header>PMU Decision</th>
+                  <td mat-cell *matCellDef="let row">{{ (row.pmuDecidedAt | date: 'd MMM y') ?? '—' }}</td>
+                </ng-container>
+
+                <ng-container matColumnDef="letter">
+                  <th mat-header-cell *matHeaderCellDef class="text-nowrap">Claim Letter</th>
+                  <td mat-cell *matCellDef="let row" class="text-nowrap">
+                    @if (row.letter; as letter) {
+                      @if (letter.submitted) {
+                        <a
+                          class="letter-link"
+                          [routerLink]="['../claims-submission', letter.stateId, 'letter', letter.id]"
+                          matTooltip="Open the claim letter"
+                          >{{ letterLabel(letter) }}</a
+                        >
+                      } @else {
+                        <span>{{ letterLabel(letter) }}</span>
+                      }
+                      <div>
+                        <span [class]="'badge rounded-pill ' + letterStage(letter).badgeClass">{{
+                          letterStage(letter).label
+                        }}</span>
+                      </div>
+                    } @else {
+                      —
+                    }
+                  </td>
+                </ng-container>
+
+                <ng-container matColumnDef="action">
+                  <th mat-header-cell *matHeaderCellDef>Action</th>
+                  <td mat-cell *matCellDef="let row">
+                    <button
+                      type="button"
+                      style="min-width: 100px"
+                      [matButton]="isSelectable(row) ? 'filled' : 'outlined'"
+                      class="row-action-btn"
+                      (click)="onReview(row)"
+                    >
+                      {{ isSelectable(row) ? 'Review' : 'View' }}
+                    </button>
+                  </td>
+                </ng-container>
+
+                <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+                <tr
+                  mat-row
+                  *matRowDef="let row; columns: displayedColumns()"
+                  [class.row-selected]="isSelectable(row) && isSelected(row)"
+                ></tr>
+              </table>
+            }
+          </div>
+
+          <mat-paginator
+            [length]="total()"
+            [pageIndex]="page() - 1"
+            [pageSize]="limit()"
+            [pageSizeOptions]="pageSizeOptions"
+            (page)="onPageChange($event)"
+            aria-label="Select page of submissions"
+          ></mat-paginator>
+        </div>
+      </div>
+    }
+  </div>
+</section>

@@ -80,29 +80,6 @@ export const routes: Routes = [
       import('./features/cop-registration/cop-registration.component').then((m) => m.CopRegistrationComponent),
   },
   {
-    path: 'afs-dashboard',
-    loadComponent: () => import('./admin/afs-dashboard/afs-dashboard.component').then((m) => m.AfsDashboardComponent),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'afs-digitization-v3',
-    loadComponent: () =>
-      import('./admin/afs-digitization-v3/afs-digitization-v3.component').then((m) => m.AfsDigitizationV3Component),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'afs-xl-files',
-    loadComponent: () =>
-      import('./admin/afs-xl-files-list/afs-xl-files-list.component').then((m) => m.AfsXlFilesListComponent),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'afs-old-dashboard',
-    loadComponent: () =>
-      import('./admin/afs-dashboard/old-dashboard/old-dashboard.component').then((m) => m.OldDashboardComponent),
-    canActivate: [authGuard],
-  },
-  {
     path: 'ocr',
     loadChildren: () => import('./admin/ocr/ocr.routes').then((mod) => mod.OCR_ROUTES),
     canActivate: [authGuard],

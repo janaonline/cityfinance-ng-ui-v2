@@ -153,12 +153,13 @@ function emptyDoc(id: DurDocId): DurDocument {
 
 // Numeric FORM_STATUS values (src/common/constants/form-status.constants.ts on the backend) in
 // which the ULB may still edit — mirrors canUlbEditForm.
-// 16 = RETURNED_BY_SO: the MoHUA Section Officer returned the claim letter this form was in.
-const ULB_EDITABLE_STATUS_IDS: ReadonlySet<number> = new Set([1, 2, 4, 6, 16]);
+// 14 = RETURNED_BY_PMU, 16 = RETURNED_BY_SO: PMU, or the MoHUA Section Officer via a claim letter, returned it.
+const ULB_EDITABLE_STATUS_IDS: ReadonlySet<number> = new Set([1, 2, 4, 6, 14, 16]);
 export const LOCKED_BANNER_MESSAGE: Readonly<Record<number, string>> = {
   3: 'This form has been submitted to State DMA and is now locked for review.',
   8: 'This form has been approved by your State DMA and is awaiting MoHUA review.',
   5: 'This form has been approved by the state and is now under review by MoHUA.',
+  15: 'This form has been approved by the state and is now under review by MoHUA.',
   7: 'This form has been acknowledged by MoHUA. No further changes are needed.',
   12: 'Your ULB has been exempted from this requirement. No submission is needed.',
 };
@@ -175,8 +176,16 @@ const MANUAL_REVIEW_SUPPORT_EMAIL = '16fc.grant@cityfinance.in';
 /** Mirrors the backend's MAX_PASSED_REPLACEMENTS (common/utils/manual-review-cooldown.util.ts):
  *  0 = a passed document is locked as soon as it passes, until the form is returned. */
 const MAX_PASSED_REPLACEMENTS = 0;
-/** Returned by the State (4), MoHUA (6) or the SO (16): a passed file from before the return is replaceable freely. */
-const DUR_RETURNED_STATUS_IDS = new Set([4, 6, 16]);
+/** Returned by the State (4), MoHUA (6), PMU (14) or the SO (16): a passed file from before the return is replaceable freely. */
+const DUR_RETURNED_STATUS_IDS = new Set([4, 6, 14, 16]);
+
+type DurDecision = { status: 'APPROVED' | 'RETURNED'; note: string | null };
+
+/** DUR is decided as a whole. Only a State return marks stateDecision RETURNED; a MoHUA, PMU or SO return
+ *  leaves it APPROVED, so the form's status decides whether its documents count as returned. */
+export function durEffectiveDecision(statusId: number, stateDecision: DurDecision | null): DurDecision | null {
+  return DUR_RETURNED_STATUS_IDS.has(statusId) ? { status: 'RETURNED', note: null } : stateDecision;
+}
 const PROCESSING_POLL_TIMEOUT_MS = 20 * 60 * 1000;
 
 function unwrap<T>(response: unknown): T {
@@ -231,6 +240,9 @@ export class DurComponent implements OnInit, OnDestroy {
   readonly currentFormStatusLabel = signal<string>('Not Started');
   readonly stateDecision = signal<{ status: 'APPROVED' | 'RETURNED'; note: string | null } | null>(null);
   readonly mohuaDecision = signal<{ status: 'APPROVED' | 'RETURNED'; note: string | null } | null>(null);
+  /** PMU's return remark; the API sends it only while the form is at 14. */
+  readonly returnInfo = signal<{ note: string | null } | null>(null);
+  readonly effectiveDecision = computed(() => durEffectiveDecision(this.currentFormStatusId(), this.stateDecision()));
   readonly ulbDetails = signal<UlbDetails | null>(this.loadUlbDetails());
 
   readonly actionGates = signal<readonly ActionGate[]>([]);
@@ -255,14 +267,15 @@ export class DurComponent implements OnInit, OnDestroy {
    *  discretionary exemption path (unlike Annual Accounts), so this is the only source. */
   readonly isExempted = computed(() => this.currentFormStatusId() === 12); // EXEMPTED_ACKNOWLEDGED
 
-  // Shown when the form was just reopened (RETURNED_BY_STATE=4/RETURNED_BY_MOHUA=6/RETURNED_BY_SO=16) — explains
-  // why, even though the form itself is editable again at that point. Mirrors
-  // xvi-fc-bank-account.component.ts's returnNotice exactly.
+  // Shown when the form was just reopened (returned by the State 4, MoHUA 6, PMU 14 or the SO 16) — explains
+  // why, even though the form itself is editable again at that point. PMU and the SO show as MoHUA. Mirrors
+  // xvi-fc-bank-account.component.ts's returnNotice.
   readonly returnNotice = computed(() => {
     const status = this.currentFormStatusId();
-    if (status !== 4 && status !== 6 && status !== 16) return null;
+    if (!DUR_RETURNED_STATUS_IDS.has(status)) return null;
     const actor = status === 4 ? 'the state' : 'MoHUA';
-    const note = (status === 4 ? this.stateDecision() : this.mohuaDecision())?.note ?? null;
+    const decision = status === 4 ? this.stateDecision() : status === 14 ? this.returnInfo() : this.mohuaDecision();
+    const note = decision?.note ?? null;
     return note ? `Returned by ${actor}: ${note}` : `This form was returned by ${actor} for correction.`;
   });
 
@@ -325,10 +338,10 @@ export class DurComponent implements OnInit, OnDestroy {
     return docs.some((d) => d.status === 'processing' && !this.isProcessingTimedOut(d));
   }
 
-  /** True for a passed document sitting on a form STATE has returned — the same condition that
+  /** True for a passed document sitting on a returned form — the same condition that
    *  makes resolveDocumentActions() offer "Re-upload" instead of "Delete" (see toRuntimeState). */
   needsReupload(doc: DurDocument): boolean {
-    return doc.status === 'passed' && this.stateDecision()?.status === 'RETURNED';
+    return doc.status === 'passed' && this.effectiveDecision()?.status === 'RETURNED';
   }
 
   toRuntimeState(doc: DurDocument): DocumentRuntimeState {
@@ -349,7 +362,7 @@ export class DurComponent implements OnInit, OnDestroy {
       // onto every document here is what makes the shared resolveDocumentActions() offer
       // "Re-upload" on a RETURNED form instead of "Delete" (its per-document-undecided fallback —
       // onDocAction() treats that "Delete" the same as "Re-upload" since DUR always needs a file).
-      latestDecision: this.stateDecision(),
+      latestDecision: this.effectiveDecision(),
       isStale: false,
       manualReviewReturned: doc.manualReviewDecision?.status === 'RETURNED',
       isAwaitingManualReview: this.isAwaitingManualReview(doc),
@@ -736,6 +749,7 @@ export class DurComponent implements OnInit, OnDestroy {
         currentFormStatusLabel: string;
         stateDecision: { status: 'APPROVED' | 'RETURNED'; note: string | null } | null;
         mohuaDecision: { status: 'APPROVED' | 'RETURNED'; note: string | null } | null;
+        returnInfo?: { note: string | null } | null;
         documents: Array<{
           docId: DurDocId;
           processingStatus: 'NOT_STARTED' | 'PROCESSING' | 'PASSED' | 'FAILED';
@@ -770,6 +784,7 @@ export class DurComponent implements OnInit, OnDestroy {
       this.currentFormStatusLabel.set(status.currentFormStatusLabel);
       this.stateDecision.set(status.stateDecision);
       this.mohuaDecision.set(status.mohuaDecision);
+      this.returnInfo.set(status.returnInfo ?? null);
 
       this.documents.update((docs) =>
         docs.map((doc) => {

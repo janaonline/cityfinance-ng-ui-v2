@@ -1,19 +1,23 @@
 import { Observable } from 'rxjs';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
 
-export type StatusHistoryActorRole = 'State' | 'PMU' | 'MoHUA';
+/** 'ULB' and 'Admin' appear only in ULB-form histories. 'SO' is MoHUA's Section Officer. */
+export type StatusHistoryActorRole = 'ULB' | 'State' | 'PMU' | 'SO' | 'MoHUA' | 'Admin';
 
-/** One step of a form's status path, as returned by `GET xvi-fc/form-history/:form/:stateId/:yearId`
- *  (newest first). `changedAt` is an ISO-8601 UTC string — format it for display, never parse by hand. */
+/** One step of a form's status path, as returned by `GET xvi-fc/form-history/...` (newest first).
+ *  `changedAt` is an ISO-8601 UTC string — format it for display, never parse by hand. */
 export interface StatusHistoryEntry {
   id: string;
   fromStatusLabel: string | null;
   toStatus: number;
+  /** The step taken; on an undo, the status the form went back to. */
   toStatusLabel: string;
   actorRole: StatusHistoryActorRole;
   changedAt: string;
   /** Only present on "returned" entries. */
   remarks?: string;
+  /** An undo of the previous decision. */
+  undo?: boolean;
 }
 
 /** One page of history (newest first). Pass `nextCursor` back to fetch the next, older page. */

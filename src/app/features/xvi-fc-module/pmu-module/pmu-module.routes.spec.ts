@@ -17,6 +17,13 @@ describe('PMU_ROUTES', () => {
     expect(paths).toContain('roles-teams-unified-view');
   });
 
+  it('has the ULB-form worklist and its review page, both under the same side-menu item', () => {
+    const worklist = children.find((r) => r.path === 'review-ulb-submissions');
+    const review = children.find((r) => r.path === 'review-ulb-submissions/:ulbId');
+    expect(worklist?.data?.['menuGroup']).toBe('review-ulb-submissions');
+    expect(review?.data?.['menuGroup']).toBe('review-ulb-submissions');
+  });
+
   it('lets PMU monitor Claims & Submissions and the OM history, but not generate an OM', () => {
     for (const route of MOHUA_CLAIMS_READ_ROUTES) {
       expect(children).toContain(route);
