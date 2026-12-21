@@ -54,6 +54,7 @@ const contents = (): UlbFormsData => ({
   },
   provisionalConfig: empty,
   bank: empty,
+  bankConfig: empty,
   slb: empty,
   dur: empty,
   statuses: empty,

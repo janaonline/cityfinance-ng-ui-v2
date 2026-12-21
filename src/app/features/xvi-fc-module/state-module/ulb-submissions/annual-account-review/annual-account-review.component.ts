@@ -24,6 +24,9 @@ import type {
   DocumentRuntimeState,
   ResolvedDocumentAction,
 } from '../../../../../shared/components/document-action-row/document-action-row.types';
+import type { FieldConfig } from '../../../../../shared/dynamic-form/field.interface';
+import { pfmsAgencyRows } from '../../../ulb-module/ulb-forms/xvi-fc-bank-account/pfms-agency-rows.util';
+import { XviFcBankAccountService } from '../../../ulb-module/ulb-forms/xvi-fc-bank-account/xvi-fc-bank-account.service';
 
 type SectionKey = 'auditedData' | 'unauditedData';
 type TabKey = SectionKey | 'PFMS' | 'SLB' | 'DUR';
@@ -127,6 +130,10 @@ interface ReviewDocRow {
 
 interface BankAccountData {
   id: string;
+  /** PFMS agency details (TS-1442); '' on forms submitted before they were added. */
+  agencyUniqueId?: string;
+  agencyName?: string;
+  slsCode?: string;
   ifscCode: string;
   bankDetails: { name: string; branch: string; address: string; city: string; state?: string; micr: string | null };
   accountNumberMasked: string;
@@ -317,6 +324,7 @@ export class AnnualAccountReviewComponent {
   private readonly noteDialogService = inject(NoteDialogService);
   private readonly uploadDocumentsService = inject(UploadDocumentsService);
   private readonly slbService = inject(SlbService);
+  private readonly bankAccountService = inject(XviFcBankAccountService);
   /** Applies the feature's current theme to all confirm dialogs opened by this component. */
   private readonly dialogConfig = themedDialogConfig();
 
@@ -336,6 +344,9 @@ export class AnnualAccountReviewComponent {
   readonly configBySection = signal<Partial<Record<SectionKey, UploadPageConfig>>>({});
 
   readonly bankAccountData = signal<BankAccountData | null>(null);
+  /** Formjson 33's fields; the PFMS agency rows (TS-1442) take their labels from it. */
+  private readonly bankFormFields = signal<FieldConfig[]>([]);
+  readonly pfmsAgencyDetails = computed(() => pfmsAgencyRows(this.bankFormFields(), this.bankAccountData()));
   readonly bankAccountLoaded = signal(false);
 
   readonly slbData = signal<SlbFormData | null>(null);
@@ -598,7 +609,10 @@ export class AnnualAccountReviewComponent {
   async switchTab(tab: TabKey): Promise<void> {
     this.activeSection.set(tab);
     if (tab === 'PFMS') {
-      if (!this.bankAccountLoaded()) await this.loadBankAccount();
+      // Also retried when the record loaded but its form config (the agency row labels) did not.
+      if (!this.bankAccountLoaded() || (this.bankAccountData() && !this.bankFormFields().length)) {
+        await this.loadBankAccount();
+      }
       return;
     }
     if (tab === 'SLB') {
@@ -1218,6 +1232,18 @@ export class AnnualAccountReviewComponent {
       );
       const raw = unwrap<BankAccountApiResponse | null>(result);
       this.bankAccountData.set(raw ? { ...raw, id: raw._id } : null);
+      if (raw && !this.bankFormFields().length) {
+        // Labels only: if the form config fails, the bank rows still show; the agency rows come back on the next
+        // visit to this tab (switchTab retries while the labels are missing).
+        const config = await firstValueFrom(this.bankAccountService.getFormConfig(designYearId)).catch(() => null);
+        this.bankFormFields.set(config?.data ?? []);
+        if (!config) {
+          this.utilityService.triggerSnackbar(
+            'Could not load the PFMS agency details. Open the PFMS tab again to retry.',
+            'snackbar-danger',
+          );
+        }
+      }
     } catch {
       this.utilityService.triggerSnackbar('Failed to load PFMS bank account details.', 'snackbar-danger');
     } finally {

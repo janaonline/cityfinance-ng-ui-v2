@@ -71,6 +71,25 @@
         <mat-progress-bar mode="determinate" [value]="progress.pct"></mat-progress-bar>
       </div>
 
+      @if (ineligibleStateForms().length) {
+        <div class="alert alert-danger d-flex gap-2 mt-3 mb-0" role="alert">
+          <i class="bi bi-exclamation-octagon-fill flex-shrink-0" aria-hidden="true"></i>
+          <div class="text-break">
+            <p class="fw-bold mb-1">Your State's submission was marked ineligible</p>
+            <ul class="mb-0 ps-3">
+              @for (form of ineligibleStateForms(); track form.formName) {
+                <li>
+                  <span class="fw-semibold">{{ form.formName }}</span>
+                  @if (form.remarks) {
+                    : {{ form.remarks }}
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      }
+
       @for (group of conditionGroups; track group.deadline) {
         <div class="d-flex align-items-center gap-2 mb-2 mt-3">
           <span class="conditions-meta-label text-uppercase fw-bold">CONDITIONS TO BE MET FOR </span>
@@ -83,6 +102,7 @@
             @let submitted = isSubmitted();
             @let display = conditionStatusDisplay(condition);
             @let stateValue = stateValueFor(condition);
+            @let returnLabel = stateReturnLabelFor(condition);
             <div class="condition-row d-flex align-items-center gap-3 px-3 py-2">
               @if (display) {
                 @if (display.iconTier === 'success') {
@@ -102,6 +122,10 @@
                 <span class="condition-icon condition-icon--complete flex-shrink-0">
                   <mat-icon>check</mat-icon>
                 </span>
+              } @else if (returnLabel) {
+                <span class="condition-icon condition-icon--warning flex-shrink-0">
+                  <mat-icon>priority_high</mat-icon>
+                </span>
               } @else if (effectiveStatus === 'pending' || effectiveStatus === 'Awaiting State Upload') {
                 <span class="condition-icon condition-icon--pending flex-shrink-0" aria-hidden="true"></span>
               } @else {
@@ -116,7 +140,13 @@
                     If this information is incorrect, contact your State DMA
                   </p>
                 } @else {
-                  <p class="condition-subtitle text-muted mb-0">{{ stateValue ? 'Filed by the State' : condition.subtitle }}</p>
+                  <p class="condition-subtitle text-muted mb-0">{{
+                      stateValue
+                        ? 'Filed by the State'
+                        : returnLabel
+                          ? 'Returned to the State for correction'
+                          : condition.subtitle
+                    }}</p>
                 }
               </div>
 
@@ -167,6 +197,8 @@
                 </div>
               } @else if (stateValue) {
                 <span class="state-value-badge flex-shrink-0">{{ stateValue }}</span>
+              } @else if (returnLabel) {
+                <span class="returned-state-badge flex-shrink-0">{{ returnLabel }}</span>
               } @else if (effectiveStatus === 'complete') {
                 <span class="no-action-badge flex-shrink-0">
                   <span class="no-action-dot" aria-hidden="true"></span>

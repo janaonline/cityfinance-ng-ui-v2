@@ -64,7 +64,15 @@ const forms = {
     ],
   }),
   provisionalConfig: loaded({ type: 'provisional', documentYear: '2025-26', documents: [] }),
+  bankConfig: loaded({
+    meta: {},
+    data: [
+      { key: 'agencyUniqueId', label: 'Agency Unique ID', formFieldType: 'text', column: 'start' },
+      { key: 'ifscCode', label: 'IFSC Code', formFieldType: 'text', column: 'end' },
+    ],
+  }),
   bank: loaded({
+    agencyUniqueId: 'KAAGY0001',
     ifscCode: 'SBIN0041032',
     bankDetails: { name: 'State Bank of India', branch: 'Thekkatte', city: 'Udipi' },
     accountNumberMasked: '******3219',
@@ -299,6 +307,9 @@ describe('UlbDetailComponent', () => {
     expect(text).toContain('SBIN0041032');
     expect(text).toContain('******3219');
     expect(text).toContain('Udipi');
+    // PFMS agency details (TS-1442): label from formjson 33, value from the bank account.
+    expect(text).toContain('Agency Unique ID');
+    expect(text).toContain('KAAGY0001');
   });
 
   it('says a form has not been submitted when the ULB has no record for it', () => {
@@ -321,6 +332,17 @@ describe('UlbDetailComponent', () => {
     expect(fixture.componentInstance.selectedFailed()).toBeTrue();
     expect(fixture.nativeElement.querySelector('.ud-empty')?.textContent).toContain('Could not load');
     expect(fixture.nativeElement.querySelector('.ud-tabs')).not.toBeNull();
+  });
+
+  it('offers a retry on the PFMS tab when only its form config failed, rather than dropping the agency rows', () => {
+    formsService.load.and.returnValue(of({ ...forms, bankConfig: { data: null, failed: true } }));
+    const fixture = create();
+
+    fixture.componentInstance.selectTab('PFMS_BANK_ACCOUNT');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedFailed()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.ud-empty')?.textContent).toContain('Could not load');
   });
 
   it('shows an error with Try again when the whole load fails', () => {
