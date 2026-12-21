@@ -159,7 +159,8 @@ export class StateTeamProfileComponent implements OnInit {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (profile) => {
         this.patch(this.saving, card, false);
-        this.applyProfile(profile);
+        // Reset only the saved card: the other card may hold unsaved input.
+        this.applyProfile(profile, card);
         this.patch(this.editing, card, false);
         this.snackBar.open(card === 'department' ? 'Department details saved.' : 'SLS Code saved.', 'Dismiss', {
           duration: 4000,
@@ -188,10 +189,11 @@ export class StateTeamProfileComponent implements OnInit {
     return `${label} contains characters that are not allowed.`;
   }
 
-  private applyProfile(profile: StateProfile): void {
+  /** Puts the profile in place and resets the given card's form, or both when loading. */
+  private applyProfile(profile: StateProfile, only?: CardKey): void {
     this.profile.set({ ...EMPTY_PROFILE, ...profile });
-    this.resetForm('department');
-    this.resetForm('pfms');
+    if (only !== 'pfms') this.resetForm('department');
+    if (only !== 'department') this.resetForm('pfms');
   }
 
   private resetForm(card: CardKey): void {

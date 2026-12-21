@@ -80,6 +80,8 @@ export interface XviFcBankAccountResponse {
   agencyName?: string;
   slsCode?: string;
   ifscCode: string;
+  /** False when the IFSC was not in the bank list and the ULB typed the bank details itself. */
+  ifscVerified?: boolean;
   bankDetails: XviFcBankDetails;
   accountNumberMasked?: string;
   accountNumberLast4?: string;

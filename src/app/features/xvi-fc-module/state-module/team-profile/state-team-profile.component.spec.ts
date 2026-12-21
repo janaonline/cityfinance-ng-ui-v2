@@ -96,6 +96,21 @@ describe('StateTeamProfileComponent', () => {
     expect(component.editing().pfms).toBeTrue();
   });
 
+  it('keeps unsaved input in the other card when one card is saved', async () => {
+    await setup(empty);
+    service.saveDepartment.and.returnValue(of({ ...empty, ...saved, slsCode: '' }));
+    component.pfmsForm.controls.slsCode.setValue('AP9990');
+
+    component.departmentForm.setValue({
+      departmentName: 'MAUD Department',
+      departmentEmail: 'dma@ap.gov.in',
+      departmentAddress: 'Vijayawada',
+    });
+    component.save('department');
+
+    expect(component.pfmsForm.controls.slsCode.value).toBe('AP9990');
+  });
+
   it('does not call the API while the form is invalid, and shows the field errors', async () => {
     await setup(empty);
 
@@ -122,13 +137,21 @@ describe('StateTeamProfileComponent', () => {
 
   it('Cancel puts the saved values back', async () => {
     await setup(saved);
-    component.startEdit('pfms');
-    component.pfmsForm.controls.slsCode.setValue('XX1');
+    // Second Edit button is the PFMS card's (Department comes first).
+    buttons('Edit')[1].click();
+    fixture.detectChanges();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[formcontrolname="slsCode"]',
+    )!;
+    input.value = 'XX1';
+    input.dispatchEvent(new Event('input'));
 
-    component.cancelEdit('pfms');
+    buttons('Cancel')[0].click();
+    fixture.detectChanges();
 
-    expect(component.pfmsForm.controls.slsCode.value).toBe('AP9990');
-    expect(component.editing().pfms).toBeFalse();
+    expect((fixture.nativeElement as HTMLElement).querySelector('input[formcontrolname="slsCode"]')).toBeNull();
+    expect(text()).toContain('AP9990');
+    expect(text()).not.toContain('XX1');
   });
 
   it("shows the server's message when a save fails and keeps the form open", async () => {
