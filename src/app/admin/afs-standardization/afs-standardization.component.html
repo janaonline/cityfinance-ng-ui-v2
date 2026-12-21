@@ -56,7 +56,7 @@
 
             <ng-container matColumnDef="year">
               <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Financial year</th>
-              <td mat-cell *matCellDef="let row" class="text-center text-nowrap">{{ row.yearLabel }}</td>
+              <td mat-cell *matCellDef="let row" class="text-center text-nowrap">{{ yearLabel() }}</td>
             </ng-container>
 
             <!-- One chip per statement: green when digitized, so availability is clear at a glance -->

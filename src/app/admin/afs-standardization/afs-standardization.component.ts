@@ -164,6 +164,11 @@ export class AfsStandardizationComponent implements OnInit {
     return chips;
   }
 
+  /** Every row is for the applied year; its label comes from the sidebar's year options */
+  yearLabel(): string {
+    return this.sidebarFilter?.filters?.years?.find((y) => y._id === this.filters.yearId)?.year ?? '…';
+  }
+
   docStatusClass(doc: StandardizationDoc): string {
     return 'status-' + doc.status;
   }
