@@ -277,6 +277,26 @@ describe('UlbDetailComponent', () => {
     expect(component.approval()?.text).toContain('Approved by State on');
   });
 
+  it("shows PMU's return instead of the State's approval while the form is back with the ULB", () => {
+    formsService.load.and.returnValue(
+      of({
+        ...forms,
+        bank: loaded({
+          ...(forms.bank.data as object),
+          currentFormStatus: 14,
+          returnInfo: { note: 'IFSC does not match the cheque', returnedAt: '2026-12-01T00:00:00.000Z' },
+        }),
+      }),
+    );
+    const component = create().componentInstance;
+
+    component.selectTab('PFMS_BANK_ACCOUNT');
+    expect(component.approval()).toEqual({
+      text: 'Returned by PMU on 1 Dec 2026 — IFSC does not match the cheque',
+      tone: 'orange',
+    });
+  });
+
   it('shows the bank account details, masked, on the PFMS tab', () => {
     const fixture = create();
 
@@ -312,6 +332,17 @@ describe('UlbDetailComponent', () => {
     expect(fixture.componentInstance.selectedFailed()).toBeTrue();
     expect(fixture.nativeElement.querySelector('.ud-empty')?.textContent).toContain('Could not load');
     expect(fixture.nativeElement.querySelector('.ud-tabs')).not.toBeNull();
+  });
+
+  it('offers a retry on the PFMS tab when only its form config failed, rather than dropping the agency rows', () => {
+    formsService.load.and.returnValue(of({ ...forms, bankConfig: { data: null, failed: true } }));
+    const fixture = create();
+
+    fixture.componentInstance.selectTab('PFMS_BANK_ACCOUNT');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedFailed()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.ud-empty')?.textContent).toContain('Could not load');
   });
 
   it('shows an error with Try again when the whole load fails', () => {

@@ -77,6 +77,12 @@ describe('historyTitle', () => {
     expect(historyTitle(entry({ action: 'APPROVED', actorStage: 'MOHUA' }))).toBe('Approved on claim letter');
     expect(historyTitle(entry({ action: 'RETURNED', actorStage: 'MOHUA' }))).toBe('Returned on claim letter');
   });
+
+  it("titles PMU's decisions (admins see PMU by name)", () => {
+    expect(historyTitle(entry({ action: 'APPROVED', actorStage: 'PMU' }))).toBe('Approved by PMU');
+    expect(historyTitle(entry({ action: 'RETURNED', actorStage: 'PMU' }))).toBe('Returned by PMU');
+    expect(historyTitle(entry({ action: 'UNDO', actorStage: 'PMU' }))).toBe('PMU undid its decision');
+  });
 });
 
 describe('AdminUlbFormDetailComponent', () => {

@@ -42,6 +42,7 @@ const EDITABLE_FORM_STATUSES = new Set<FormStatusType>([
   FORM_STATUS.IN_PROGRESS,
   FORM_STATUS.RETURNED_BY_STATE,
   FORM_STATUS.RETURNED_BY_MOHUA,
+  FORM_STATUS.RETURNED_BY_PMU,
   FORM_STATUS.RETURNED_BY_SO,
 ]);
 /** Fields never shown once the form is locked — they're always blank in that state (never
@@ -62,6 +63,7 @@ const LOCKED_BANNER_MESSAGE: Readonly<Partial<Record<FormStatusType, string>>> =
   [FORM_STATUS.AWAITING_CLAIM_LETTER]:
     'This form has been approved by your State DMA and is awaiting claim letter generation before moving to MoHUA.',
   [FORM_STATUS.UNDER_REVIEW_BY_MOHUA]: 'This form has been approved by the state and is now under review by MoHUA.',
+  [FORM_STATUS.UNDER_REVIEW_BY_SO]: 'This form has been approved by the state and is now under review by MoHUA.',
   [FORM_STATUS.SUBMISSION_ACKNOWLEDGED_BY_MOHUA]: 'This form has been approved by MoHUA. No further changes are needed.',
 };
 
@@ -214,18 +216,24 @@ export class XviFcBankAccountComponent {
     return (
       status === FORM_STATUS.RETURNED_BY_STATE ||
       status === FORM_STATUS.RETURNED_BY_MOHUA ||
+      status === FORM_STATUS.RETURNED_BY_PMU ||
       status === FORM_STATUS.RETURNED_BY_SO
     );
   });
 
-  // Shown when the form was just reopened (RETURNED_BY_STATE/RETURNED_BY_MOHUA/RETURNED_BY_SO) — explains why,
-  // even though the form itself is editable again at that point. The SO is part of MoHUA.
+  // Shown when the form was just reopened (returned by the State, MoHUA, PMU or the SO) — explains why,
+  // even though the form itself is editable again at that point. PMU and the SO show as MoHUA.
   readonly returnNotice = computed(() => {
     const record = this.existingRecord();
     const status = record?.currentFormStatus;
     if (!this.isReturnedStatus()) return null;
     const actor = status === FORM_STATUS.RETURNED_BY_STATE ? 'the state' : 'MoHUA';
-    const note = (status === FORM_STATUS.RETURNED_BY_STATE ? record?.stateDecision?.note : record?.mohuaDecision?.note) ?? null;
+    const note =
+      (status === FORM_STATUS.RETURNED_BY_STATE
+        ? record?.stateDecision?.note
+        : status === FORM_STATUS.RETURNED_BY_PMU
+          ? record?.returnInfo?.note
+          : record?.mohuaDecision?.note) ?? null;
     return note ? `Returned by ${actor}: ${note}` : `This form was returned by ${actor} for correction.`;
   });
 

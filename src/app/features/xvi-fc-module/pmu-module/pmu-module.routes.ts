@@ -5,7 +5,8 @@ import { PMU_ROLES_CONFIG } from '../shared/roles-teams-overview/roles-teams-ove
 /**
  * PMU's Overview is the MoHUA national dashboard, reused as-is (as DoE does): overview, one State, one ULB and
  * the read-only form views. PMU's own worklist (`review-state-submissions`, an exact path) and its actionable
- * `*-review` pages sit alongside it, where PMU approves and returns. PMU also gets Claims & Submissions and the OM
+ * `*-review` pages sit alongside it, where PMU approves and returns. ULB forms the State approved have their own
+ * worklist (`review-ulb-submissions`) and one review page per ULB. PMU also gets Claims & Submissions and the OM
  * history read-only, to monitor MoHUA's work (no Generate OM).
  */
 export const PMU_ROUTES: Routes = [
@@ -60,6 +61,20 @@ export const PMU_ROUTES: Routes = [
         data: { form: 'FC_UNSPENT', menuGroup: 'review-state-submissions' },
         loadComponent: () =>
           import('./row-review-detail/pmu-row-review-detail.component').then((m) => m.PmuRowReviewDetailComponent),
+      },
+      {
+        path: 'review-ulb-submissions',
+        data: { menuGroup: 'review-ulb-submissions' },
+        loadComponent: () =>
+          import('./review-ulb-submissions/review-ulb-submissions.component').then(
+            (m) => m.ReviewUlbSubmissionsComponent,
+          ),
+      },
+      {
+        path: 'review-ulb-submissions/:ulbId',
+        data: { menuGroup: 'review-ulb-submissions' },
+        loadComponent: () =>
+          import('./ulb-form-review/ulb-form-review.component').then((m) => m.UlbFormReviewComponent),
       },
       ...MOHUA_CLAIMS_READ_ROUTES,
       { path: '**', redirectTo: 'overview' },

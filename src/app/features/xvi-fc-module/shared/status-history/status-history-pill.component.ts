@@ -67,7 +67,7 @@ export class StatusHistoryPillComponent {
 
   open(): void {
     this.dialog.open<StatusHistoryDialogComponent, StatusHistoryDialogData>(StatusHistoryDialogComponent, {
-      data: { heading: this.heading(), loader: this.loader() },
+      data: { heading: this.heading(), loader: this.loader(), currentLabel: this.label() },
       width: '520px',
       maxWidth: '94vw',
       autoFocus: 'dialog',

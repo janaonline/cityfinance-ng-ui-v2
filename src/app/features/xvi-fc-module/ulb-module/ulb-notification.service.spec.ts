@@ -56,6 +56,21 @@ describe('UlbNotificationService', () => {
       expect(notification.route).toBe('upload-audited');
     });
 
+    it("shows PMU's return and approval as MoHUA's", () => {
+      formStatus.set(
+        baseStatus({
+          auditedData: { form_status: 'RETURNED_BY_PMU', form_status_id: 14 },
+          xviFcBankAccount: { form_status: 'UNDER_REVIEW_BY_SO', form_status_id: 15 },
+        }),
+      );
+
+      const [returned, review] = service.notifications();
+      expect(returned).toEqual(
+        jasmine.objectContaining({ severity: 'returned', message: 'Returned by MoHUA — action needed.' }),
+      );
+      expect(review).toEqual(jasmine.objectContaining({ severity: 'review', message: 'Under review by MoHUA.' }));
+    });
+
     it('surfaces a returned SLB without naming the State (the Portal Admin returns it)', () => {
       formStatus.set(baseStatus({ serviceLevelBenchmarks: { form_status: 'RETURNED_BY_STATE', form_status_id: 4 } }));
 
