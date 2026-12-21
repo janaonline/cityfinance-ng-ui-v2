@@ -92,6 +92,12 @@
                   <div>
                     <span class="k">IFSC</span><span class="v">{{ account.ifscCode }}</span>
                   </div>
+                  @if (account.ifscVerified === false) {
+                    <div class="text-warning-emphasis small">
+                      <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>IFSC not verified: not in the
+                      bank list, details entered by the ULB.
+                    </div>
+                  }
                   <div>
                     <span class="k">Bank</span><span class="v">{{ account.bankDetails.name }}</span>
                   </div>

@@ -314,6 +314,17 @@ describe('UlbDetailComponent', () => {
     expect(fixture.nativeElement.querySelector('.ud-tabs')).not.toBeNull();
   });
 
+  it('offers a retry on the PFMS tab when only its form config failed, rather than dropping the agency rows', () => {
+    formsService.load.and.returnValue(of({ ...forms, bankConfig: { data: null, failed: true } }));
+    const fixture = create();
+
+    fixture.componentInstance.selectTab('PFMS_BANK_ACCOUNT');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedFailed()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.ud-empty')?.textContent).toContain('Could not load');
+  });
+
   it('shows an error with Try again when the whole load fails', () => {
     formsService.load.and.returnValue(throwError(() => new Error('down')));
 

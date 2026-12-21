@@ -122,6 +122,8 @@ interface BankAccountData {
   agencyName?: string;
   slsCode?: string;
   ifscCode: string;
+  /** False when the IFSC was not in the bank list and the ULB typed the bank details itself. */
+  ifscVerified?: boolean;
   bankDetails: { name: string; branch: string; address: string; city: string; state?: string; micr: string | null };
   accountNumberMasked: string;
   accountNumberLast4: string;
@@ -585,7 +587,10 @@ export class AnnualAccountReviewComponent {
   async switchTab(tab: TabKey): Promise<void> {
     this.activeSection.set(tab);
     if (tab === 'PFMS') {
-      if (!this.bankAccountLoaded()) await this.loadBankAccount();
+      // Also retried when the record loaded but its form config (the agency row labels) did not.
+      if (!this.bankAccountLoaded() || (this.bankAccountData() && !this.bankFormFields().length)) {
+        await this.loadBankAccount();
+      }
       return;
     }
     if (tab === 'SLB') {
@@ -1202,9 +1207,16 @@ export class AnnualAccountReviewComponent {
       const raw = unwrap<BankAccountApiResponse | null>(result);
       this.bankAccountData.set(raw ? { ...raw, id: raw._id } : null);
       if (raw && !this.bankFormFields().length) {
-        // Labels only: if the form config fails, the bank rows still show and the agency rows are simply left out.
+        // Labels only: if the form config fails, the bank rows still show; the agency rows come back on the next
+        // visit to this tab (switchTab retries while the labels are missing).
         const config = await firstValueFrom(this.bankAccountService.getFormConfig(designYearId)).catch(() => null);
         this.bankFormFields.set(config?.data ?? []);
+        if (!config) {
+          this.utilityService.triggerSnackbar(
+            'Could not load the PFMS agency details. Open the PFMS tab again to retry.',
+            'snackbar-danger',
+          );
+        }
       }
     } catch {
       this.utilityService.triggerSnackbar('Failed to load PFMS bank account details.', 'snackbar-danger');
