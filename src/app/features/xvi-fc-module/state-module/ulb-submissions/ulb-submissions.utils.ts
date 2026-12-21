@@ -10,6 +10,8 @@ const STATUS_BADGE_CLASS: Readonly<Record<ReviewStatus, string>> = {
   SUBMISSION_ACKNOWLEDGED_BY_MOHUA: 'text-bg-success',
   APPROVED_BY_STATE: 'text-bg-success',
   AWAITING_CLAIM_LETTER: 'text-bg-info',
+  RETURNED_BY_PMU: 'text-bg-danger',
+  UNDER_REVIEW_BY_SO: 'text-bg-success',
   EXEMPTED: 'text-bg-primary', // same badge treatment as the claim letter's "Exempted" chip
   EXEMPTION_PENDING: 'text-bg-warning',
   EXEMPTION_REJECTED: 'text-bg-danger',

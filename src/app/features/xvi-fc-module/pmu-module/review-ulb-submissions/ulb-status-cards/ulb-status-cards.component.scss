@@ -1,0 +1,30 @@
+.summary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+// The label and its info icon on one line; only the label text is cut short, so the icon's focus ring isn't clipped.
+.label-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow: visible;
+}
+
+.label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-info {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  cursor: help;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 50%;
+  }
+}

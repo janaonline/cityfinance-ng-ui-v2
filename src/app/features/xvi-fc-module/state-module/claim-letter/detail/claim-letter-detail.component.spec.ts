@@ -241,7 +241,10 @@ describe('ClaimLetterDetailComponent', () => {
           options: [
             option('u1'),
             option('u2'),
-            option('u3', { eligible: false, claimedInBatch: { batchNumber: 3 } }),
+            option('u3', {
+              eligible: false,
+              claimedInBatch: { batchNumber: 3, resubmissionNumber: 0, statusLabel: 'In Progress' },
+            }),
             option('u4', { eligible: false }),
           ],
           page: 1,
@@ -618,9 +621,7 @@ describe('ClaimLetterDetailComponent', () => {
       fixture.detectChanges();
 
       expect(component.hasInvalidRows()).toBe(true);
-      expect(component.rowValidationMessage()).toBe(
-        '1 selected ULB is ineligible or has an invalid claimed amount: 800123.',
-      );
+      expect(component.rowValidationMessage()).toBe("1 selected ULB can't be claimed in the current batch: 800123.");
     });
 
     it('clears once the claim amount is corrected back within variance', async () => {
@@ -860,10 +861,10 @@ describe('ClaimLetterDetailComponent', () => {
         throwError(() => ({
           success: false,
           code: 'CLAIM_LETTER_ULBS_REJECTED',
-          message: '1 selected ULB is already locked in another active claim.',
+          message: "1 selected ULB can't be claimed in the current batch: 800456.",
           errors: {
             'ulbSelections.1.ulbId': [
-              { field: 'ulbId', code: 'IN_ANOTHER_CLAIM', message: 'Already in Claim Batch #2.' },
+              { field: 'ulbId', code: 'IN_ANOTHER_CLAIM', message: 'Already in Claim Letter 2 (In Progress).' },
             ],
           },
         })),
@@ -873,9 +874,11 @@ describe('ClaimLetterDetailComponent', () => {
       component.saveChanges();
       fixture.detectChanges();
 
-      expect(component.rejectedRows()).toEqual(new Map([['ulb-2', { ulbId: 'Already in Claim Batch #2.' }]]));
+      expect(component.rejectedRows()).toEqual(
+        new Map([['ulb-2', { ulbId: 'Already in Claim Letter 2 (In Progress).' }]]),
+      );
       expect([...component.refusedUlbIds()]).toEqual(['ulb-2']);
-      expect(fixture.debugElement.queryAll(By.css('[data-cy="claim-ulb-table-ulb-error"]')).length).toBe(1);
+      expect(fixture.debugElement.queryAll(By.css('tr.table-danger[data-cy="claim-ulb-table-row"]')).length).toBe(1);
       const button = fixture.debugElement.query(By.css('[data-cy="claim-letter-detail-remove-rejected"]'));
       expect((button.nativeElement as HTMLButtonElement).textContent?.trim()).toBe('Remove this ULB');
 
@@ -898,7 +901,7 @@ describe('ClaimLetterDetailComponent', () => {
         throwError(() => ({
           success: false,
           code: 'CLAIM_LETTER_ULBS_REJECTED',
-          message: '1 selected ULB is ineligible or has an invalid claimed amount: 800123.',
+          message: "1 selected ULB can't be claimed in the current batch: 800123.",
           errors: {
             'ulbSelections.0.claimedAmount': [
               { field: 'claimedAmount', code: 'INVALID_CLAIMED_AMOUNT', message: 'Not allowed.' },
@@ -933,9 +936,11 @@ describe('ClaimLetterDetailComponent', () => {
     const lockedRowTwo = {
       success: false,
       code: 'CLAIM_LETTER_ULBS_REJECTED',
-      message: '1 selected ULB is already locked in another active claim.',
+      message: "1 selected ULB can't be claimed in the current batch: 800456.",
       errors: {
-        'ulbSelections.1.ulbId': [{ field: 'ulbId', code: 'IN_ANOTHER_CLAIM', message: 'Already in Claim Batch #2.' }],
+        'ulbSelections.1.ulbId': [
+          { field: 'ulbId', code: 'IN_ANOTHER_CLAIM', message: 'Already in Claim Letter 2 (In Progress).' },
+        ],
       },
     };
 
@@ -985,7 +990,7 @@ describe('ClaimLetterDetailComponent', () => {
       component.rows.push(createClaimUlbRowGroup(true, { ulbId: 'ulb-2', claimedAmount: 7 }));
       fixture.detectChanges();
       expect(component.refusedUlbIds().size).toBe(0);
-      expect(fixture.debugElement.queryAll(By.css('[data-cy="claim-ulb-table-ulb-error"]')).length).toBe(0);
+      expect(fixture.debugElement.queryAll(By.css('tr.table-danger[data-cy="claim-ulb-table-row"]')).length).toBe(0);
     });
 
     it('loads a large batch with one rows change, not one per row', async () => {
@@ -1018,9 +1023,7 @@ describe('ClaimLetterDetailComponent', () => {
     it('lists a known-ineligible ULB in the backend wording and offers to remove it', async () => {
       await setupWithSavedRows([{ ...SAVED_ULB_ROWS[0], eligible: false, stateGatePassed: true }]);
 
-      expect(component.rowValidationMessage()).toBe(
-        '1 selected ULB is ineligible or has an invalid claimed amount: 800123.',
-      );
+      expect(component.rowValidationMessage()).toBe("1 selected ULB can't be claimed in the current batch: 800123.");
       const button = fixture.debugElement.query(By.css('[data-cy="claim-letter-detail-remove-rejected"]'));
       expect((button.nativeElement as HTMLButtonElement).textContent?.trim()).toBe('Remove this ULB');
     });
