@@ -1,0 +1,65 @@
+@use '@angular/material' as mat;
+@use '../../styles/shared-layout' as layout;
+
+:host {
+  @include layout.form-layout;
+  @include layout.shared-mat-table;
+}
+
+// Smaller fields, so all four filters and Reset fit on one row.
+.filters {
+  @include mat.form-field-density(-2);
+}
+
+.filter-field {
+  min-width: 11rem;
+  flex: 1 1 11rem;
+}
+
+// Leaves room for the longest status label next to Reset.
+.filter-field--status {
+  min-width: 15rem;
+  flex-basis: 15rem;
+}
+
+// Compact dropdown options, as on the claim eligibility page. The panels render in the overlay, outside this host.
+::ng-deep .pmu-compact-panel {
+  --mat-option-label-text-size: 0.8rem;
+
+  .mat-mdc-option {
+    min-height: 34px;
+    padding-inline: 14px;
+  }
+}
+
+.letter-link {
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.worklist-card {
+  border: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+.select-cell {
+  width: 3rem;
+}
+
+.selection-bar {
+  background: var(--bs-success-bg-subtle, #d1e7dd);
+  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+.select-all-banner {
+  background: var(--bs-light, #f8f9fa);
+  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+}
+
+.mat-mdc-row.row-selected {
+  background: #f1f8f4;
+}

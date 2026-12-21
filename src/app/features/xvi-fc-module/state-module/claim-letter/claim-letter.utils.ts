@@ -3,6 +3,7 @@ import { joinWithAnd } from '../../common/utils/xvi-fc-text.utils';
 import {
   ClaimLetterApiErrorMap,
   ClaimLetterApiErrorResponse,
+  ClaimLetterClaimedBatch,
   ClaimLetterExemptionNote,
   ClaimLetterInstallment,
   ClaimLetterReturnedUlb,
@@ -14,14 +15,11 @@ import {
 /** Codes named in a refusal message; the rows themselves are marked one by one. */
 const MAX_NAMED_ULBS = 5;
 
-/** The backend's refusal wording: "2 selected ULBs are ineligible or have an invalid claimed amount:
- *  a, b." Past five codes, it names the first five ("..., including a, b, c, d and e."). */
-export function ineligibleUlbsMessage(identifiers: readonly string[]): string {
+/** The backend's refusal wording: "2 selected ULBs can't be claimed in the current batch: a, b." Past five
+ *  codes, it names the first five ("..., including a, b, c, d and e."). */
+export function refusedUlbsMessage(identifiers: readonly string[]): string {
   const n = identifiers.length;
-  const subject =
-    n === 1
-      ? '1 selected ULB is ineligible or has an invalid claimed amount'
-      : `${n} selected ULBs are ineligible or have an invalid claimed amount`;
+  const subject = `${n} selected ${n === 1 ? 'ULB' : 'ULBs'} can't be claimed in the current batch`;
   if (n <= MAX_NAMED_ULBS) return `${subject}: ${identifiers.join(', ')}.`;
   return `${subject}, including ${joinWithAnd(identifiers.slice(0, MAX_NAMED_ULBS))}.`;
 }
@@ -57,6 +55,14 @@ export function humanizeToken(token: string): string {
 /** The batch as the State sees it: "2", or "2-R1" for a letter built in a slot a returned letter held. */
 export function formatClaimLetterBatchLabel(batchNumber: number, resubmissionNumber: number): string {
   return resubmissionNumber > 0 ? `${batchNumber}-R${resubmissionNumber}` : String(batchNumber);
+}
+
+/** "Already in Claim Letter 2-R1 (Under Review by SO)."; the backend's own wording for a refused row. */
+export function inAnotherLetterText(claimed: ClaimLetterClaimedBatch): string {
+  if (claimed.batchNumber === null) return 'Already in another claim letter.';
+  const label = formatClaimLetterBatchLabel(claimed.batchNumber, claimed.resubmissionNumber ?? 0);
+  const status = claimed.statusLabel ? ` (${claimed.statusLabel})` : '';
+  return `Already in Claim Letter ${label}${status}.`;
 }
 
 /** A returned letter's ULBs that a new letter can start with, and how many were left out and why. */

@@ -132,7 +132,7 @@ export interface UploadDocument extends UploadDocumentDef {
   // Manual Review are blocked until this passes. Null the rest of the time.
   uploadBlockedUntil: Date | null;
   // Times a PASSED upload of this document was thrown away (removed or uploaded over). At
-  // MAX_PASSED_REPLACEMENTS the passed document is locked; a State/SO return resets it to 0.
+  // MAX_PASSED_REPLACEMENTS the passed document is locked; a State, PMU or SO return resets it to 0.
   passedReplacementsUsed: number;
 }
 
@@ -158,6 +158,8 @@ export interface BackendDecision {
   status: 'APPROVED' | 'RETURNED';
   note: string | null;
   decidedAt: string;
+  /** MOHUA when PMU or the SO made it. */
+  by?: 'STATE' | 'MOHUA';
 }
 
 // Shape returned by GET /xvi-fc/annual-account/:id/status (and by-ulb lookup)
@@ -209,6 +211,8 @@ type AnnualAccountFormStatus =
   | 'EXEMPTION_PENDING'
   | 'EXEMPTION_REJECTED'
   | 'EXEMPTED_ACKNOWLEDGED'
+  | 'RETURNED_BY_PMU'
+  | 'UNDER_REVIEW_BY_SO'
   | 'RETURNED_BY_SO';
 
 /** When state requests a form for exemption, below are the possible statuses*/
@@ -220,6 +224,7 @@ const ULB_EDITABLE_STATUSES: ReadonlySet<AnnualAccountFormStatus> = new Set([
   'IN_PROGRESS',
   'RETURNED_BY_STATE',
   'RETURNED_BY_MOHUA',
+  'RETURNED_BY_PMU',
   'RETURNED_BY_SO',
 ]);
 
@@ -229,6 +234,7 @@ const LOCKED_BANNER_MESSAGE: Readonly<Partial<Record<AnnualAccountFormStatus, st
   AWAITING_CLAIM_LETTER:
     'This section has been approved by your State DMA and is awaiting claim letter generation before moving to MoHUA.',
   UNDER_REVIEW_BY_MOHUA: 'This section has been approved by the state and is now under review by MoHUA.',
+  UNDER_REVIEW_BY_SO: 'This section has been approved by the state and is now under review by MoHUA.',
   SUBMISSION_ACKNOWLEDGED_BY_MOHUA: 'This section has been approved by MoHUA. No further changes are needed.',
   EXEMPTED_ACKNOWLEDGED: 'Your ULB has been exempted from this requirement. No submission is needed.',
   EXEMPTION_PENDING:
@@ -244,6 +250,8 @@ interface BackendStatusSection {
   documents: BackendStatusDoc[];
   stateDecision: BackendDecision | null;
   mohuaDecision: BackendDecision | null;
+  /** Set only while the section is at RETURNED_BY_PMU. */
+  returnInfo?: { note: string | null } | null;
 }
 
 interface BackendStatusResponse {
@@ -429,11 +437,18 @@ export class UploadDocumentsComponent implements OnInit, OnDestroy {
   // Note attached to the state/MoHUA decision that most recently returned this section, if any.
   private readonly sectionReturnNote = signal<string | null>(null);
 
-  // Shown when the section was just reopened (RETURNED_BY_STATE/RETURNED_BY_MOHUA/RETURNED_BY_SO) — explains why,
-  // even though the section itself is editable again at that point. The SO is part of MoHUA.
+  // Shown when the section was just reopened (returned by the State, MoHUA, PMU or the SO) — explains why,
+  // even though the section itself is editable again at that point. PMU and the SO show as MoHUA.
   readonly returnNotice = computed(() => {
     const status = this.sectionStatus();
-    if (status !== 'RETURNED_BY_STATE' && status !== 'RETURNED_BY_MOHUA' && status !== 'RETURNED_BY_SO') return null;
+    if (
+      status !== 'RETURNED_BY_STATE' &&
+      status !== 'RETURNED_BY_MOHUA' &&
+      status !== 'RETURNED_BY_PMU' &&
+      status !== 'RETURNED_BY_SO'
+    ) {
+      return null;
+    }
     const actor = status === 'RETURNED_BY_STATE' ? 'the state' : 'MoHUA';
     const note = this.sectionReturnNote();
     return note ? `Returned by ${actor}: ${note}` : `This section was returned by ${actor} for correction.`;
@@ -1130,7 +1145,9 @@ export class UploadDocumentsComponent implements OnInit, OnDestroy {
           ? sectionData.stateDecision?.note
           : sectionData?.form_status === 'RETURNED_BY_MOHUA' || sectionData?.form_status === 'RETURNED_BY_SO'
             ? sectionData.mohuaDecision?.note
-            : null) ?? null,
+            : sectionData?.form_status === 'RETURNED_BY_PMU'
+              ? sectionData.returnInfo?.note
+              : null) ?? null,
       );
       if (!sectionData?.documents?.length) return;
 

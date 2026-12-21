@@ -18,7 +18,7 @@ import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { AmountDisplayModeService } from '../../../../../../core/services/amount-display-mode.service';
 import { CLAIM_LETTER_MAX_ULBS, ClaimLetterInstallment, ClaimLetterUlbOption } from '../../claim-letter.models';
 import { ClaimLetterService } from '../../claim-letter.service';
-import { humanizeToken } from '../../claim-letter.utils';
+import { formatClaimLetterBatchLabel, humanizeToken, inAnotherLetterText } from '../../claim-letter.utils';
 
 export type ClaimLetterEligibilityFilter = 'ALL' | 'ELIGIBLE' | 'INELIGIBLE' | 'IN_OTHER_BATCH';
 
@@ -222,19 +222,16 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
     return this.selectedUlbs().has(ulbId);
   }
 
+  /** "In Letter 2-R1", or "In another letter" when the backend could not read it. */
   claimedBadgeText(option: ClaimLetterUlbOption): string {
-    return `In ${this.claimedBatchName(option)}`;
+    const claimed = option.claimedInBatch;
+    if (!claimed || claimed.batchNumber === null) return 'In another letter';
+    return `In Letter ${formatClaimLetterBatchLabel(claimed.batchNumber, claimed.resubmissionNumber ?? 0)}`;
   }
 
+  /** The table's own hover text for a refused row, so both say the same. */
   claimedTooltip(option: ClaimLetterUlbOption): string {
-    const batchNumber = option.claimedInBatch?.batchNumber;
-    return batchNumber ? `Already in Claim Batch #${batchNumber}` : 'Already in another claim batch';
-  }
-
-  /** "Batch #1", or "another batch" when the backend could not read it. */
-  private claimedBatchName(option: ClaimLetterUlbOption): string {
-    const batchNumber = option.claimedInBatch?.batchNumber;
-    return batchNumber ? `Batch #${batchNumber}` : 'another batch';
+    return option.claimedInBatch ? inAnotherLetterText(option.claimedInBatch) : '';
   }
 
   confirm(): void {

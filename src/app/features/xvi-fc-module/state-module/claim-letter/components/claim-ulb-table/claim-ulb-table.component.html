@@ -69,11 +69,11 @@
           @let rejection = rejectedRows().get(row.controls.ulbId.value ?? '');
           <tr
             [formGroup]="row"
-            [class.table-danger]="!!returned || !!rejection?.ulbId"
-            [matTooltip]="returned ? returnedTooltip(returned) : ''"
-            [matTooltipDisabled]="!returned"
+            [class.table-danger]="!!returned || !!vm.refusal"
+            [matTooltip]="returned ? returnedTooltip(returned) : (vm.refusal ?? '')"
+            [matTooltipDisabled]="!returned && !vm.refusal"
             matTooltipPosition="above"
-            [attr.tabindex]="returned ? 0 : null"
+            [attr.tabindex]="returned || vm.refusal ? 0 : null"
             data-cy="claim-ulb-table-row"
           >
             @let claimErrorText = amountErrorText(row.controls.claimedAmount, rejection);
@@ -86,16 +86,6 @@
               @if (returned) {
                 <span class="badge rounded px-1 small me-1 text-bg-danger" data-cy="claim-ulb-table-returned"
                   >Returned</span
-                >
-              }
-              @if (rejection?.ulbId; as ulbError) {
-                <span
-                  class="badge rounded px-1 small me-1 text-bg-danger"
-                  [matTooltip]="ulbError"
-                  matTooltipPosition="above"
-                  tabindex="0"
-                  data-cy="claim-ulb-table-ulb-error"
-                  >Not accepted</span
                 >
               }
               @for (badge of vm.exemptionBadges; track badge.status) {

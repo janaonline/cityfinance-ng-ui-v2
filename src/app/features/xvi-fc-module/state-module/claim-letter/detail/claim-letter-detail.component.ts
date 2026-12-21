@@ -66,7 +66,7 @@ import {
   copyReturnedLetterUlbs,
   describeEligibilitySourceLabel,
   formatClaimLetterBatchLabel,
-  ineligibleUlbsMessage,
+  refusedUlbsMessage,
   readApiError,
 } from '../claim-letter.utils';
 import { joinWithAnd } from '../../../common/utils/xvi-fc-text.utils';
@@ -584,7 +584,7 @@ export class ClaimLetterDetailComponent implements OnInit {
   readonly rowValidationMessage = computed<string | null>(() => {
     const identifiers = this.claimTable()?.invalidRowIdentifiers() ?? [];
     if (!identifiers.length) return null;
-    if (!this.stateGateFailed()) return ineligibleUlbsMessage(identifiers);
+    if (!this.stateGateFailed()) return refusedUlbsMessage(identifiers);
     return this.stateFormBanner() ? null : CLAIM_LETTER_STATE_GATE_FAILED_MESSAGE;
   });
 

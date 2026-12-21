@@ -8,6 +8,8 @@ import {
   copyReturnedLetterUlbs,
   formatClaimLetterBatchLabel,
   formatUnderReviewSuffix,
+  inAnotherLetterText,
+  refusedUlbsMessage,
   describeEligibilitySourceDescription,
   describeEligibilitySourceLabel,
   formatUlbBreakdown,
@@ -77,6 +79,38 @@ describe('formatClaimLetterBatchLabel', () => {
   it('is the batch number for a letter that is not a resubmission', () =>
     expect(formatClaimLetterBatchLabel(2, 0)).toBe('2'));
   it('adds -R<n> for a letter built after a return', () => expect(formatClaimLetterBatchLabel(2, 1)).toBe('2-R1'));
+});
+
+describe('refusedUlbsMessage', () => {
+  it('lists every code up to five, in the backend wording', () => {
+    expect(refusedUlbsMessage(['802896'])).toBe("1 selected ULB can't be claimed in the current batch: 802896.");
+    expect(refusedUlbsMessage(['802896', '802903'])).toBe(
+      "2 selected ULBs can't be claimed in the current batch: 802896, 802903.",
+    );
+  });
+
+  it('names only the first five past that', () => {
+    const codes = Array.from({ length: 300 }, (_, i) => `c${i + 1}`);
+    expect(refusedUlbsMessage(codes)).toBe(
+      "300 selected ULBs can't be claimed in the current batch, including c1, c2, c3, c4 and c5.",
+    );
+  });
+});
+
+describe('inAnotherLetterText', () => {
+  it("names the letter, with -R<n> after a return, and the State list's status", () => {
+    expect(inAnotherLetterText({ batchNumber: 2, resubmissionNumber: 0, statusLabel: 'In Progress' })).toBe(
+      'Already in Claim Letter 2 (In Progress).',
+    );
+    expect(inAnotherLetterText({ batchNumber: 1, resubmissionNumber: 1, statusLabel: 'Under Review by SO' })).toBe(
+      'Already in Claim Letter 1-R1 (Under Review by SO).',
+    );
+  });
+
+  it('stays generic when the letter could not be read', () =>
+    expect(inAnotherLetterText({ batchNumber: null, resubmissionNumber: 0, statusLabel: null })).toBe(
+      'Already in another claim letter.',
+    ));
 });
 
 describe('humanizeToken', () => {
@@ -248,7 +282,10 @@ describe('copyReturnedLetterUlbs', () => {
       [
         option('a'),
         option('b'),
-        option('c', { eligible: false, claimedInBatch: { batchNumber: 2 } }),
+        option('c', {
+          eligible: false,
+          claimedInBatch: { batchNumber: 2, resubmissionNumber: 0, statusLabel: 'In Progress' },
+        }),
         option('d', { eligible: false }),
       ],
       true,

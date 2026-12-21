@@ -32,6 +32,8 @@ const NUMERIC_TO_REVIEW_STATUS: Record<number, ReviewStatus> = {
   8: 'APPROVED_BY_STATE',
   9: 'AWAITING_CLAIM_LETTER',
   12: 'EXEMPTED', // FORM_STATUS.EXEMPTED_ACKNOWLEDGED - only ever set on SLB today
+  14: 'RETURNED_BY_PMU',
+  15: 'UNDER_REVIEW_BY_SO',
 };
 
 const REVIEW_STATUS_TO_NUMERIC: Partial<Record<ReviewStatus, number>> = {
@@ -45,6 +47,8 @@ const REVIEW_STATUS_TO_NUMERIC: Partial<Record<ReviewStatus, number>> = {
   APPROVED_BY_STATE: 8,
   AWAITING_CLAIM_LETTER: 9,
   EXEMPTED: 12,
+  RETURNED_BY_PMU: 14,
+  UNDER_REVIEW_BY_SO: 15,
 };
 
 // The dev backend may return bare objects instead of { success, data } wrappers.

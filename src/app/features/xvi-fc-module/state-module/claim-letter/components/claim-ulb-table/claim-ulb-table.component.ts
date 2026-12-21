@@ -67,6 +67,13 @@ function sameSearchFields(a: readonly ClaimUlbRowSearchFields[], b: readonly Cla
   return a.length === b.length && a.every((row, i) => row[0] === b[i][0] && row[1] === b[i][1] && row[2] === b[i][2]);
 }
 
+function sameFlags(a: readonly boolean[], b: readonly boolean[]): boolean {
+  return a.length === b.length && a.every((flag, i) => flag === b[i]);
+}
+
+/** Hover text when the table knows a row is ineligible but not why (an older response). */
+const ULB_NO_LONGER_ELIGIBLE_TEXT = 'This ULB is no longer eligible.';
+
 /** Why the last save refused a row, by field. Kept off the controls, whose set errors a re-render
  *  drops (see the detail page). */
 export interface ClaimRowRejection {
@@ -87,6 +94,11 @@ interface ClaimUlbRowViewModel {
   allocationAmount: number | null;
   /** From the saved row or picked option; never re-derived here. */
   eligible: boolean | null;
+  /** Why this ULB can't be claimed: the last save's refusal, else the known reason; null when it can. The row is red
+   *  and shows it on hover. A failed State gate is the page's banner, not a reason on every row. */
+  refusal: string | null;
+  /** A refused ULB or amount: shown first, so it can't hide on a later page. */
+  flagged: boolean;
   exemptionBadges: ClaimLetterExemptionBadge[];
   /** Saved rows only; `liveDifferencePercentage` is the typing-time preview. */
   savedDifferencePercentage: number | null;
@@ -175,8 +187,8 @@ export class ClaimUlbTableComponent {
   readonly isFinalBatch = input(false);
   /** formjson 26 switch, passed to the picker for its note's wording. */
   readonly lastLetterNeedsAllUlbs = input(true);
-  /** Rows the last save refused, by ULB id: a refused ULB shows "Not accepted", a refused amount its
-   *  message. */
+  /** Rows the last save refused, by ULB id: a refused ULB is red with its reason on hover, a refused amount shows
+   *  its message. */
   readonly rejectedRows = input<ReadonlyMap<string, ClaimRowRejection>>(new Map());
   /** ULBs the SO returned with this letter, by ULB id: the row is red and its forms and remark show on hover. */
   readonly returnedUlbs = input<ReadonlyMap<string, ClaimLetterReturnedUlb>>(new Map());
@@ -213,11 +225,20 @@ export class ClaimUlbTableComponent {
   readonly rowViewModels = computed<ClaimUlbRowViewModel[]>(() => {
     const savedByUlbId = this.savedRowsByUlbId();
     const pickedByUlbId = this.pickedUlbByUlbId();
+    const rejectedByUlbId = this.rejectedRows();
     const claimAmountEditable = this.claimAmountEditable();
 
     return this.rowValues().map((value) => {
       const saved = value.ulbId ? savedByUlbId.get(value.ulbId) : undefined;
       const picked = value.ulbId ? pickedByUlbId.get(value.ulbId) : undefined;
+      const rejection = value.ulbId ? rejectedByUlbId.get(value.ulbId) : undefined;
+      const eligible = picked?.eligible ?? saved?.eligible ?? null;
+      const stateGateFailed = !picked && saved?.stateGatePassed === false;
+      const knownReason =
+        eligible === false && !stateGateFailed
+          ? (picked?.ineligibleReasonDetail ?? saved?.ineligibleReason ?? ULB_NO_LONGER_ELIGIBLE_TEXT)
+          : null;
+      const refusal = rejection?.ulbId ?? knownReason;
 
       const allocationAmount = picked?.allocationAmount ?? saved?.allocationAmount ?? null;
       const hasLiveInputs =
@@ -228,7 +249,9 @@ export class ClaimUlbTableComponent {
         censusCode: picked?.censusCode ?? saved?.censusCode ?? null,
         sbCode: picked?.sbCode ?? saved?.sbCode ?? null,
         allocationAmount,
-        eligible: picked?.eligible ?? saved?.eligible ?? null,
+        eligible,
+        refusal,
+        flagged: !!refusal || !!rejection?.claimedAmount,
         exemptionBadges: buildExemptionBadges(picked?.exemptionNotes ?? saved?.exemptionNotes),
         savedDifferencePercentage: claimAmountEditable ? (saved?.differencePercentage ?? null) : null,
         liveDifferencePercentage: hasLiveInputs
@@ -269,10 +292,16 @@ export class ClaimUlbTableComponent {
     () => this.rowViewModels().map((vm): ClaimUlbRowSearchFields => [vm.ulbName, vm.censusCode, vm.sbCode]),
     { equal: sameSearchFields },
   );
-  /** Row indexes A-Z by ULB name. The FormArray keeps the picked order, so the payload is unaffected. */
+  /** Equal across claim-amount edits too, for the same reason. */
+  private readonly rowFlags = computed(() => this.rowViewModels().map((vm) => vm.flagged), { equal: sameFlags });
+  /** Row indexes, refused rows first, then A-Z by ULB name. The FormArray keeps the picked order, so the payload is
+   *  unaffected. */
   private readonly sortedIndexes = computed(() => {
     const fields = this.rowSearchFields();
-    return fields.map((_, i) => i).sort((a, b) => compareUlbNames(fields[a][0], fields[b][0]) || a - b);
+    const flags = this.rowFlags();
+    return fields
+      .map((_, i) => i)
+      .sort((a, b) => Number(flags[b]) - Number(flags[a]) || compareUlbNames(fields[a][0], fields[b][0]) || a - b);
   });
   /** Row indexes in display order: the search over the A-Z order. */
   readonly displayIndexes = computed(() => {
@@ -281,8 +310,11 @@ export class ClaimUlbTableComponent {
     const fields = this.rowSearchFields();
     return this.sortedIndexes().filter((i) => fields[i].some((v) => !!v && v.toLowerCase().includes(term)));
   });
-  /** Back to page 1 on a new search. */
-  readonly tablePage = linkedSignal({ source: this.tableSearch, computation: () => 1 });
+  /** Back to page 1 on a new search, and after a save refuses rows (they are listed first). */
+  readonly tablePage = linkedSignal({
+    source: () => [this.tableSearch(), this.rejectedRows()] as const,
+    computation: () => 1,
+  });
   readonly tablePageCount = computed(() =>
     Math.max(1, Math.ceil(this.displayIndexes().length / CLAIM_ULB_TABLE_PAGE_SIZE)),
   );
