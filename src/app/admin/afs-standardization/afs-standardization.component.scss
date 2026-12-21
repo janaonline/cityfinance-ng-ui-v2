@@ -1,0 +1,221 @@
+/* Sidebar, same behaviour as the AFS dashboard */
+.sideBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: clamp(20rem, 25vw, 28rem);
+  background-color: whitesmoke;
+  z-index: 20;
+  border-radius: 0 5px 5px 0;
+  transform: translateX(-100%);
+  transition: transform 250ms ease-in-out;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.sideBar_open {
+  transform: translateX(0);
+}
+
+.sidebar-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.35);
+  z-index: 15;
+  cursor: default;
+  border: none;
+  border-radius: 5px;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+}
+
+.layout {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding-bottom: 2rem;
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid #d0d7e2;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+/* Table, same look as the AFS dashboard table */
+.table-wrapper {
+  padding-bottom: 1rem;
+}
+
+mat-card {
+  width: 100%;
+}
+
+.table-container {
+  position: relative;
+  max-height: 75vh;
+  overflow: auto;
+}
+
+.table-loader-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+
+.bordered-mat-table {
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-collapse: collapse;
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell,
+  .mat-mdc-footer-cell {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+    border-right: 1px solid rgba(0, 0, 0, 0.12);
+  }
+
+  .mat-mdc-header-cell:last-child,
+  .mat-mdc-cell:last-child,
+  .mat-mdc-footer-cell:last-child {
+    border-right: none;
+  }
+
+  /* Header stays visible while the rows scroll */
+  .mat-mdc-header-cell {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 12px 14px;
+    background: #f4f6fa;
+    color: #3b4452;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+  }
+
+  .mat-mdc-cell {
+    padding: 10px 14px;
+    vertical-align: middle;
+  }
+
+  .mat-mdc-row {
+    transition: background-color 0.15s;
+  }
+
+  .mat-mdc-row:hover {
+    background: #f8faff;
+  }
+}
+/* Each row is split into a ULB half (top) and an AFS half (bottom), aligned across every column */
+.split-cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.split-half {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Only rows with an uploaded AFS PDF are split: equal-height halves so every column lines up */
+.split-cell .split-half {
+  min-height: 56px;
+}
+
+.split-half--stack {
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.split-start {
+  justify-content: flex-start;
+}
+
+.split-bottom {
+  border-top: 1px dashed rgba(0, 0, 0, 0.2);
+}
+
+.split-label {
+  min-width: 2.6rem;
+}
+
+/* Badge and icon stay on one line */
+.nowrap-cell {
+  white-space: nowrap;
+}
+
+.city-code {
+  flex: 0 0 6.5rem;
+}
+
+/* Same width for the ULB / AFS labels so their icons and counts line up */
+.pdf-label {
+  display: inline-block;
+  min-width: 2.75rem;
+}
+
+.city-code {
+  min-width: 3.5rem;
+}
+
+.badge {
+  font-weight: 500;
+}
+
+/* Per-statement chips */
+.doc-chip {
+  min-width: 2.75rem;
+}
+
+.status-digitized {
+  background-color: #198754;
+}
+
+.status-queued,
+.status-processing {
+  background-color: #b58105;
+}
+
+.status-failed {
+  background-color: #dc3545;
+}
+
+.status-not-digitized,
+.status-missing {
+  background-color: #6c757d;
+}
+
+.status-missing {
+  opacity: 0.55;
+}
+
+/* Overall standardization status */
+.overall-eligible {
+  background-color: #198754;
+}
+
+.overall-not-eligible {
+  background-color: #6c757d;
+}
