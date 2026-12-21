@@ -1,16 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { UtilityService } from '../../../../core/services/utility.service';
+import { FieldConfig } from '../../../../shared/dynamic-form/field.interface';
 import { ConfirmDialogService } from '../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
 import { MohuaUlbFormsService } from '../../mohua-module/ulb-detail/mohua-ulb-forms.service';
-import { UlbFormsData } from '../../mohua-module/ulb-detail/ulb-detail.models';
+import { BankAccountRecord, UlbFormsData } from '../../mohua-module/ulb-detail/ulb-detail.models';
+import { UploadDocumentDef } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.component';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { PmuUlbReview, PmuUlbReviewForm } from '../pmu-ulb-forms.models';
 import { PmuUlbFormsService } from '../pmu-ulb-forms.service';
@@ -216,6 +218,128 @@ describe('UlbFormReviewComponent', () => {
     expect(fixture.nativeElement.querySelector('.approval-banner-next')?.textContent).toContain('Next:');
     await component.undo();
     expect(act).toHaveBeenCalledOnceWith('undo', 30, 'f30', { expectedStatus: FORM_STATUS.RETURNED_BY_PMU });
+  });
+
+  const openTab = (key: string) => {
+    component.selectTab(component.tabs.find((t) => t.key === key)!);
+    fixture.detectChanges();
+  };
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  it("shows a retry, not an empty form, when the SLB didn't load", async () => {
+    await setup(aaForm(), { ...contents(), slb: { data: null, failed: true } });
+    openTab('SLB');
+
+    expect(text()).toContain('Could not load this form.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-slb-review')).toBeNull();
+  });
+
+  it("says so when the ULB hasn't submitted its SLB", async () => {
+    await setup(aaForm());
+    openTab('SLB');
+
+    expect(text()).toContain("This ULB hasn't submitted this form yet.");
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-slb-review')).toBeNull();
+  });
+
+  describe('PFMS', () => {
+    const bank = {
+      agencyUniqueId: 'AGY123',
+      agencyName: '',
+      ifscCode: 'SBIN0000001',
+      bankDetails: { name: 'SBI', branch: 'Agra', city: 'Agra' },
+      accountNumberMasked: 'XXXX1234',
+      proofFile: { originalName: 'proof.pdf', fileUrl: 'https://x/proof.pdf' },
+      currentFormStatus: FORM_STATUS.APPROVED_BY_STATE,
+      currentFormStatusLabel: 'Approved by State',
+      stateDecision: null,
+      mohuaDecision: null,
+    } as BankAccountRecord;
+    const field = (key: string, label: string, column: string) => ({ key, label, column }) as unknown as FieldConfig;
+    const bankConfig = {
+      data: {
+        meta: {},
+        data: [
+          field('agencyUniqueId', 'Agency Unique ID', 'start'),
+          field('agencyName', 'Agency Name', 'start'),
+          field('ifscCode', 'IFSC Code', 'end'),
+        ],
+      },
+      failed: false,
+    };
+
+    it('shows the agency details the ULB submitted, labelled from formjson', async () => {
+      await setup(aaForm(), { ...contents(), bank: { data: bank, failed: false }, bankConfig });
+      openTab('PFMS');
+
+      const rows = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('[data-cy="pmu-ulb-pfms-agency-row"]'),
+      ).map((r) => [
+        r.querySelector('.pfms-detail-label')?.textContent?.trim(),
+        r.querySelector('.pfms-detail-value')?.textContent?.trim(),
+      ]);
+      expect(rows).toEqual([
+        ['Agency Unique ID', 'AGY123'],
+        ['Agency Name', 'Not provided yet'],
+      ]);
+    });
+
+    it("offers a retry when the PFMS labels didn't load", async () => {
+      await setup(aaForm(), {
+        ...contents(),
+        bank: { data: bank, failed: false },
+        bankConfig: { data: null, failed: true },
+      });
+      openTab('PFMS');
+
+      expect(component.contentFailed()).toBeTrue();
+      expect(text()).toContain('Could not load this form.');
+    });
+  });
+
+  it('keeps the closed return box out of the tab order', async () => {
+    await setup(aaForm());
+    const box = () => (fixture.nativeElement as HTMLElement).querySelector('[data-cy="pmu-ulb-return-box"]')!;
+    expect(box().hasAttribute('inert')).toBeTrue();
+
+    component.startReturn();
+    fixture.detectChanges();
+    expect(box().hasAttribute('inert')).toBeFalse();
+  });
+
+  it('shows a document the State is exempt from as exempted, and never offers it for re-upload', async () => {
+    const data = contents();
+    const config = data.auditedConfig.data!;
+    const documents = [config.documents[0], { ...config.documents[1], exempted: true } as UploadDocumentDef];
+    await setup(aaForm(), { ...data, auditedConfig: { data: { ...config, documents }, failed: false } });
+
+    const exempted = component.docRows()[1];
+    expect(exempted.exempted).toBeTrue();
+    expect(exempted.uploadedAt).toBeNull();
+    expect(component.pickableDocs().map((d) => d.docId)).toEqual(['bs']);
+    const exemptedRow = (fixture.nativeElement as HTMLElement).querySelectorAll('.doc-row')[1];
+    expect(exemptedRow.textContent).toContain('Exempted by request');
+    expect(exemptedRow.textContent).not.toContain('Not uploaded');
+    expect(exemptedRow.querySelector('.view-pdf-btn')).toBeNull();
+  });
+
+  it("reads the Provisional history from the Provisional section when the Audited one didn't load", async () => {
+    const data = contents();
+    await setup(aaForm(), {
+      ...data,
+      audited: { data: null, failed: true },
+      unaudited: { data: { ...data.audited.data!, annualAccountId: 'aa1' }, failed: false },
+    });
+    openTab('unauditedData');
+
+    const done = component.toggleHistory();
+    const req = TestBed.inject(HttpTestingController).expectOne((r) =>
+      r.url.endsWith('annual-account/aa1/logs?section=unauditedData'),
+    );
+    req.flush([]);
+    await done;
+
+    expect(component.history().loaded).toBeTrue();
   });
 
   it('reloads after a 409, so the page shows what the form is now', async () => {

@@ -304,6 +304,65 @@ describe('ReviewUlbSubmissionsComponent', () => {
     expect(component.selectedCount()).toBe(0);
   });
 
+  it('sends the selection the confirmation showed', async () => {
+    await setup(worklist());
+    component.toggleRow(component.rows()[0]);
+    confirm.and.callFake(() => {
+      component.toggleRow(component.rows()[1]);
+      return of(true);
+    });
+
+    await component.approveSelected();
+
+    expect(bulkApprove.calls.mostRecent().args[0].ids).toEqual(['a']);
+  });
+
+  it('sends nothing when the selection is cleared while the confirmation is open (a search landing)', async () => {
+    await setup(worklist());
+    const snackbar = spyOn(TestBed.inject(UtilityService), 'triggerSnackbar');
+    component.toggleRow(component.rows()[0]);
+    confirm.and.callFake(() => {
+      component.clearSelection();
+      return of(true);
+    });
+
+    await component.approveSelected();
+
+    expect(bulkApprove).not.toHaveBeenCalled();
+    expect(snackbar).toHaveBeenCalledWith(
+      'The list changed while you were confirming. Nothing was approved; check your selection and try again.',
+      'snackbar-danger',
+    );
+  });
+
+  it('starts a new read time once every tick was removed', async () => {
+    const later = '2026-12-17T06:00:00.000Z';
+    await setup(worklist());
+    component.toggleRow(component.rows()[0]);
+    component.toggleRow(component.rows()[0]);
+    getWorklist.and.returnValue(of(worklist({ asOf: later })));
+    component.loadWorklist(1);
+    component.toggleRow(component.rows()[1]);
+
+    await component.approveSelected();
+
+    expect(bulkApprove.calls.mostRecent().args[0].listedAt).toBe(later);
+  });
+
+  it('starts a new read time after unticking the whole page too', async () => {
+    const later = '2026-12-17T06:00:00.000Z';
+    await setup(worklist());
+    component.togglePage();
+    component.togglePage();
+    getWorklist.and.returnValue(of(worklist({ asOf: later })));
+    component.loadWorklist(1);
+    component.toggleRow(component.rows()[0]);
+
+    await component.approveSelected();
+
+    expect(bulkApprove.calls.mostRecent().args[0].listedAt).toBe(later);
+  });
+
   it('sends the read time of the list the selection began on, not of a later reload', async () => {
     await setup(worklist());
     component.toggleRow(component.rows()[0]);
@@ -329,9 +388,55 @@ describe('ReviewUlbSubmissionsComponent', () => {
   });
 
   it('moves back to the last page when approving emptied the one shown', async () => {
-    await setup(worklist({ rows: [], total: 12, page: 3 }));
+    await setup(worklist());
+    getWorklist.calls.reset();
+    getWorklist.and.returnValues(
+      of(worklist({ rows: [], total: 12, page: 3 })),
+      of(worklist({ rows: [row('k')], total: 12, page: 2 })),
+    );
 
-    expect(getWorklist.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ page: 2 }));
+    component.loadWorklist(3);
+
+    expect(getWorklist).toHaveBeenCalledTimes(2);
+    expect(getWorklist.calls.argsFor(1)[1]).toEqual(jasmine.objectContaining({ page: 2 }));
+    expect(component.page()).toBe(2);
+    expect(component.rows().map((r) => r.id)).toEqual(['k']);
+    expect(component.isTableLoading()).toBeFalse();
+  });
+
+  it('moves back once only, even if the last page comes back empty too', async () => {
+    await setup(worklist());
+    getWorklist.calls.reset();
+    getWorklist.and.returnValue(of(worklist({ rows: [], total: 12, page: 3 })));
+
+    component.loadWorklist(3);
+
+    expect(getWorklist).toHaveBeenCalledTimes(2);
+    expect(component.isTableLoading()).toBeFalse();
+  });
+
+  it('drops the previous rows and selection when a load fails, and offers a retry', async () => {
+    await setup(worklist());
+    component.toggleRow(component.rows()[0]);
+    getWorklist.and.returnValue(throwError(() => new Error('down')));
+
+    component.loadWorklist(1);
+    fixture.detectChanges();
+
+    expect(component.rows()).toEqual([]);
+    expect(component.summaryCards()).toEqual([]);
+    expect(component.selectedCount()).toBe(0);
+    expect(component.displayedColumns()).not.toContain('select');
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.textContent).not.toContain('No submissions found');
+    const retry = page.querySelector<HTMLButtonElement>('[data-cy="pmu-ulb-worklist-load-failed"] button');
+
+    getWorklist.and.returnValue(of(worklist()));
+    retry!.click();
+    fixture.detectChanges();
+
+    expect(component.loadFailed()).toBeFalse();
+    expect(component.rows().length).toBe(3);
   });
 
   it('"select all matching" sends the filters and the rows unticked since, never the ids', async () => {
