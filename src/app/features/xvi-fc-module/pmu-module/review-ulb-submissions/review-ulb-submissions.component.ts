@@ -155,6 +155,10 @@ export class ReviewUlbSubmissionsComponent {
   /** The list's `asOf` when the selection began; bulk approve skips forms the State approved after it. */
   private readonly listAsOf = signal<string | null>(null);
   private readonly selectionListedAt = signal<string | null>(null);
+  /** Bumped whenever the selection is cleared, so an approval confirmed after that sends nothing. */
+  private selectionVersion = 0;
+  /** The last list load failed: the table shows a retry, never the previous scope's rows. */
+  readonly loadFailed = signal(false);
 
   readonly displayedColumns = computed(() => [
     ...(this.canApprove() ? ['select'] : []),
@@ -324,9 +328,10 @@ export class ReviewUlbSubmissionsComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          // Approving the whole last page leaves it empty: show the new last page instead.
+          // Approving the whole last page leaves it empty: show the new last page instead. Compared with the page
+          // asked for, so the retry can't retry again.
           const lastPage = Math.max(1, Math.ceil(res.total / res.limit));
-          if (!res.rows.length && res.page > lastPage) {
+          if (!res.rows.length && page > lastPage) {
             this.loadWorklist(lastPage, limit, sort);
             return;
           }
@@ -337,11 +342,20 @@ export class ReviewUlbSubmissionsComponent {
           this.limit.set(res.limit);
           this.summary.set(res.summary);
           this.canApprove.set(res.canApprove);
+          this.loadFailed.set(false);
           this.isSummaryLoading.set(false);
           this.isPageLoading.set(false);
           this.isTableLoading.set(false);
         },
         error: () => {
+          // The title already names the new form or filters: drop the old rows so none can be approved under it.
+          this.rows.set([]);
+          this.total.set(0);
+          this.summary.set(null);
+          this.canApprove.set(false);
+          this.listAsOf.set(null);
+          this.clearSelection();
+          this.loadFailed.set(true);
           this.isPageLoading.set(false);
           this.isTableLoading.set(false);
           this.isSummaryLoading.set(false);
@@ -435,6 +449,7 @@ export class ReviewUlbSubmissionsComponent {
   }
 
   clearSelection(): void {
+    this.selectionVersion++;
     this.selectionListedAt.set(null);
     this.selectAll.set(false);
     this.tickedIds.set(new Set());
@@ -466,6 +481,21 @@ export class ReviewUlbSubmissionsComponent {
       return;
     }
 
+    // Built before the confirmation: the debounced search can still land while it is open.
+    const body: PmuUlbBulkApproveRequest = this.selectAll()
+      ? {
+          formId: form.formId,
+          yearId,
+          listedAt,
+          selectAllMatching: {
+            stateId: this.selectedStateId() ?? undefined,
+            search: this.search().trim() || undefined,
+          },
+          excludeIds: [...this.excludedIds()],
+        }
+      : { formId: form.formId, yearId, listedAt, ids: [...this.tickedIds()] };
+    const version = this.selectionVersion;
+
     const confirmed = await firstValueFrom(
       this.confirmDialog.confirm(
         {
@@ -483,19 +513,13 @@ export class ReviewUlbSubmissionsComponent {
       ),
     );
     if (!confirmed) return;
-
-    const body: PmuUlbBulkApproveRequest = this.selectAll()
-      ? {
-          formId: form.formId,
-          yearId,
-          listedAt,
-          selectAllMatching: {
-            stateId: this.selectedStateId() ?? undefined,
-            search: this.search().trim() || undefined,
-          },
-          excludeIds: [...this.excludedIds()],
-        }
-      : { formId: form.formId, yearId, listedAt, ids: [...this.tickedIds()] };
+    if (version !== this.selectionVersion) {
+      this.utilityService.triggerSnackbar(
+        'The list changed while you were confirming. Nothing was approved; check your selection and try again.',
+        'snackbar-danger',
+      );
+      return;
+    }
 
     this.isApproving.set(true);
     try {
@@ -529,8 +553,10 @@ export class ReviewUlbSubmissionsComponent {
     return search ? `${state}, search "${search}"` : state;
   }
 
+  /** A selection starts when nothing is ticked, also after every tick was removed; it then keeps its time across pages. */
   private markSelectionStart(): void {
-    if (this.selectionListedAt() === null) this.selectionListedAt.set(this.listAsOf());
+    const empty = !this.selectAll() && this.tickedIds().size === 0;
+    if (this.selectionListedAt() === null || empty) this.selectionListedAt.set(this.listAsOf());
   }
 
   onReview(row: PmuUlbWorklistRow): void {

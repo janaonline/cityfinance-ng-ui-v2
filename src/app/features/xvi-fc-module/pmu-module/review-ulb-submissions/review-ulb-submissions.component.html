@@ -146,6 +146,13 @@
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
                 <span class="small text-secondary">Loading submissions…</span>
               </div>
+            } @else if (loadFailed()) {
+              <div class="text-center py-5" role="alert" data-cy="pmu-ulb-worklist-load-failed">
+                <p class="text-danger mb-2">
+                  <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Couldn't load the submissions.
+                </p>
+                <button type="button" matButton="outlined" (click)="loadWorklist(page())">Try again</button>
+              </div>
             } @else if (!rows().length) {
               <p class="text-center text-secondary py-5 mb-0">No submissions found for the selected filters.</p>
             } @else {
