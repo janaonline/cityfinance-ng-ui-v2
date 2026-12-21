@@ -120,6 +120,8 @@ interface BankAccountData {
   agencyName?: string;
   slsCode?: string;
   ifscCode: string;
+  /** False when the IFSC was not in the bank list and the ULB typed the bank details itself. */
+  ifscVerified?: boolean;
   bankDetails: { name: string; branch: string; address: string; city: string; state?: string; micr: string | null };
   accountNumberMasked: string;
   accountNumberLast4: string;
