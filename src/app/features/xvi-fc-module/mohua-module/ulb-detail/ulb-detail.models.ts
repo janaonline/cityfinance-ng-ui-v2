@@ -55,6 +55,8 @@ export interface BankAccountRecord {
   agencyName?: string;
   slsCode?: string;
   ifscCode: string;
+  /** False when the IFSC was not in the bank list and the ULB typed the bank details itself. */
+  ifscVerified?: boolean;
   bankDetails: { name: string; branch: string; address?: string; city: string; state?: string };
   accountNumberMasked: string;
   proofFile: { originalName: string; fileUrl: string | null };

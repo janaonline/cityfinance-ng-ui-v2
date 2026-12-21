@@ -103,12 +103,35 @@
       <p class="field-hint small text-muted mb-3">{{ item.hintText }}</p>
       }
       @if (item.key === 'ifscCode') {
+      @if (isIfscLookupLoading()) {
+      <div class="d-flex align-items-center gap-2 text-muted small mb-3" role="status" aria-live="polite">
+        <span class="spinner-border spinner-border-sm flex-shrink-0" aria-hidden="true"></span>
+        Looking up the bank details...
+      </div>
+      }
+      @if (manualBankFields().length) {
+      <div class="alert alert-warning py-2 px-3 small mb-3" role="status" aria-live="polite">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+        We couldn't find this IFSC in the bank list. It may be a new branch. Check it against your cancelled
+        cheque and enter the bank details below. Your State DMA will verify them against the proof.
+      </div>
+      @for (bankField of manualBankFields(); track bankField.key) {
+      <app-dynamic-form class="d-block mb-3" [field]="bankField" [group]="form" mode="edit"></app-dynamic-form>
+      }
+      }
       @if (bankDetailsSummary(); as bank) {
       <div class="bank-details rounded-2 p-3 mb-3" role="status" aria-live="polite">
         <div class="bank-details__name d-flex align-items-center gap-2 mb-2">
+          @if (manualBankEntry()) {
+          <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
+          } @else {
           <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+          }
           <span>{{ bank.name }}</span>
         </div>
+        @if (manualBankEntry()) {
+        <p class="small text-muted mb-2">IFSC not found in the bank list. These details were entered by the ULB.</p>
+        }
         <p class="small mb-1"><strong>Branch:</strong> {{ bank.branch }}</p>
         <p class="small mb-1"><strong>Address:</strong> {{ bank.address }}</p>
         <p class="small mb-1"><strong>City:</strong> {{ bank.city }}</p>
