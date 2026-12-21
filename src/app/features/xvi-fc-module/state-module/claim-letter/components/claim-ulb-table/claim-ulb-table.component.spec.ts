@@ -6,7 +6,12 @@ import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { ClaimLetterUlbOption, ClaimLetterUlbRow } from '../../claim-letter.models';
 import { ClaimLetterUlbPickerDialogComponent } from '../ulb-picker-dialog/claim-letter-ulb-picker-dialog.component';
-import { ClaimUlbRowGroup, ClaimUlbTableComponent, createClaimUlbRowGroup } from './claim-ulb-table.component';
+import {
+  ClaimRowRejection,
+  ClaimUlbRowGroup,
+  ClaimUlbTableComponent,
+  createClaimUlbRowGroup,
+} from './claim-ulb-table.component';
 
 const ULB_OPTIONS: ClaimLetterUlbOption[] = [
   {
@@ -169,12 +174,58 @@ describe('ClaimUlbTableComponent', () => {
       );
     });
 
-    it('marks a ULB the last save refused light red too', () => {
-      fixture.componentRef.setInput('rejectedRows', new Map([[second.ulbId, { ulbId: 'Already in Claim Batch #2.' }]]));
+    it('marks a ULB the last save refused light red, with its reason on hover anywhere on the row', () => {
+      fixture.componentRef.setInput(
+        'rejectedRows',
+        new Map([[second.ulbId, { ulbId: 'Already in Claim Letter 2 (In Progress).' }]]),
+      );
       fixture.detectChanges();
 
+      const refused = rowFor('Sample Municipal Council');
       expect(isRed('Sample Municipal Council')).toBeTrue();
+      expect(refused.attributes['tabindex']).toBe('0');
+      expect(refused.injector.get(MatTooltip).message).toBe('Already in Claim Letter 2 (In Progress).');
+      expect(refused.injector.get(MatTooltip).disabled).toBeFalse();
+      // The red row and its hover say it all; no pill.
+      expect(refused.query(By.css('.badge.text-bg-danger'))).toBeNull();
       expect(isRed('Sample Municipal Corporation')).toBeFalse();
+    });
+  });
+
+  describe('rows already known to be ineligible', () => {
+    const reopen = (second: Partial<ClaimLetterUlbRow>) => {
+      const savedRows: ClaimLetterUlbRow[] = [
+        SAVED_ROWS[0],
+        { ...SAVED_ROWS[0], ulbId: ULB_OPTIONS[1].ulbId, ulbName: ULB_OPTIONS[1].ulbName, ...second },
+      ];
+      setupWithRows(
+        savedRows.map((row) => createClaimUlbRowGroup(true, { ulbId: row.ulbId, claimedAmount: row.claimAmount })),
+        { savedRows },
+      );
+    };
+    const rowAt = (i: number) => fixture.debugElement.queryAll(By.css('tr[data-cy="claim-ulb-table-row"]'))[i];
+
+    it("marks a reopened draft's ineligible ULB red before any save, first, with the backend reason", () => {
+      reopen({ eligible: false, stateGatePassed: true, ineligibleReason: 'Audited Accounts under review by MoHUA.' });
+
+      // "Sample Municipal Council" sorts after "...Corporation" A-Z, but a refused row comes first.
+      const first = rowAt(0);
+      expect((first.nativeElement as HTMLElement).textContent).toContain('Sample Municipal Council');
+      expect((first.nativeElement as HTMLElement).classList.contains('table-danger')).toBeTrue();
+      expect(first.injector.get(MatTooltip).message).toBe('Audited Accounts under review by MoHUA.');
+      expect((rowAt(1).nativeElement as HTMLElement).classList.contains('table-danger')).toBeFalse();
+    });
+
+    it('falls back to a plain reason when the response has none', () => {
+      reopen({ eligible: false, stateGatePassed: true });
+      expect(rowAt(0).injector.get(MatTooltip).message).toBe('This ULB is no longer eligible.');
+    });
+
+    it('leaves the rows alone when the State gate fails; the page banner covers that', () => {
+      reopen({ eligible: false, stateGatePassed: false, ineligibleReason: null });
+      const red = fixture.debugElement.queryAll(By.css('tr.table-danger'));
+      expect(red.length).toBe(0);
+      expect(component.rowViewModels().every((vm) => vm.refusal === null)).toBeTrue();
     });
   });
 
@@ -742,26 +793,42 @@ describe('ClaimUlbTableComponent', () => {
       expect(component.ineligibleUlbIds()).toEqual([pickedOption(2).ulbId]);
     });
 
-    it('marks a row whose ULB the server refused, and keeps the mark across pages', () => {
-      const picked = addPicked(60);
+    it('lists the rows a save refused first and goes back to page 1, so none hides on a later page', () => {
+      const picked = addPicked(60); // picked[0] is ULB 059, picked[1] ULB 058: both A-Z on page 2
+      component.goToTablePage(2);
+      fixture.detectChanges();
+
       fixture.componentRef.setInput(
         'rejectedRows',
-        new Map([[picked[0].ulbId, { ulbId: 'Already in Claim Batch #2.' }]]),
+        new Map<string, ClaimRowRejection>([
+          [picked[0].ulbId, { ulbId: 'Already in Claim Letter 2 (In Progress).' }],
+          [picked[1].ulbId, { claimedAmount: { message: 'Not allowed.', sentAmount: 1 } }],
+        ]),
       );
       fixture.detectChanges();
 
-      const badges = () => fixture.debugElement.queryAll(By.css('[data-cy="claim-ulb-table-ulb-error"]'));
-      expect(badges().length).toBe(0); // ULB 059 sorts onto page 2
+      expect(component.currentTablePage()).toBe(1);
+      const names = domRows().map((tr) => (tr.nativeElement as HTMLElement).textContent ?? '');
+      expect(names[0]).toContain('ULB 058');
+      expect(names[1]).toContain('ULB 059');
+      expect(names[2]).toContain('ULB 000');
+      const red = domRows().filter((tr) => (tr.nativeElement as HTMLElement).classList.contains('table-danger'));
+      expect(red.length).toBe(1); // the refused ULB; a refused amount shows its message instead
+    });
 
-      component.goToTablePage(2);
+    it('keeps the order while a claim amount is typed', () => {
+      const picked = addPicked(3);
+      fixture.componentRef.setInput(
+        'rejectedRows',
+        new Map<string, ClaimRowRejection>([[picked[0].ulbId, { ulbId: 'This ULB is no longer active.' }]]),
+      );
       fixture.detectChanges();
-      component.goToTablePage(1);
-      fixture.detectChanges();
-      component.goToTablePage(2);
+      const before = component.displayIndexes();
+
+      rows.at(1).controls.claimedAmount.setValue(12345);
       fixture.detectChanges();
 
-      expect(badges().length).toBe(1);
-      expect((badges()[0].nativeElement as HTMLElement).textContent?.trim()).toBe('Not accepted');
+      expect(component.displayIndexes()).toBe(before);
     });
 
     it('adds nothing while a save is in flight', () => {

@@ -1,5 +1,5 @@
 import { animate, style, transition, trigger } from '@angular/animations';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,6 +17,8 @@ import { MohuaUlbFormsService } from '../../mohua-module/ulb-detail/mohua-ulb-fo
 import { ProcessingStatus, UlbFormsData } from '../../mohua-module/ulb-detail/ulb-detail.models';
 import { PageErrorStateComponent } from '../../shared/page-error-state/page-error-state.component';
 import { SlbReviewComponent } from '../../state-module/ulb-submissions/slb-review/slb-review.component';
+import type { UploadDocumentDef } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.component';
+import { pfmsAgencyRows } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/pfms-agency-rows.util';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { extractFormLevelErrorMessage, isLongSnackbarMessage } from '../pmu-review.utils';
 import {
@@ -51,7 +53,13 @@ interface DocRow {
   uploadedAt: Date | null;
   decision: { status: 'APPROVED' | 'RETURNED'; note: string | null; by: 'STATE' | 'MOHUA' } | null;
   wasReuploaded: boolean;
+  /** The State is exempt from this document: no upload, status or decision. */
+  exempted: boolean;
 }
+
+/** TS-1398's flag; typed here because it is not on this branch's `UploadDocumentDef` yet (development and staging
+ *  have it). */
+type DocumentDef = UploadDocumentDef & { exempted?: boolean };
 
 interface LogEntry {
   action: string;
@@ -100,6 +108,7 @@ const TAB_SLIDE = trigger('tabSlide', [
   standalone: true,
   imports: [
     DatePipe,
+    NgTemplateOutlet,
     MatButtonModule,
     MatCheckboxModule,
     MatTooltipModule,
@@ -203,7 +212,21 @@ export class UlbFormReviewComponent {
 
     if (this.isAnnual()) {
       const section = (this.activeTab() === 'auditedData' ? contents.audited : contents.unaudited).data?.data;
-      return (this.annualConfig()?.documents ?? []).map((def) => {
+      return (this.annualConfig()?.documents ?? []).map((def: DocumentDef) => {
+        if (def.exempted === true) {
+          return {
+            docId: def.id,
+            title: def.title,
+            required: false,
+            processingStatus: 'NOT_STARTED',
+            fileName: null,
+            fileUrl: null,
+            uploadedAt: null,
+            decision: null,
+            wasReuploaded: false,
+            exempted: true,
+          };
+        }
         const doc = section?.documents.find((d) => d.docId === def.id);
         const uploadedAt = doc?.currentUpload?.uploadedAt ? new Date(doc.currentUpload.uploadedAt) : null;
         const raw = doc?.stateDecision ?? null;
@@ -219,6 +242,7 @@ export class UlbFormReviewComponent {
           uploadedAt,
           decision: raw && !stale ? { status: raw.status, note: raw.note, by: raw.by ?? 'STATE' } : null,
           wasReuploaded: stale,
+          exempted: false,
         };
       });
     }
@@ -234,6 +258,7 @@ export class UlbFormReviewComponent {
         uploadedAt: doc.currentUpload?.uploadedAt ? new Date(doc.currentUpload.uploadedAt) : null,
         decision: null,
         wasReuploaded: false,
+        exempted: false,
       }));
     }
     return [];
@@ -242,7 +267,7 @@ export class UlbFormReviewComponent {
   /** AFS/PFS documents a return may re-open, with their titles. */
   readonly pickableDocs = computed(() => {
     const pickable = new Set(this.activeForm()?.pickableDocIds ?? []);
-    return this.docRows().filter((row) => pickable.has(row.docId));
+    return this.docRows().filter((row) => !row.exempted && pickable.has(row.docId));
   });
 
   readonly needsDocPicks = computed(() => this.isAnnual() && this.pickableDocs().length > 0);
@@ -254,6 +279,8 @@ export class UlbFormReviewComponent {
   });
 
   readonly bank = computed(() => this.contents()?.bank.data ?? null);
+  /** The PFMS agency details, labelled from formjson 33, as on MoHUA's ULB page. */
+  readonly bankAgencyRows = computed(() => pfmsAgencyRows(this.contents()?.bankConfig.data?.data, this.bank()));
   readonly slb = computed(() => this.contents()?.slb.data ?? null);
 
   /** The active tab's own content call failed: never decide on a form PMU couldn't see. */
@@ -266,7 +293,7 @@ export class UlbFormReviewComponent {
       case 'unauditedData':
         return contents.unaudited.failed || contents.provisionalConfig.failed;
       case 'PFMS':
-        return contents.bank.failed;
+        return contents.bank.failed || contents.bankConfig.failed;
       case 'DUR':
         return contents.dur.failed;
       case 'SLB':
@@ -380,7 +407,11 @@ export class UlbFormReviewComponent {
   private historyUrl(): string | null {
     const tab = this.activeTab();
     if (tab === 'auditedData' || tab === 'unauditedData') {
-      const id = this.contents()?.audited.data?.annualAccountId;
+      // Both sections carry the same anchor id; the active one first, as the other's load may have failed.
+      const contents = this.contents();
+      const [active, other] =
+        tab === 'auditedData' ? [contents?.audited, contents?.unaudited] : [contents?.unaudited, contents?.audited];
+      const id = active?.data?.annualAccountId ?? other?.data?.annualAccountId;
       return id ? `${API}annual-account/${id}/logs?section=${tab}` : null;
     }
     const id = this.activeForm()?.id;

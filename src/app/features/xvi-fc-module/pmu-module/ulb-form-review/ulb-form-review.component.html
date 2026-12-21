@@ -45,7 +45,13 @@
           <p class="text-secondary small mb-3">
             Service Level Benchmarks are not reviewed by PMU yet; shown read-only.
           </p>
-          <app-slb-review [data]="slb()" />
+          @if (contentFailed()) {
+            <ng-container *ngTemplateOutlet="formFailed" />
+          } @else if (!hasRecord()) {
+            <ng-container *ngTemplateOutlet="formMissing" />
+          } @else {
+            <app-slb-review [data]="slb()" />
+          }
         } @else {
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div class="d-flex flex-wrap align-items-center gap-2">
@@ -121,17 +127,20 @@
           }
 
           @if (contentFailed()) {
-            <div class="py-4 text-center" role="alert">
-              <p class="text-danger mb-2">
-                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Could not load this form.
-              </p>
-              <button mat-stroked-button type="button" (click)="load()">Try again</button>
-            </div>
+            <ng-container *ngTemplateOutlet="formFailed" />
           } @else if (!hasRecord()) {
-            <p class="text-secondary py-4 mb-0 text-center">This ULB hasn't submitted this form yet.</p>
+            <ng-container *ngTemplateOutlet="formMissing" />
           } @else if (activeTab() === 'PFMS') {
             @if (bank(); as bank) {
               <div class="pfms-details-panel mb-3">
+                @for (row of bankAgencyRows(); track row.key) {
+                  <div class="pfms-detail-row" data-cy="pmu-ulb-pfms-agency-row">
+                    <span class="pfms-detail-label">{{ row.label }}</span>
+                    <span class="pfms-detail-value" [class.text-secondary]="!row.value">{{
+                      row.value || 'Not provided yet'
+                    }}</span>
+                  </div>
+                }
                 <div class="pfms-detail-row">
                   <span class="pfms-detail-label">Bank Name</span>
                   <span class="pfms-detail-value">{{ bank.bankDetails.name }}</span>
@@ -174,11 +183,13 @@
                     <div>
                       <p class="doc-title fw-semibold mb-0">
                         {{ row.title }}
-                        @if (!row.required) {
+                        @if (!row.required && !row.exempted) {
                           <span class="optional-badge ms-1">Optional</span>
                         }
                       </p>
-                      @if (row.uploadedAt) {
+                      @if (row.exempted) {
+                        <p class="doc-date text-secondary small mb-0">The State has an exemption for this document</p>
+                      } @else if (row.uploadedAt) {
                         <p class="doc-date text-secondary small mb-0">
                           Uploaded on: {{ row.uploadedAt | date: 'mediumDate' }}
                         </p>
@@ -188,7 +199,11 @@
                     </div>
 
                     <div class="d-flex align-items-center gap-3 doc-row-controls">
-                      @if (row.decision?.status === 'APPROVED') {
+                      @if (row.exempted) {
+                        <span class="badge rounded-pill doc-status-badge passed-badge" data-cy="pmu-ulb-doc-exempted"
+                          >Exempted by request</span
+                        >
+                      } @else if (row.decision?.status === 'APPROVED') {
                         <span class="badge rounded-pill doc-status-badge passed-badge">Approved</span>
                       } @else if (row.decision?.status === 'RETURNED') {
                         <span class="badge rounded-pill doc-status-badge failed-badge">Returned</span>
@@ -209,15 +224,17 @@
                           <i class="bi bi-arrow-repeat me-1"></i>Re-uploaded
                         </span>
                       }
-                      <button
-                        type="button"
-                        matButton="outlined"
-                        class="view-pdf-btn"
-                        [disabled]="!row.fileUrl"
-                        (click)="viewFile(row.fileUrl)"
-                      >
-                        <i class="bi bi-eye me-1"></i>View PDF
-                      </button>
+                      @if (!row.exempted) {
+                        <button
+                          type="button"
+                          matButton="outlined"
+                          class="view-pdf-btn"
+                          [disabled]="!row.fileUrl"
+                          (click)="viewFile(row.fileUrl)"
+                        >
+                          <i class="bi bi-eye me-1"></i>View PDF
+                        </button>
+                      }
                     </div>
                   </div>
                   @if (row.decision?.status === 'RETURNED' && row.decision?.note) {
@@ -241,7 +258,13 @@
             </p>
           }
 
-          <div class="return-box-wrapper" [class.return-box-wrapper--open]="returning()">
+          <!-- inert, not @if, so the box still animates open and shut. -->
+          <div
+            class="return-box-wrapper"
+            [class.return-box-wrapper--open]="returning()"
+            [attr.inert]="returning() ? null : ''"
+            data-cy="pmu-ulb-return-box"
+          >
             <div class="return-box-inner">
               @if (needsDocPicks()) {
                 <p class="return-box-label mb-1">Documents to re-open <span class="text-danger">*</span></p>
@@ -365,4 +388,17 @@
       }
     }
   }
+
+  <ng-template #formFailed>
+    <div class="py-4 text-center" role="alert" data-cy="pmu-ulb-form-failed">
+      <p class="text-danger mb-2">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Could not load this form.
+      </p>
+      <button mat-stroked-button type="button" (click)="load()">Try again</button>
+    </div>
+  </ng-template>
+
+  <ng-template #formMissing>
+    <p class="text-secondary py-4 mb-0 text-center">This ULB hasn't submitted this form yet.</p>
+  </ng-template>
 </main>
