@@ -70,25 +70,29 @@
                       {{ doc.short }}
                     </span>
                     <span class="doc-files">
-                      @if (doc.pdfUrl) {
-                      <a [href]="doc.pdfUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' PDF'">
+                      @if (row.id && doc.files.pdf) {
+                      <button type="button" (click)="openFile(row, doc, 'pdf')" [matTooltip]="doc.label + ' PDF'"
+                        [attr.aria-label]="'Open ' + doc.label + ' PDF'">
                         <i class="bi bi-filetype-pdf text-danger"></i>
-                      </a>
+                      </button>
                       }
-                      @if (doc.afsPdfUrl) {
-                      <a [href]="doc.afsPdfUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' PDF (AFS upload)'">
+                      @if (row.id && doc.files.afsPdf) {
+                      <button type="button" (click)="openFile(row, doc, 'afsPdf')" [matTooltip]="doc.label + ' PDF (AFS upload)'"
+                        [attr.aria-label]="'Open ' + doc.label + ' PDF (AFS upload)'">
                         <i class="bi bi-filetype-pdf text-primary"></i>
-                      </a>
+                      </button>
                       }
-                      @if (doc.excelUrl) {
-                      <a [href]="doc.excelUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' Excel'">
+                      @if (row.id && doc.files.excel) {
+                      <button type="button" (click)="openFile(row, doc, 'excel')" [matTooltip]="doc.label + ' Excel'"
+                        [attr.aria-label]="'Open ' + doc.label + ' Excel'">
                         <i class="bi bi-file-earmark-excel text-success"></i>
-                      </a>
+                      </button>
                       }
-                      @if (doc.afsExcelUrl) {
-                      <a [href]="doc.afsExcelUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' Excel (AFS upload)'">
+                      @if (row.id && doc.files.afsExcel) {
+                      <button type="button" (click)="openFile(row, doc, 'afsExcel')" [matTooltip]="doc.label + ' Excel (AFS upload)'"
+                        [attr.aria-label]="'Open ' + doc.label + ' Excel (AFS upload)'">
                         <i class="bi bi-file-earmark-excel text-primary"></i>
-                      </a>
+                      </button>
                       }
                     </span>
                   </div>

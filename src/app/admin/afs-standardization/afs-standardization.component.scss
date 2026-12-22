@@ -199,8 +199,13 @@ mat-card {
   font-size: 1.25rem;
   line-height: 1;
 
-  a {
-    text-decoration: none;
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: inherit;
+    line-height: inherit;
+    cursor: pointer;
   }
 }
 
