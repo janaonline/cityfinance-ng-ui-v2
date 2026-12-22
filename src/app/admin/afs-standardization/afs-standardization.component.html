@@ -62,12 +62,36 @@
             <!-- One chip per statement: green when digitized, so availability is clear at a glance -->
             <ng-container matColumnDef="documents">
               <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Statements</th>
-              <td mat-cell *matCellDef="let row" class="text-center">
-                <div class="d-inline-flex flex-wrap justify-content-center gap-2">
+              <td mat-cell *matCellDef="let row">
+                <div class="d-flex flex-wrap justify-content-center gap-3">
                   @for (doc of row.docs; track doc.key) {
-                  <span class="badge doc-chip" [ngClass]="docStatusClass(doc)" [matTooltip]="docTooltip(doc)">
-                    {{ doc.short }}
-                  </span>
+                  <div class="doc-cell">
+                    <span class="badge doc-chip" [ngClass]="docStatusClass(doc)" [matTooltip]="docTooltip(doc)">
+                      {{ doc.short }}
+                    </span>
+                    <span class="doc-files">
+                      @if (doc.pdfUrl) {
+                      <a [href]="doc.pdfUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' PDF'">
+                        <i class="bi bi-filetype-pdf text-danger"></i>
+                      </a>
+                      }
+                      @if (doc.afsPdfUrl) {
+                      <a [href]="doc.afsPdfUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' PDF (AFS upload)'">
+                        <i class="bi bi-filetype-pdf text-primary"></i>
+                      </a>
+                      }
+                      @if (doc.excelUrl) {
+                      <a [href]="doc.excelUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' Excel'">
+                        <i class="bi bi-file-earmark-excel text-success"></i>
+                      </a>
+                      }
+                      @if (doc.afsExcelUrl) {
+                      <a [href]="doc.afsExcelUrl" target="_blank" rel="noopener" [matTooltip]="doc.label + ' Excel (AFS upload)'">
+                        <i class="bi bi-file-earmark-excel text-primary"></i>
+                      </a>
+                      }
+                    </span>
+                  </div>
                   }
                 </div>
               </td>

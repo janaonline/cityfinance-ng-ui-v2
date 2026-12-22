@@ -24,6 +24,16 @@ export interface StandardizationApiDocument {
   isDuplicate: boolean;
   digitizedAt: string | null;
   error: string | null;
+  /** Keys in our bucket and signed links; null when there is no file */
+  pdfUrl: string | null;
+  pdfUrlSigned: string | null;
+  excelUrl: string | null;
+  excelUrlSigned: string | null;
+  /** The PDF an admin uploaded for this statement, and its digitized Excel */
+  afsPdfUrl: string | null;
+  afsPdfUrlSigned: string | null;
+  afsExcelUrl: string | null;
+  afsExcelUrlSigned: string | null;
 }
 
 /** One ULB for the chosen year and audit type, as the API returns it */
@@ -45,6 +55,11 @@ export interface StandardizationDoc {
   /** 'missing' when the ULB has no PDF for this statement and it is not digitized */
   status: string;
   error: string | null;
+  /** Signed links; null when there is no file */
+  pdfUrl: string | null;
+  excelUrl: string | null;
+  afsPdfUrl: string | null;
+  afsExcelUrl: string | null;
 }
 
 /** One ULB + financial year, covering all four statements */
@@ -113,7 +128,15 @@ export class AfsStandardizationService {
         const doc = row.documents[d.key];
         // A statement that is not digitized and has no PDF is "missing", so it reads differently from one waiting to run
         const status = doc.status === 'not-digitized' && !doc.hasPdf ? 'missing' : doc.status;
-        return { ...d, status, error: doc.error };
+        return {
+          ...d,
+          status,
+          error: doc.error,
+          pdfUrl: doc.pdfUrlSigned,
+          excelUrl: doc.excelUrlSigned,
+          afsPdfUrl: doc.afsPdfUrlSigned,
+          afsExcelUrl: doc.afsExcelUrlSigned,
+        };
       }),
       eligible: row.eligible,
       status: row.eligible ? 'eligible' : 'not-eligible',
