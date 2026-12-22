@@ -41,6 +41,13 @@ import {
 import { checkPdfHasContent } from '../../../../../shared/dynamic-form/utils/pdf-blank-check.util';
 import { getMaxPageCountError } from '../upload-documents/upload-documents.component';
 import { ExemptionNoticeComponent } from '../../../shared/exemption-notice/exemption-notice.component';
+import {
+  DiscretionaryExemptionStatus,
+  discretionaryApprovedMessage,
+  discretionaryPendingMessage,
+  discretionaryRejectedNotice,
+  isLockedByDiscretionaryExemption,
+} from '../../../shared/exemption-notice/discretionary-exemption.util';
 
 // ─── Model types ───────────────────────────────────────────────────────────
 
@@ -163,6 +170,8 @@ export const LOCKED_BANNER_MESSAGE: Readonly<Record<number, string>> = {
   12: 'Your ULB has been exempted from this requirement. No submission is needed.',
 };
 
+const DUR_FORM_LABEL = 'Detailed Utilisation Report';
+
 const API = `${environment.api.url2}`;
 const POLL_INTERVAL_MS = 5000;
 const MAX_PDF_PAGES = 1000;
@@ -216,7 +225,8 @@ export class DurComponent implements OnInit, OnDestroy {
   private readonly utilityService = inject(UtilityService);
   private readonly fileService = inject(FileService);
 
-  readonly canUpload = () => this.permissions.canUploadDocuments();
+  readonly canUpload = () =>
+    this.permissions.canUploadDocuments() && !isLockedByDiscretionaryExemption(this.exemptionStatus());
   readonly canSubmit = () => this.permissions.canSubmitToStateDma();
 
   @ViewChild('fileInput') private readonly fileInputRef!: ElementRef<HTMLInputElement>;
@@ -231,6 +241,9 @@ export class DurComponent implements OnInit, OnDestroy {
   readonly currentFormStatusLabel = signal<string>('Not Started');
   readonly stateDecision = signal<{ status: 'APPROVED' | 'RETURNED'; note: string | null } | null>(null);
   readonly mohuaDecision = signal<{ status: 'APPROVED' | 'RETURNED'; note: string | null } | null>(null);
+  /** The State's exemption request for this DUR (display only; the form's status is unchanged). */
+  readonly exemptionStatus = signal<DiscretionaryExemptionStatus | null>(null);
+  readonly exemptionMohuaRemarks = signal<string | null>(null);
   readonly ulbDetails = signal<UlbDetails | null>(this.loadUlbDetails());
 
   readonly actionGates = signal<readonly ActionGate[]>([]);
@@ -246,14 +259,37 @@ export class DurComponent implements OnInit, OnDestroy {
     this.router.navigate(['ulb-forms'], { relativeTo: this.route.parent });
   }
 
-  readonly sectionLocked = computed(() => !ULB_EDITABLE_STATUS_IDS.has(this.currentFormStatusId()));
-  readonly lockedBannerMessage = computed(
-    () => LOCKED_BANNER_MESSAGE[this.currentFormStatusId()] ?? 'This form is currently locked for review.',
+  readonly sectionLocked = computed(
+    () =>
+      !ULB_EDITABLE_STATUS_IDS.has(this.currentFormStatusId()) ||
+      isLockedByDiscretionaryExemption(this.exemptionStatus()),
+  );
+  readonly lockedBannerMessage = computed(() =>
+    this.exemptionStatus() === 'PENDING'
+      ? discretionaryPendingMessage(DUR_FORM_LABEL)
+      : (LOCKED_BANNER_MESSAGE[this.currentFormStatusId()] ?? 'This form is currently locked for review.'),
   );
 
-  /** True once exempted (dynamic year access) — mirrors SlbComponent's own isExempted. DUR has no
-   *  discretionary exemption path (unlike Annual Accounts), so this is the only source. */
-  readonly isExempted = computed(() => this.currentFormStatusId() === 12); // EXEMPTED_ACKNOWLEDGED
+  /** Exempted automatically as a new ULB (status 12), or by the State's request once MoHUA approved it. */
+  readonly isExempted = computed(() => this.currentFormStatusId() === 12 || this.exemptionStatus() === 'APPROVED');
+  readonly exemptionNoticeTitle = computed(() =>
+    this.exemptionStatus() === 'APPROVED'
+      ? 'Exempted from Detailed Utilisation Report - Discretionary Approval'
+      : 'Exempted from Detailed Utilisation Report',
+  );
+  readonly exemptionNoticeMessage = computed(() =>
+    this.exemptionStatus() === 'APPROVED'
+      ? discretionaryApprovedMessage(DUR_FORM_LABEL)
+      : 'your ULB is newly constituted and is automatically exempted from the Detailed Utilisation Report requirement. No submission is required for this form.',
+  );
+  readonly exemptionRejectedNotice = computed(() =>
+    discretionaryRejectedNotice(
+      this.exemptionStatus(),
+      this.exemptionMohuaRemarks(),
+      this.currentFormStatusId() === 1,
+      DUR_FORM_LABEL,
+    ),
+  );
 
   // Shown when the form was just reopened (RETURNED_BY_STATE=4/RETURNED_BY_MOHUA=6/RETURNED_BY_SO=16) — explains
   // why, even though the form itself is editable again at that point. Mirrors
@@ -730,8 +766,9 @@ export class DurComponent implements OnInit, OnDestroy {
 
     try {
       const result = await firstValueFrom(this.http.get<unknown>(`${API}xvi-fc/dur/by-ulb/${ulbId}/${designYearId}`));
+      // `id` is null when no DUR exists yet but the State has filed an exemption request for it.
       const status = unwrap<{
-        id: string;
+        id: string | null;
         currentFormStatus: number;
         currentFormStatusLabel: string;
         stateDecision: { status: 'APPROVED' | 'RETURNED'; note: string | null } | null;
@@ -761,11 +798,15 @@ export class DurComponent implements OnInit, OnDestroy {
           uploadBlockedUntil: string | null;
           passedReplacementsUsed?: number;
         }>;
+        exemptionStatus?: DiscretionaryExemptionStatus | null;
+        exemptionMohuaRemarks?: string | null;
       } | null>(result);
 
       if (!status) return;
 
       this.durId.set(status.id);
+      this.exemptionStatus.set(status.exemptionStatus ?? null);
+      this.exemptionMohuaRemarks.set(status.exemptionMohuaRemarks ?? null);
       this.currentFormStatusId.set(status.currentFormStatus);
       this.currentFormStatusLabel.set(status.currentFormStatusLabel);
       this.stateDecision.set(status.stateDecision);

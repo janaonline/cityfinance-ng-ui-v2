@@ -1,9 +1,22 @@
-import { Component, DestroyRef, Input, OnChanges, OnInit, SimpleChanges, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Input,
+  OnChanges,
+  OnInit,
+  SimpleChanges,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { MatChipsModule } from '@angular/material/chips';
 import { catchError, debounceTime, distinctUntilChanged, finalize, map, of, switchMap } from 'rxjs';
 import { FieldConfig, FieldRemoteSearchConfig } from '../../field.interface';
 import { MaterialModule } from '../../../../material.module';
@@ -35,6 +48,9 @@ interface AutocompleteOption {
  * deliberately out of the form group so nothing downstream (payload building, DTO validation) has
  * to change to accommodate a "typed text vs. selected value" distinction.
  *
+ * With `field.multiple` the control holds an array of ids instead (`null` when none), shown as
+ * removable chips; `field.maxItems` caps how many can be picked.
+ *
  * Known limitation: there's no way today to pre-seed the visible text for an *already-selected*
  * value on load (e.g. resuming an existing draft) — the field always starts blank. Not needed yet
  * since no consumer of this field type currently loads a non-null initial value; revisit if one
@@ -42,7 +58,7 @@ interface AutocompleteOption {
  */
 @Component({
   selector: 'app-autocomplete',
-  imports: [MaterialModule],
+  imports: [MaterialModule, MatChipsModule],
   template: ` @if (displayLabel && !displayInlineLabel && !field.hideLabel) {
       <label class="fw-semibold"
         >{{ field.position ? field.position + '. ' : '' }}{{ field.label }}
@@ -60,22 +76,48 @@ interface AutocompleteOption {
           }
         </mat-label>
       }
-      <input
-        matInput
-        [formControl]="searchCtrl"
-        [errorStateMatcher]="errorStateMatcher"
-        [matAutocomplete]="auto"
-        [placeholder]="field.placeholder || 'Search...'"
-        [attr.data-cy]="field.key ? field.key + '-test' : null"
-        (blur)="onBlur()"
-      />
+      @if (field.multiple) {
+        <mat-chip-grid #chipGrid [errorStateMatcher]="errorStateMatcher" [attr.aria-label]="field.label">
+          @for (opt of selected(); track opt.id) {
+            <mat-chip-row (removed)="removeSelected(opt.id)">
+              {{ opt.label }}
+              <button matChipRemove type="button" [attr.aria-label]="'Remove ' + opt.label">
+                <mat-icon>cancel</mat-icon>
+              </button>
+            </mat-chip-row>
+          }
+          <input
+            #chipInput
+            [formControl]="searchCtrl"
+            [matChipInputFor]="chipGrid"
+            [matAutocomplete]="auto"
+            [placeholder]="isAtMax() ? '' : field.placeholder || 'Search...'"
+            [readonly]="isAtMax()"
+            [attr.data-cy]="field.key ? field.key + '-test' : null"
+            (blur)="onBlur()"
+          />
+        </mat-chip-grid>
+        @if (field.maxItems) {
+          <mat-hint align="end">{{ selected().length }} / {{ field.maxItems }} selected</mat-hint>
+        }
+      } @else {
+        <input
+          matInput
+          [formControl]="searchCtrl"
+          [errorStateMatcher]="errorStateMatcher"
+          [matAutocomplete]="auto"
+          [placeholder]="field.placeholder || 'Search...'"
+          [attr.data-cy]="field.key ? field.key + '-test' : null"
+          (blur)="onBlur()"
+        />
+      }
       <mat-autocomplete #auto="matAutocomplete" (optionSelected)="onOptionSelected($event)">
         @if (loading()) {
           <mat-option disabled>Searching…</mat-option>
-        } @else if (results().length === 0 && searchCtrl.value) {
+        } @else if (unselectedResults().length === 0 && searchCtrl.value) {
           <mat-option disabled>No matches found.</mat-option>
         } @else {
-          @for (opt of results(); track opt.id) {
+          @for (opt of unselectedResults(); track opt.id) {
             <mat-option [value]="opt.id">{{ opt.label }}</mat-option>
           }
         }
@@ -100,9 +142,19 @@ export class AutocompleteComponent implements OnInit, OnChanges {
   @Input() displayInlineLabel: boolean = false;
   @Input() parentField: any;
 
+  @ViewChild('chipInput') private chipInput?: ElementRef<HTMLInputElement>;
+
   readonly searchCtrl = new FormControl<string>('', { nonNullable: true });
   readonly results = signal<AutocompleteOption[]>([]);
   readonly loading = signal(false);
+  /** Multi-select only: the picked options, in the order picked. */
+  readonly selected = signal<AutocompleteOption[]>([]);
+  /** Search results minus what's already picked, so an option can't be added twice. */
+  readonly unselectedResults = computed(() => {
+    const picked = new Set(this.selected().map((option) => option.id));
+    return this.results().filter((option) => !picked.has(option.id));
+  });
+  readonly isAtMax = computed(() => !!this.field?.maxItems && this.selected().length >= this.field.maxItems);
 
   /** searchCtrl (bound to matInput) has no validators of its own, so Material's default error
    *  gating never fires - this reads the real group control instead. */
@@ -190,6 +242,15 @@ export class AutocompleteComponent implements OnInit, OnChanges {
     const selected = this.results().find((option) => option.id === event.option.value);
     if (!selected) return;
 
+    if (this.field.multiple) {
+      this.clearSearchText();
+      event.option.deselect();
+      if (this.isAtMax() || this.selected().some((option) => option.id === selected.id)) return;
+      this.selected.update((options) => [...options, selected]);
+      this.writeSelectedIds();
+      return;
+    }
+
     this.selectedLabel = selected.label;
     this.searchCtrl.setValue(selected.label, { emitEvent: false });
     this.group.controls[this.field.key]?.setValue(selected.id);
@@ -203,6 +264,12 @@ export class AutocompleteComponent implements OnInit, OnChanges {
     const control = this.group?.controls?.[this.field?.key];
     control?.markAsTouched();
 
+    // Multi-select: picks live in chips, so typed-but-unpicked text is just discarded.
+    if (this.field?.multiple) {
+      this.searchCtrl.setValue('', { emitEvent: false });
+      return;
+    }
+
     const text = (this.searchCtrl.value ?? '').trim();
     if (text && text === this.selectedLabel) return;
 
@@ -212,6 +279,29 @@ export class AutocompleteComponent implements OnInit, OnChanges {
       control.setValue(null);
       control.markAsDirty();
     }
+  }
+
+  /** Clears the box after a pick so the next ULB can be typed. Emitting resets the search (otherwise
+   *  typing the same text again would not search), and the input element is cleared directly because
+   *  the autocomplete writes its own text into it after the selection event. */
+  private clearSearchText(): void {
+    this.searchCtrl.setValue('');
+    this.results.set([]);
+    if (this.chipInput) this.chipInput.nativeElement.value = '';
+  }
+
+  removeSelected(id: string): void {
+    this.selected.update((options) => options.filter((option) => option.id !== id));
+    this.writeSelectedIds();
+    this.group.controls[this.field.key]?.markAsTouched();
+  }
+
+  /** Empty becomes `null`, the same "unanswered" value the single-select mode uses. */
+  private writeSelectedIds(): void {
+    const ids = this.selected().map((option) => option.id);
+    const control = this.group.controls[this.field.key];
+    control?.setValue(ids.length > 0 ? ids : null);
+    control?.markAsDirty();
   }
 
   hasError(key: string, name: string): boolean {

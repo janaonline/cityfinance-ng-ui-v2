@@ -188,6 +188,8 @@ export interface FieldConfig {
   showAsterisk?: boolean;
   fileAlreadyOnCf?: any[];
   multiple?: boolean;
+  /** With `multiple` on an `autocomplete`: the most values that can be picked. Unset = no limit. */
+  maxItems?: number;
   verifyStatus?: number;
   allowedFileTypes?: string[];
   fileRejectOptions?: string[];

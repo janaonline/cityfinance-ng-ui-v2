@@ -27,6 +27,14 @@ import {
   XviFcBankDetails,
 } from './xvi-fc-bank-account.models';
 import { XviFcBankAccountService } from './xvi-fc-bank-account.service';
+import { ExemptionNoticeComponent } from '../../../shared/exemption-notice/exemption-notice.component';
+import {
+  DiscretionaryExemptionStatus,
+  discretionaryApprovedMessage,
+  discretionaryPendingMessage,
+  discretionaryRejectedNotice,
+  isLockedByDiscretionaryExemption,
+} from '../../../shared/exemption-notice/discretionary-exemption.util';
 
 const ALLOWED_MIME_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -56,6 +64,8 @@ const BANK_DETAILS_KEY_PREFIX = 'bankDetails.';
 /** PFMS agency details (TS-1442), sent with the bank account and reloaded from it. */
 const PFMS_AGENCY_KEYS = ['agencyUniqueId', 'agencyName', 'slsCode'] as const;
 
+const PFMS_FORM_LABEL = 'PFMS bank account';
+
 const LOCKED_BANNER_MESSAGE: Readonly<Partial<Record<FormStatusType, string>>> = {
   [FORM_STATUS.UNDER_REVIEW_BY_STATE]: 'This form has been submitted to State DMA and is now locked for review.',
   [FORM_STATUS.APPROVED_BY_STATE]: 'This form has been approved by your State DMA and is now locked.',
@@ -81,7 +91,15 @@ interface ApiErrorBody {
 
 @Component({
   selector: 'app-xvi-fc-bank-account',
-  imports: [DynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule, NgTemplateOutlet],
+  imports: [
+    DynamicFormComponent,
+    ExemptionNoticeComponent,
+    MatButtonModule,
+    MatDialogModule,
+    MatIconModule,
+    MatTooltipModule,
+    NgTemplateOutlet,
+  ],
   templateUrl: './xvi-fc-bank-account.component.html',
   styleUrl: './xvi-fc-bank-account.component.scss',
 })
@@ -109,6 +127,20 @@ export class XviFcBankAccountComponent {
   readonly ulbDetails = signal<UlbDetails | null>(this.loadUlbDetails());
   readonly fields = signal<FieldConfig[]>([]);
   readonly existingRecord = signal<XviFcBankAccountResponse | null>(null);
+  /** The State's exemption request for PFMS in this year (display only; the record's status is unchanged). */
+  readonly exemptionStatus = signal<DiscretionaryExemptionStatus | null>(null);
+  readonly exemptionMohuaRemarks = signal<string | null>(null);
+  /** MoHUA approved the State's exemption request: nothing to submit. */
+  readonly isExempted = computed(() => this.exemptionStatus() === 'APPROVED');
+  readonly exemptionNoticeMessage = discretionaryApprovedMessage(PFMS_FORM_LABEL);
+  readonly exemptionRejectedNotice = computed(() =>
+    discretionaryRejectedNotice(
+      this.exemptionStatus(),
+      this.exemptionMohuaRemarks(),
+      this.existingRecord() === null,
+      PFMS_FORM_LABEL,
+    ),
+  );
   readonly isFormLoading = signal(false);
   readonly isProofUploading = signal(false);
   readonly isSubmitting = signal(false);
@@ -183,6 +215,7 @@ export class XviFcBankAccountComponent {
 
   isEditable(): boolean {
     if (this.submittedSuccessfully()) return false;
+    if (isLockedByDiscretionaryExemption(this.exemptionStatus())) return false;
     const status = this.existingRecord()?.currentFormStatus;
     return status == null || EDITABLE_FORM_STATUSES.has(status);
   }
@@ -205,6 +238,7 @@ export class XviFcBankAccountComponent {
   }
 
   readonly lockedBannerMessage = computed(() => {
+    if (this.exemptionStatus() === 'PENDING') return discretionaryPendingMessage(PFMS_FORM_LABEL);
     const status = this.existingRecord()?.currentFormStatus;
     return (status != null && LOCKED_BANNER_MESSAGE[status]) || 'This form is not editable in the current status.';
   });
@@ -456,7 +490,10 @@ export class XviFcBankAccountComponent {
             config.data.filter((field) => field.key !== BESPOKE_PROOF_FIELD_KEY),
           );
 
-          if (record) {
+          this.exemptionStatus.set(record?.exemptionStatus ?? null);
+          this.exemptionMohuaRemarks.set(record?.exemptionMohuaRemarks ?? null);
+          // `_id: null` carries only the exemption: there is no bank account yet.
+          if (record?._id) {
             this.existingRecord.set(record);
             // A returned form's stale (possibly-rejected) proof isn't pre-filled — the ULB must
             // upload a fresh document before resubmitting.

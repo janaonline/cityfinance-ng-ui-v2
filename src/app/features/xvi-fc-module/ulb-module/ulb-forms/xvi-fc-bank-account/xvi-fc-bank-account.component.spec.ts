@@ -12,6 +12,7 @@ import { of, throwError } from 'rxjs';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { FieldConfig } from '../../../../../shared/dynamic-form/field.interface';
 import { DynamicFormComponent } from '../../../../../shared/dynamic-form/dynamic-form.component';
+import { ExemptionNoticeComponent } from '../../../shared/exemption-notice/exemption-notice.component';
 import { XviFcBankAccountComponent } from './xvi-fc-bank-account.component';
 import { XviFcBankAccountService } from './xvi-fc-bank-account.service';
 import {
@@ -202,7 +203,15 @@ describe('XviFcBankAccountComponent', () => {
       // DynamicFormComponent swap is expressed as a full `set` too.
       .overrideComponent(XviFcBankAccountComponent, {
         set: {
-          imports: [StubDynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule, NgTemplateOutlet],
+          imports: [
+            StubDynamicFormComponent,
+            ExemptionNoticeComponent,
+            MatButtonModule,
+            MatDialogModule,
+            MatIconModule,
+            MatTooltipModule,
+            NgTemplateOutlet,
+          ],
           providers: [{ provide: MatDialog, useValue: dialog }],
         },
       })
@@ -403,6 +412,41 @@ describe('XviFcBankAccountComponent', () => {
     expect(component.existingRecord()).toBeNull();
     expect(component.isEditable()).toBeTrue();
     expect(component.form.controls['ifscCode'].value).toBeFalsy();
+  });
+
+  describe("the State's exemption request for PFMS", () => {
+    const exemptionOnly = (exemptionStatus: 'PENDING' | 'APPROVED' | 'REJECTED', remarks: string | null = null) =>
+      ({ _id: null, exemptionStatus, exemptionMohuaRemarks: remarks }) as unknown as ReturnType<typeof record>;
+
+    it('treats an `_id: null` answer as no record, and locks the form with the pending banner', () => {
+      service.getBankAccount.and.returnValue(of(exemptionOnly('PENDING')));
+
+      createComponent();
+
+      expect(component.existingRecord()).toBeNull();
+      expect(component.isEditable()).toBeFalse();
+      expect(component.canSubmit()).toBeFalse();
+      expect(fixture.nativeElement.textContent).toContain('pending MoHUA review');
+    });
+
+    it('shows the exemption notice instead of the form once MoHUA approves', () => {
+      service.getBankAccount.and.returnValue(of(exemptionOnly('APPROVED')));
+
+      createComponent();
+
+      expect(component.isExempted()).toBeTrue();
+      expect(fixture.nativeElement.querySelector('app-exemption-notice')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('form')).toBeNull();
+    });
+
+    it("keeps the form open after MoHUA rejects it, with MoHUA's remark", () => {
+      service.getBankAccount.and.returnValue(of(exemptionOnly('REJECTED', 'Account details are available')));
+
+      createComponent();
+
+      expect(component.isEditable()).toBeTrue();
+      expect(fixture.nativeElement.textContent).toContain('Account details are available');
+    });
   });
 
   it('shows masked account number only for existing record', () => {

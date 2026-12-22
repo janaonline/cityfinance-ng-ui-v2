@@ -48,8 +48,12 @@ const CLAIM_LETTER_FORM_ID = 26;
 /** Forms a ULB can hold a discretionary exemption for (request-exemption's formId registry). */
 const EXEMPTION_FORM_LABELS: Readonly<Record<number, string>> = {
   23: 'Elected Bodies',
+  25: 'Unspent Balance',
   30: 'Audited Statements',
   31: 'Provisional Statements',
+  32: 'Service Level Benchmarks',
+  33: 'PFMS Bank Account',
+  36: 'Detailed Utilisation Report',
 };
 
 const EXEMPTION_UNDER_REVIEW = 5;

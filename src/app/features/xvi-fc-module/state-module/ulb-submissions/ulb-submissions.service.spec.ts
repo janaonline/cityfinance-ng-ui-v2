@@ -154,6 +154,61 @@ describe('UlbSubmissionsService', () => {
     req.flush({ success: true, data: { total: 0, page: 1, pageSize: 20, rows: [], counts: {} } });
   });
 
+  it('list() splits the EXEMPTED bucket into numeric status and exemptionStatus filters', () => {
+    const status = ['EXEMPTED', 'EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED'] as const;
+    service.list({ ...baseQuery, form: 'DUR', status }).subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === `${BASE_URL}xvi-fc/dur/state/ulb-submissions`);
+    expect(req.request.params.get('status')).toBe('12');
+    expect(req.request.params.get('exemptionStatus')).toBe('PENDING,REJECTED,APPROVED');
+    req.flush({ success: true, data: { total: 0, page: 1, pageSize: 20, rows: [], counts: {} } });
+  });
+
+  it("list() sends only exemptionStatus for PFMS's EXEMPTED bucket, which has no numeric status", () => {
+    service.list({ ...baseQuery, form: 'PFMS_BANK_ACCOUNT', status: ['EXEMPTION_PENDING', 'EXEMPTION_APPROVED'] }).subscribe();
+
+    const req = httpMock.expectOne((r) => r.url === `${BASE_URL}xvi-fc/bank-account/state/ulb-submissions`);
+    expect(req.request.params.has('status')).toBeFalse();
+    expect(req.request.params.get('exemptionStatus')).toBe('PENDING,APPROVED');
+    req.flush({ success: true, data: { total: 0, page: 1, pageSize: 20, rows: [], counts: {} } });
+  });
+
+  it("list() shows a row's exemption in place of its status and merges the exemption counts", () => {
+    let result: UlbSubmissionsListResponse | undefined;
+    service.list(baseQuery).subscribe((value) => (result = value));
+
+    const req = httpMock.expectOne((r) => r.url === `${BASE_URL}xvi-fc/ulb/slb/state/ulb-submissions`);
+    req.flush({
+      success: true,
+      data: {
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        rows: [
+          {
+            ulbId: 'ulb-1',
+            ulbCode: 'ULB1',
+            censusCode: '900001',
+            ulbName: 'Test ULB',
+            formStatus: 2,
+            formStatusLabel: 'In Progress',
+            lastUpdatedAt: null,
+            slbFormId: 'slb-1',
+            exemptionStatus: 'PENDING',
+          },
+        ],
+        counts: { 1: 5, 2: 0 },
+        exemptionCounts: { PENDING: 1, APPROVED: 0, REJECTED: 0 },
+      },
+    });
+
+    expect(result?.rows[0].formStatus).toBe('EXEMPTION_PENDING');
+    expect(result?.rows[0].formStatusId).toBe(2);
+    expect(result?.rows[0].formStatusLabel).toBeUndefined();
+    expect(result?.counts['EXEMPTION_PENDING']).toBe(1);
+    expect(result?.counts['NOT_STARTED']).toBe(5);
+  });
+
   it('list() still routes PFMS_BANK_ACCOUNT to the bank-account endpoint', () => {
     service.list({ ...baseQuery, form: 'PFMS_BANK_ACCOUNT' }).subscribe();
 
