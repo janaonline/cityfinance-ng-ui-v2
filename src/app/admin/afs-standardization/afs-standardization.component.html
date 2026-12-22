@@ -62,12 +62,40 @@
             <!-- One chip per statement: green when digitized, so availability is clear at a glance -->
             <ng-container matColumnDef="documents">
               <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Statements</th>
-              <td mat-cell *matCellDef="let row" class="text-center">
-                <div class="d-inline-flex flex-wrap justify-content-center gap-2">
+              <td mat-cell *matCellDef="let row">
+                <div class="d-flex flex-wrap justify-content-center gap-3">
                   @for (doc of row.docs; track doc.key) {
-                  <span class="badge doc-chip" [ngClass]="docStatusClass(doc)" [matTooltip]="docTooltip(doc)">
-                    {{ doc.short }}
-                  </span>
+                  <div class="doc-cell">
+                    <span class="badge doc-chip" [ngClass]="docStatusClass(doc)" [matTooltip]="docTooltip(doc)">
+                      {{ doc.short }}
+                    </span>
+                    <span class="doc-files">
+                      @if (row.id && doc.files.pdf) {
+                      <button type="button" (click)="openFile(row, doc, 'pdf')" [matTooltip]="doc.label + ' PDF'"
+                        [attr.aria-label]="'Open ' + doc.label + ' PDF'">
+                        <i class="bi bi-filetype-pdf text-danger"></i>
+                      </button>
+                      }
+                      @if (row.id && doc.files.afsPdf) {
+                      <button type="button" (click)="openFile(row, doc, 'afsPdf')" [matTooltip]="doc.label + ' PDF (AFS upload)'"
+                        [attr.aria-label]="'Open ' + doc.label + ' PDF (AFS upload)'">
+                        <i class="bi bi-filetype-pdf text-primary"></i>
+                      </button>
+                      }
+                      @if (row.id && doc.files.excel) {
+                      <button type="button" (click)="openFile(row, doc, 'excel')" [matTooltip]="doc.label + ' Excel'"
+                        [attr.aria-label]="'Open ' + doc.label + ' Excel'">
+                        <i class="bi bi-file-earmark-excel text-success"></i>
+                      </button>
+                      }
+                      @if (row.id && doc.files.afsExcel) {
+                      <button type="button" (click)="openFile(row, doc, 'afsExcel')" [matTooltip]="doc.label + ' Excel (AFS upload)'"
+                        [attr.aria-label]="'Open ' + doc.label + ' Excel (AFS upload)'">
+                        <i class="bi bi-file-earmark-excel text-primary"></i>
+                      </button>
+                      }
+                    </span>
+                  </div>
                   }
                 </div>
               </td>

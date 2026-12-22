@@ -20,6 +20,7 @@ import { FilterValues } from '../afs-dashboard/afs.service';
 import {
   AfsStandardizationService,
   StandardizationDoc,
+  StandardizationFileKind,
   StandardizationRow,
   StandardizationStatus,
 } from './afs-standardization.service';
@@ -176,6 +177,33 @@ export class AfsStandardizationComponent implements OnInit {
   docTooltip(doc: StandardizationDoc): string {
     const state = doc.status === 'missing' ? 'not uploaded' : doc.status.replace('-', ' ');
     return `${doc.label}: ${state}`;
+  }
+
+  /**
+   * Opens one file of a statement. The list carries no links: the API makes one when the file is asked for, so the tab
+   * is opened first (inside the click, which keeps the pop-up blocker quiet) and pointed at the link once it arrives.
+   */
+  openFile(row: StandardizationRow, doc: StandardizationDoc, kind: StandardizationFileKind): void {
+    if (!row.id) return;
+    const tab = window.open('', '_blank');
+    this.api
+      .fileUrl(row, doc.key, kind)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (url) => {
+          if (tab) tab.location.href = url;
+          else window.location.assign(url);
+        },
+        error: (err: HttpErrorResponse) => {
+          tab?.close();
+          const message = err.error?.message;
+          this.snackBar.open(
+            (Array.isArray(message) ? message.join(', ') : message) ?? 'Could not open the file',
+            'Close',
+            { duration: 6000 },
+          );
+        },
+      });
   }
 
   /** What is holding a row back, for the tooltip on a disabled action */

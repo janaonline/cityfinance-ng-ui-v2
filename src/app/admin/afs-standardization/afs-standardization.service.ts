@@ -24,10 +24,21 @@ export interface StandardizationApiDocument {
   isDuplicate: boolean;
   digitizedAt: string | null;
   error: string | null;
+  /** Which files exist: the ULB's PDF, the digitized Excel, and the admin upload's PDF / Excel */
+  hasExcel: boolean;
+  hasAfsPdf: boolean;
+  hasAfsExcel: boolean;
+  /** Bucket keys of those files, null when absent */
+  pdfUrl: string | null;
+  excelUrl: string | null;
+  afsPdfUrl: string | null;
+  afsExcelUrl: string | null;
 }
 
 /** One ULB for the chosen year and audit type, as the API returns it */
 interface StandardizationApiRow {
+  /** Annual account id; null when the ULB has none. With a statement and a file kind it fetches a file */
+  id: string | null;
   ulb: string;
   ulbName: string;
   ulbCode?: string;
@@ -45,10 +56,20 @@ export interface StandardizationDoc {
   /** 'missing' when the ULB has no PDF for this statement and it is not digitized */
   status: string;
   error: string | null;
+  /** Which files can be opened, by kind */
+  files: Record<StandardizationFileKind, boolean>;
+  /** Bucket key of each file, null when absent (to open one, use `fileUrl`) */
+  paths: Record<StandardizationFileKind, string | null>;
 }
+
+/** The files of a statement: the ULB's PDF, the digitized Excel, and the admin upload's PDF / Excel */
+export type StandardizationFileKind = 'pdf' | 'excel' | 'afsPdf' | 'afsExcel';
 
 /** One ULB + financial year, covering all four statements */
 export interface StandardizationRow {
+  /** Annual account id used to fetch the row's files; null when the ULB has none */
+  id: string | null;
+  auditType: string;
   ulb: string;
   ulbName: string;
   ulbCode?: string;
@@ -103,8 +124,19 @@ export class AfsStandardizationService {
       );
   }
 
+  /** Link to one file of a row, made by the API when the file is opened (the list carries no links) */
+  fileUrl(row: Pick<StandardizationRow, 'id' | 'auditType'>, docType: StandardizationDocKey, kind: StandardizationFileKind) {
+    return this.http
+      .get<{ success: boolean; data: { url: string } }>(`${this.base}/${row.id}/files/${docType}/${kind}`, {
+        params: { auditType: row.auditType },
+      })
+      .pipe(map((res) => res.data.url));
+  }
+
   private toRow(row: StandardizationApiRow): StandardizationRow {
     return {
+      id: row.id,
+      auditType: row.auditType,
       ulb: row.ulb,
       ulbName: row.ulbName,
       ulbCode: row.ulbCode,
@@ -113,7 +145,13 @@ export class AfsStandardizationService {
         const doc = row.documents[d.key];
         // A statement that is not digitized and has no PDF is "missing", so it reads differently from one waiting to run
         const status = doc.status === 'not-digitized' && !doc.hasPdf ? 'missing' : doc.status;
-        return { ...d, status, error: doc.error };
+        return {
+          ...d,
+          status,
+          error: doc.error,
+          files: { pdf: doc.hasPdf, excel: doc.hasExcel, afsPdf: doc.hasAfsPdf, afsExcel: doc.hasAfsExcel },
+          paths: { pdf: doc.pdfUrl, excel: doc.excelUrl, afsPdf: doc.afsPdfUrl, afsExcel: doc.afsExcelUrl },
+        };
       }),
       eligible: row.eligible,
       status: row.eligible ? 'eligible' : 'not-eligible',
