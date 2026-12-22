@@ -39,9 +39,15 @@
   </div>
   }
 
-  @if (!isFormLoading() && !isEditable()) {
+  @if (!isFormLoading() && !isEditable() && !isExempted()) {
   <div class="alert alert-info py-2 px-3 small mb-3" role="status">
     <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>{{ lockedBannerMessage() }}
+  </div>
+  }
+
+  @if (exemptionRejectedNotice(); as notice) {
+  <div class="returned-notice-banner py-2 px-3 small mb-3" role="status">
+    <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ notice }}
   </div>
   }
 
@@ -51,6 +57,10 @@
   </div>
   }
 
+  @if (isExempted()) {
+  <app-exemption-notice class="mb-3" [ulbName]="ulbDetails()?.ulbName ?? ''"
+    title="Exempted from PFMS Bank Account - Discretionary Approval" [message]="exemptionNoticeMessage" />
+  } @else {
   <section class="card border-0 shadow-sm rounded-3 p-3 mb-4 account-card"
     [class.account-card--two-col]="startFields().length || endFields().length" aria-labelledby="account-card-title">
 
@@ -239,6 +249,7 @@
     <p class="text-danger small mt-2 mb-0" role="status">{{ reason }}</p>
     }
   </div>
+  }
 </div>
       </div>
     </div>

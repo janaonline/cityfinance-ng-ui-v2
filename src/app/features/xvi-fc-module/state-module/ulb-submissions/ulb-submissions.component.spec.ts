@@ -59,14 +59,14 @@ describe('UlbSubmissionsComponent', () => {
     expect(component.isBucketDisabled('EXEMPTED')).toBeFalse();
   });
 
-  it('disables the review/returned/MoHUA stat-card buckets for PFMS Bank Account, and disables the Exemption Status card too (no exemption mechanism wired for it)', () => {
+  it("keeps every stat-card bucket enabled for PFMS Bank Account, the Exemption Status card included (the State's exemption requests)", () => {
     component.filterForm.controls.form.setValue('PFMS_BANK_ACCOUNT');
     fixture.detectChanges();
 
     expect(component.isBucketDisabled('UNDER_STATE_REVIEW')).toBeFalse();
     expect(component.isBucketDisabled('RETURNED_BY_STATE')).toBeFalse();
     expect(component.isBucketDisabled('UNDER_REVIEW_BY_MOHUA')).toBeFalse();
-    expect(component.isBucketDisabled('EXEMPTED')).toBeTrue();
+    expect(component.isBucketDisabled('EXEMPTED')).toBeFalse();
   });
 
   it('enables the Exemption Status card for Audited/Provisional Statements (automatic + discretionary exemption both apply)', () => {
@@ -99,13 +99,13 @@ describe('UlbSubmissionsComponent', () => {
     expect(query.status).toEqual(['EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED', 'AUTO_EXEMPTED']);
   });
 
-  it('buildQuery() sends only EXEMPTED (not the Annual-Accounts-only statuses) for the EXEMPTED bucket when SLB is selected', () => {
+  it('buildQuery() sends EXEMPTED and the discretionary statuses (not AUTO_EXEMPTED) for the EXEMPTED bucket when SLB is selected', () => {
     component.filterForm.controls.form.setValue('SERVICE_LEVEL_BENCHMARKS');
     component.selectedBucketKey.set('EXEMPTED');
 
     const query = (component as unknown as { buildQuery(): { status: readonly string[] | null } }).buildQuery();
 
-    expect(query.status).toEqual(['EXEMPTED']);
+    expect(query.status).toEqual(['EXEMPTED', 'EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED']);
   });
 
   it('enables the Exemption Status card for DUR (automatic exemption applies, same mechanism as SLB)', () => {
@@ -115,13 +115,22 @@ describe('UlbSubmissionsComponent', () => {
     expect(component.isBucketDisabled('EXEMPTED')).toBeFalse();
   });
 
-  it('buildQuery() sends only EXEMPTED for the EXEMPTED bucket when DUR is selected', () => {
+  it('buildQuery() sends EXEMPTED and the discretionary statuses for the EXEMPTED bucket when DUR is selected', () => {
     component.filterForm.controls.form.setValue('DUR');
     component.selectedBucketKey.set('EXEMPTED');
 
     const query = (component as unknown as { buildQuery(): { status: readonly string[] | null } }).buildQuery();
 
-    expect(query.status).toEqual(['EXEMPTED']);
+    expect(query.status).toEqual(['EXEMPTED', 'EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED']);
+  });
+
+  it('buildQuery() sends only the discretionary statuses for the EXEMPTED bucket when PFMS is selected', () => {
+    component.filterForm.controls.form.setValue('PFMS_BANK_ACCOUNT');
+    component.selectedBucketKey.set('EXEMPTED');
+
+    const query = (component as unknown as { buildQuery(): { status: readonly string[] | null } }).buildQuery();
+
+    expect(query.status).toEqual(['EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED']);
   });
 
   it('selectBucket() is a no-op for a disabled bucket', () => {

@@ -62,7 +62,7 @@ describe('AdcOverviewComponent', () => {
     expect(bank?.buckets.find((b) => b.key === 'APPROVED_BY_STATE')?.count).toBe(7);
   });
 
-  it('leaves out the buckets that do not apply to a form (SLB has no review step, PFMS no exemption)', () => {
+  it('leaves out the buckets that do not apply to a form (SLB has no review step)', () => {
     flushAll({ named: {}, numeric: {} });
 
     const slb = component.cards().find((c) => c.form === 'SERVICE_LEVEL_BENCHMARKS');
@@ -70,8 +70,9 @@ describe('AdcOverviewComponent', () => {
     // The Portal Admin can return an SLB to the ULB, so its Returned bucket stays, as on the review table.
     expect(slb?.buckets.some((b) => b.key === 'RETURNED_BY_STATE')).toBeTrue();
 
+    // PFMS can be exempted by the State's request (formId 33), so its Exempted bucket shows like the other forms'.
     const bank = component.cards().find((c) => c.form === 'PFMS_BANK_ACCOUNT');
-    expect(bank?.buckets.some((b) => b.key === 'EXEMPTED')).toBeFalse();
+    expect(bank?.buckets.some((b) => b.key === 'EXEMPTED')).toBeTrue();
     expect(bank?.buckets.some((b) => b.key === 'UNDER_STATE_REVIEW')).toBeTrue();
   });
 

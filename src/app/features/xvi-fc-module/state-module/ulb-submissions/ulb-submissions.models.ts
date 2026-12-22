@@ -171,24 +171,25 @@ export const STATUS_BUCKETS: readonly StatusBucket[] = [
  *  bucket stays: the Portal Admin can return an SLB to the ULB on request (shown as "Returned"). */
 export const SLB_UNAVAILABLE_BUCKET_KEYS: ReadonlySet<string> = new Set(['UNDER_STATE_REVIEW', 'UNDER_REVIEW_BY_MOHUA']);
 
-/** Forms with no exemption mechanism wired at all - the Exemption Status card/column is disabled
- *  for these regardless of which stat-card view is active. SLB (automatic only) and Audited/
- *  Provisional Statements (automatic + discretionary, see ReviewStatus's own doc-comment) both
- *  have real exemption data; PFMS Bank Account does not. */
-export const EXEMPTION_UNAVAILABLE_FOR_FORMS: ReadonlySet<ReviewFormId> = new Set(['PFMS_BANK_ACCOUNT']);
+/** Forms with no exemption mechanism at all - the Exemption Status card is disabled for these. Every
+ *  form has one today: SLB and DUR (automatic + discretionary), Audited/Provisional Statements
+ *  (automatic + discretionary) and PFMS Bank Account (discretionary only). */
+export const EXEMPTION_UNAVAILABLE_FOR_FORMS: ReadonlySet<ReviewFormId> = new Set<ReviewFormId>();
 
-/** The EXEMPTED stat-card bucket spans two disjoint status vocabularies - SLB's own backend only
- *  ever understands the plain `EXEMPTED` value (numeric 12), while Annual Accounts only ever
- *  understands the four discretionary-overlay values (its DTO's allow-list doesn't include
- *  `EXEMPTED` at all). The bucket's own `statuses` (all five, for the stat-card's aggregate count -
+/** The EXEMPTED stat-card bucket spans two disjoint status vocabularies - SLB / DUR mark an automatic
+ *  exemption with the plain `EXEMPTED` value (numeric 12), while Annual Accounts calls it
+ *  `AUTO_EXEMPTED` (its DTO's allow-list doesn't include `EXEMPTED` at all). The three discretionary
+ *  values go to SLB / DUR / PFMS as a separate `exemptionStatus` filter (ulb-submissions.service.ts).
+ *  The bucket's own `statuses` (all of them, for the stat-card's aggregate count -
  *  see ulb-submissions.utils.ts) can't be sent to either backend as-is as a status *filter*; this
  *  is the subset actually valid for the currently selected form. Forms with no key here never
  *  reach this lookup - the EXEMPTED bucket is disabled for them (EXEMPTION_UNAVAILABLE_FOR_FORMS). */
 export const EXEMPTED_BUCKET_STATUSES_BY_FORM: Readonly<Partial<Record<ReviewFormId, readonly ReviewStatus[]>>> = {
-  SERVICE_LEVEL_BENCHMARKS: ['EXEMPTED'],
+  SERVICE_LEVEL_BENCHMARKS: ['EXEMPTED', 'EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED'],
   AUDITED_STATEMENTS: ['EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED', 'AUTO_EXEMPTED'],
   PROVISIONAL_STATEMENTS: ['EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED', 'AUTO_EXEMPTED'],
-  DUR: ['EXEMPTED'],
+  PFMS_BANK_ACCOUNT: ['EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED'],
+  DUR: ['EXEMPTED', 'EXEMPTION_PENDING', 'EXEMPTION_REJECTED', 'EXEMPTION_APPROVED'],
 };
 
 export const STATUS_LABELS: Readonly<Record<ReviewStatus, string>> = {

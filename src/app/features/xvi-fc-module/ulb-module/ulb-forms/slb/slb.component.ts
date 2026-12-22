@@ -50,7 +50,15 @@ import { SlbPreviewContentComponent } from '../../../shared/slb-preview/slb-prev
 import { SlbPreviewDialogComponent } from '../../../shared/slb-preview/slb-preview-dialog.component';
 import { exportElementToPdf } from '../../../pdf-export.util';
 import { ExemptionNoticeComponent } from '../../../shared/exemption-notice/exemption-notice.component';
+import {
+  DiscretionaryExemptionStatus,
+  discretionaryApprovedMessage,
+  discretionaryPendingMessage,
+  discretionaryRejectedNotice,
+} from '../../../shared/exemption-notice/discretionary-exemption.util';
 import { FORM_STATUS, FormStatusType } from '../../../common/constants/form-status.constants';
+
+const SLB_FORM_LABEL = 'Service Level Benchmarks';
 
 @Component({
   selector: 'app-slb',
@@ -113,11 +121,38 @@ export class SlbComponent implements OnInit {
   readonly currentFormStatusLabel = signal('');
   readonly currentFormStatus = signal<FormStatusType | null>(null);
   readonly returnInfo = signal<SlbReturnInfo | null>(null);
+  /** The State's exemption request for this SLB (display only; the API already locks `permissions`). */
+  readonly exemptionStatus = signal<DiscretionaryExemptionStatus | null>(null);
+  readonly exemptionMohuaRemarks = signal<string | null>(null);
   readonly isReturned = computed(() => this.currentFormStatus() === FORM_STATUS.RETURNED_BY_STATE);
 
   readonly canEdit = computed(() => this.permissions().canEdit);
   readonly canFinalSubmit = computed(() => this.permissions().canFinalSubmit);
-  readonly isExempted = computed(() => this.currentFormStatus() === FORM_STATUS.EXEMPTED_ACKNOWLEDGED);
+  /** Exempted automatically as a new ULB (status 12), or by the State's request once MoHUA approved it. */
+  readonly isExempted = computed(
+    () => this.currentFormStatus() === FORM_STATUS.EXEMPTED_ACKNOWLEDGED || this.exemptionStatus() === 'APPROVED',
+  );
+  readonly exemptionNoticeTitle = computed(() =>
+    this.exemptionStatus() === 'APPROVED'
+      ? 'Exempted from Service Level Benchmarks - Discretionary Approval'
+      : 'Exempted from Service Level Benchmarks',
+  );
+  readonly exemptionNoticeMessage = computed(() =>
+    this.exemptionStatus() === 'APPROVED'
+      ? discretionaryApprovedMessage(SLB_FORM_LABEL)
+      : 'your ULB is newly constituted and is automatically exempted from Service Level Benchmark reporting. No submission is required for this form.',
+  );
+  readonly exemptionPendingMessage = computed(() =>
+    this.exemptionStatus() === 'PENDING' ? discretionaryPendingMessage(SLB_FORM_LABEL) : null,
+  );
+  readonly exemptionRejectedNotice = computed(() =>
+    discretionaryRejectedNotice(
+      this.exemptionStatus(),
+      this.exemptionMohuaRemarks(),
+      this.currentFormStatus() === FORM_STATUS.NOT_STARTED,
+      SLB_FORM_LABEL,
+    ),
+  );
 
   /** Dev/staging-only helper: shows the "Fill test data" button so QA can exercise the form without manual data entry. */
   readonly isProduction = environment.isProduction;
@@ -166,6 +201,8 @@ export class SlbComponent implements OnInit {
           this.currentFormStatusLabel.set(data.currentFormStatusLabel);
           this.currentFormStatus.set(data.currentFormStatus as FormStatusType);
           this.returnInfo.set(data.returnInfo ?? null);
+          this.exemptionStatus.set(data.exemptionStatus ?? null);
+          this.exemptionMohuaRemarks.set(data.exemptionMohuaRemarks ?? null);
           this.fields.set(data.questions);
           this.ulbName.set(data.ulbName);
           this.yearLabel.set(data.designYear);
