@@ -1,0 +1,122 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { DigitizationV3Status } from '../afs-digitization-v3/afs-digitization-v3.service';
+
+/** The four statements standardization needs, in display order */
+export const STANDARDIZATION_DOC_TYPES = [
+  { key: 'bal_sheet', short: 'BS', label: 'Balance Sheet' },
+  { key: 'bal_sheet_schedules', short: 'BSS', label: 'Balance Sheet Schedules' },
+  { key: 'inc_exp', short: 'IE', label: 'Income & Expenditure' },
+  { key: 'inc_exp_schedules', short: 'IES', label: 'Income & Expenditure Schedules' },
+] as const;
+
+export type StandardizationDocKey = (typeof STANDARDIZATION_DOC_TYPES)[number]['key'];
+
+/** Standardization has no API yet: until it does, a row is either not eligible or eligible and not started */
+export type StandardizationStatus = 'not-eligible' | 'eligible';
+
+/** One statement of a row, as the API returns it */
+export interface StandardizationApiDocument {
+  status: DigitizationV3Status;
+  hasPdf: boolean;
+  isDuplicate: boolean;
+  digitizedAt: string | null;
+  error: string | null;
+}
+
+/** One ULB for the chosen year and audit type, as the API returns it */
+interface StandardizationApiRow {
+  ulb: string;
+  ulbName: string;
+  ulbCode?: string;
+  stateName: string;
+  yearId: string;
+  auditType: string;
+  documents: Record<StandardizationDocKey, StandardizationApiDocument>;
+  eligible: boolean;
+}
+
+export interface StandardizationDoc {
+  key: StandardizationDocKey;
+  short: string;
+  label: string;
+  /** 'missing' when the ULB has no PDF for this statement and it is not digitized */
+  status: string;
+  error: string | null;
+}
+
+/** One ULB + financial year, covering all four statements */
+export interface StandardizationRow {
+  ulb: string;
+  ulbName: string;
+  ulbCode?: string;
+  stateName: string;
+  docs: StandardizationDoc[];
+  /** Every statement is digitized */
+  eligible: boolean;
+  status: StandardizationStatus;
+}
+
+export interface StandardizationQuery {
+  yearId: string;
+  auditType: string;
+  stateId?: string[];
+  ulbId?: string[];
+  populationCategory?: string;
+  eligibility?: 'eligible' | 'not-eligible';
+  page: number;
+  limit: number;
+}
+
+export interface StandardizationMetrics {
+  total: number;
+  eligible: number;
+  notEligible: number;
+}
+
+export interface StandardizationPage {
+  rows: StandardizationRow[];
+  totalCount: number;
+  metrics: StandardizationMetrics;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AfsStandardizationService {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${environment.api.url2}afs-digitization-v3/standardization`;
+
+  /** One page of ULB rows; the API groups the four statements and pages by ULB */
+  list(query: StandardizationQuery): Observable<StandardizationPage> {
+    return this.http
+      .post<{ success: boolean; data: StandardizationApiRow[]; totalCount: number; metrics: StandardizationMetrics }>(
+        `${this.base}/list`,
+        query,
+      )
+      .pipe(
+        map((res) => ({
+          rows: res.data.map((row) => this.toRow(row)),
+          totalCount: res.totalCount,
+          metrics: res.metrics,
+        })),
+      );
+  }
+
+  private toRow(row: StandardizationApiRow): StandardizationRow {
+    return {
+      ulb: row.ulb,
+      ulbName: row.ulbName,
+      ulbCode: row.ulbCode,
+      stateName: row.stateName,
+      docs: STANDARDIZATION_DOC_TYPES.map((d) => {
+        const doc = row.documents[d.key];
+        // A statement that is not digitized and has no PDF is "missing", so it reads differently from one waiting to run
+        const status = doc.status === 'not-digitized' && !doc.hasPdf ? 'missing' : doc.status;
+        return { ...d, status, error: doc.error };
+      }),
+      eligible: row.eligible,
+      status: row.eligible ? 'eligible' : 'not-eligible',
+    };
+  }
+}
