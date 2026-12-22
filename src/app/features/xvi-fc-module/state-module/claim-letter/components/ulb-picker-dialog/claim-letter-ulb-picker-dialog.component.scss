@@ -3,11 +3,11 @@
   overflow-y: auto;
 }
 
-.claim-letter-ulb-picker-row-selectable {
-  cursor: pointer;
+// The ULBs that will be added: tinted like the Eligible pill, with a bar on the left edge.
+.claim-letter-ulb-picker-row-selected > td {
+  --bs-table-bg: var(--bs-success-bg-subtle);
 }
 
-// Keeps the table from jumping when the bar's text appears.
-.claim-letter-ulb-picker-select-all-bar {
-  min-height: 1.75rem;
+.claim-letter-ulb-picker-row-selected > td:first-child {
+  border-left: 3px solid var(--bs-success);
 }

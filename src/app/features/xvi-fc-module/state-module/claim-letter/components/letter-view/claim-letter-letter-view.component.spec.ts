@@ -52,6 +52,7 @@ function documentWith(totals: { eligible: number; ineligible: number }): ClaimLe
     },
     annexure: {
       title: 'Annexure',
+      note: p('The Lists of Eligible and Ineligible ULBs were generated on 27 Oct 2026, 15:30.'),
       columns: [
         { header: 'S. No.', kind: 'serial' },
         { header: 'ULB Name', kind: 'name' },
@@ -136,6 +137,25 @@ describe('ClaimLetterLetterViewComponent', () => {
 
     input.dispatchEvent(new Event('blur'));
     expect(committed).toEqual(['departmentName']);
+  });
+
+  it('prints the generated-on note between the annexure title and the first list', () => {
+    const text = render({ eligible: 1, ineligible: 0 }).textContent ?? '';
+    const note = text.indexOf('The Lists of Eligible and Ineligible ULBs were generated on 27 Oct 2026, 15:30.');
+
+    expect(note).toBeGreaterThan(text.indexOf('Annexure'));
+    expect(text.indexOf('1. List of Eligible ULBs')).toBeGreaterThan(note);
+  });
+
+  it('prints no note when the document has none', () => {
+    fixture = TestBed.createComponent(ClaimLetterLetterViewComponent);
+    const doc = documentWith({ eligible: 1, ineligible: 0 });
+    delete doc.annexure.note;
+    fixture.componentRef.setInput('document', doc);
+    fixture.componentRef.setInput('pages', { ELIGIBLE: page([['1', 'Sample Town', '617.28']]), INELIGIBLE: page([]) });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('were generated on');
   });
 
   it('shows rows with column alignment, and Nil for an empty list', () => {

@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/core';
 import type { ConditionalFieldConfig } from '../../dynamic-form-visibility.service';
 
 /** An OM is issued per installment; only the first is supported so far (as for claim letters). */
@@ -65,9 +66,19 @@ export interface OmEditorView {
   fields: ConditionalFieldConfig[];
   values: OmEditorValues;
   content: OmContent;
+  /** The issued OM as the SO edits it (TipTap JSON); null before Generate. */
+  document: JSONContent | null;
+  /** Sent back with each save; a save from an older revision is a 409. */
+  documentRevision: number;
   counts: { noActionRecorded: number; excluded: number; included: number };
   /** Every ULB on the letter (all go into the OM), A-Z. Whole rupees. */
   ulbs: OmUlbRow[];
+}
+
+/** A saved OM edit (or reset): the document as the API stored it and the revision for the next save. */
+export interface OmDocumentSaved {
+  document: JSONContent;
+  documentRevision: number;
 }
 
 export interface OmUlbRow {
@@ -124,6 +135,8 @@ export interface OmHistoryRow {
   /** The "Dated" printed on the signed OM (YYYY-MM-DD); null until the signed copy is uploaded. */
   issuedOn: string | null;
   status: OmStatus;
+  /** The revision the OM PDF prints at; sent back with the signed upload. */
+  documentRevision: number;
   signedFile: OmSignedFile | null;
 }
 

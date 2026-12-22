@@ -8,6 +8,10 @@ export interface StateConditionData {
   form_status: string;
   form_status_id: number;
   visible: boolean;
+  /** PMU acted on all 5 State forms and this one went back to the State (14/16/6). */
+  returned?: boolean;
+  /** `returned` and PMU ticked "Mark ineligible" (TS-1490). */
+  ineligible?: boolean;
   /** Text answer (SFC, Elected Body). */
   value: string | null;
   /** Whole rupees (FC Unspent, ULB-wise allocation). */
@@ -19,6 +23,14 @@ export interface StateConditionsData {
   electedBody: StateConditionData;
   devolution: StateConditionData;
   fcUnspent: StateConditionData;
+  /** State forms PMU returned with "Mark ineligible" (TS-1490), with PMU's remark; shown to every ULB of the State. */
+  ineligibleForms?: StateIneligibleForm[];
+}
+
+/** One State form PMU marked ineligible. */
+export interface StateIneligibleForm {
+  formName: string;
+  remarks: string | null;
 }
 
 export interface FormStatusData {
@@ -36,6 +48,8 @@ export interface FormStatusData {
   serviceLevelBenchmarks?: {
     form_status: string;
     form_status_id: number;
+    /** Configured label (formjsons adminWorkflow.statusLabels), e.g. "Returned" for 4. */
+    form_status_label?: string;
   };
   detailedUtilisationReport?: {
     form_status: string;
@@ -60,12 +74,19 @@ export class AnnualAccountStateService {
   readonly formStatus = signal<FormStatusData | null>(null);
   readonly loadError = signal<string | null>(null);
 
+  /** Only the latest load writes: a late answer for another ULB or year (e.g. SLB's post-submit refresh after the
+   *  user switched year) must not replace the current status. */
+  private latestRequest = 0;
+
   async loadFormStatus(ulbId: string, designYearId: string): Promise<void> {
+    const request = ++this.latestRequest;
     this.loadError.set(null);
     try {
       const result = await firstValueFrom(this.http.get<unknown>(`${API}xvi-fc/form-status/${ulbId}/${designYearId}`));
+      if (request !== this.latestRequest) return;
       this.formStatus.set(unwrap<FormStatusData>(result));
     } catch (err) {
+      if (request !== this.latestRequest) return;
       if (err instanceof HttpErrorResponse && err.status === 404) {
         // No record yet — leave formStatus null so UI shows pending state.
         return;

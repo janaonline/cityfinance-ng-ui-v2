@@ -1,4 +1,5 @@
 import { Injectable, computed, inject } from '@angular/core';
+import { FORM_STATUS } from '../common/constants/form-status.constants';
 import { XVIFC_LS_KEYS } from '../shared/years-selection/years-selection.component';
 import { AnnualAccountStateService, FormStatusData } from './annual-account-state.service';
 
@@ -38,14 +39,29 @@ const NOTIFICATION_BY_STATUS_ID: Readonly<
 
 const NOTIFICATION_SEVERITY_ORDER: Record<UlbNotificationSeverity, number> = { returned: 0, review: 1, approved: 2 };
 
+type NotificationSectionKey = 'auditedData' | 'unauditedData' | 'xviFcBankAccount' | 'serviceLevelBenchmarks';
+
 const NOTIFICATION_SECTIONS: ReadonlyArray<{
-  key: 'auditedData' | 'unauditedData' | 'xviFcBankAccount';
+  key: NotificationSectionKey;
   title: string;
   route: string;
+  /** Per-status wording where the shared one names the wrong actor. */
+  messageByStatus?: Readonly<Record<number, string>>;
+  /** When set, only these statuses raise a notification for the section. */
+  onlyStatuses?: ReadonlySet<number>;
 }> = [
   { key: 'auditedData', title: 'Audited Financial Statement', route: 'upload-audited' },
   { key: 'unauditedData', title: 'Provisional Financial Statement', route: 'upload-provisional' },
   { key: 'xviFcBankAccount', title: 'XVI-FC Bank Account (PFMS)', route: 'xvi-fc-bank-account' },
+  // SLB is returned by the Portal Admin (on the ULB's request), never by the State. Only that return needs the
+  // ULB, so its claim-letter moves (5, 7) raise nothing, like DUR.
+  {
+    key: 'serviceLevelBenchmarks',
+    title: 'Service Level Benchmarks',
+    route: 'slb',
+    messageByStatus: { [FORM_STATUS.RETURNED_BY_STATE]: 'Returned for correction - action needed.' },
+    onlyStatuses: new Set([FORM_STATUS.RETURNED_BY_STATE]),
+  },
 ];
 
 /**
@@ -66,6 +82,7 @@ export class UlbNotificationService {
       const sectionStatus = this.sectionStatus(status, section.key);
       const statusId = sectionStatus?.form_status_id;
       if (statusId === null || statusId === undefined) return [];
+      if (section.onlyStatuses && !section.onlyStatuses.has(statusId)) return [];
 
       const config = NOTIFICATION_BY_STATUS_ID[statusId];
       if (!config) return [];
@@ -75,7 +92,7 @@ export class UlbNotificationService {
           severity: config.severity,
           icon: config.icon,
           title: section.title,
-          message: config.message,
+          message: section.messageByStatus?.[statusId] ?? config.message,
           route: section.route,
         },
       ];
@@ -97,8 +114,8 @@ export class UlbNotificationService {
 
   private sectionStatus(
     status: FormStatusData,
-    key: 'auditedData' | 'unauditedData' | 'xviFcBankAccount',
+    key: NotificationSectionKey,
   ): { form_status_id: number | null } | undefined {
-    return key === 'xviFcBankAccount' ? status.xviFcBankAccount : status[key];
+    return status[key];
   }
 }

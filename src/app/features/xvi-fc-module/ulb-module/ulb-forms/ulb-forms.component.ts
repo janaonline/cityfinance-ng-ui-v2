@@ -12,6 +12,7 @@ import { AnnualAccountStateService, StateConditionData, StateConditionsData } fr
 import { UtilityService } from '../../../../core/services/utility.service';
 import { XviFcBudgetDocumentService } from './budget-document/xvi-fc-budget-document.service';
 import { BudgetDocumentResponse } from './budget-document/xvi-fc-budget-document.models';
+import { FORM_STATUS } from '../../common/constants/form-status.constants';
 
 const BUDGET_DOC_MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024;
 const BUDGET_DOC_UPLOAD_URL_EXPIRES_IN_SECONDS = 300;
@@ -46,7 +47,7 @@ interface ConditionGroup {
 }
 
 /** Condition ids whose value the State supplies -> its key in the form-status API's `stateConditions`. */
-const STATE_CONDITION_KEYS: Readonly<Record<string, keyof StateConditionsData>> = {
+const STATE_CONDITION_KEYS: Readonly<Record<string, Exclude<keyof StateConditionsData, 'ineligibleForms'>>> = {
   'sfc-status': 'sfcStatus',
   'elected-body': 'electedBody',
   'unspent-balance': 'fcUnspent',
@@ -242,6 +243,9 @@ export class UlbFormsComponent implements OnInit {
   readonly ulbDetails = signal<UlbDetails | null>(this.loadUlbDetails());
   readonly sectionFormStatus = this.state.formStatus;
 
+  /** State forms PMU returned with "Mark ineligible" (TS-1490); empty hides the notice. */
+  readonly ineligibleStateForms = computed(() => this.sectionFormStatus()?.stateConditions?.ineligibleForms ?? []);
+
   readonly budgetDocument = signal<BudgetDocumentResponse | null>(null);
   readonly isBudgetDocLoading = signal(true);
   readonly isBudgetDocUploading = signal(false);
@@ -256,7 +260,9 @@ export class UlbFormsComponent implements OnInit {
       amount:
         allocation?.visible && allocation.amount !== null
           ? INR.format(allocation.amount)
-          : 'Allocation will be displayed once the State submits the ULB-wise allocation',
+          : allocation?.returned
+            ? 'Allocation returned to the State for correction'
+            : 'Allocation will be displayed once the State submits the ULB-wise allocation',
       tag: `${year}`,
       note: details ? `For ${details.ulbName}, ${details.stateName}` : '',
     };
@@ -422,6 +428,14 @@ export class UlbFormsComponent implements OnInit {
     return entry.value || null;
   }
 
+  /** Badge for a State-filed condition PMU sent back to the State; null when it isn't returned. */
+  stateReturnLabelFor(condition: Condition): string | null {
+    const key = STATE_CONDITION_KEYS[condition.id];
+    const entry: StateConditionData | undefined = key ? this.sectionFormStatus()?.stateConditions?.[key] : undefined;
+    if (!entry?.returned) return null;
+    return entry.ineligible ? 'INELIGIBLE' : 'RETURNED TO STATE';
+  }
+
   /** True when the State filed this ULB's elected body as "Not Constituted" — the row then tells the ULB whom to contact. */
   isElectedBodyNotConstituted(condition: Condition): boolean {
     return condition.id === 'elected-body' && /^not\s+constituted$/i.test(this.stateValueFor(condition)?.trim() ?? '');
@@ -434,7 +448,13 @@ export class UlbFormsComponent implements OnInit {
   /** Live form_status_id-driven icon/label/preview for Audited, Provisional, and PFMS — null until data loads. */
   conditionStatusDisplay(condition: Condition): ConditionStatusDisplay | null {
     const id = this.formStatusIdFor(condition);
-    return id === null ? null : (CONDITION_STATUS_DISPLAY[id] ?? null);
+    if (id === null) return null;
+    // SLB has nothing to upload: a Portal Admin return reads "Returned - Edit", not "Reupload".
+    if (condition.id === 'slb' && id === FORM_STATUS.RETURNED_BY_STATE) {
+      const label = this.sectionFormStatus()?.serviceLevelBenchmarks?.form_status_label ?? 'Returned';
+      return { iconTier: 'warning', buttonLabel: `${label} - Edit`, showPreview: true };
+    }
+    return CONDITION_STATUS_DISPLAY[id] ?? null;
   }
 
   actionLabelFor(condition: Condition): string {

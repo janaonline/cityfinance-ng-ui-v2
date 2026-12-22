@@ -20,7 +20,9 @@ export type OmGenerateDialogResult = 'generate' | 'preview';
       </h2>
       <mat-dialog-content>
         <p class="omg-lead">
-          You are about to generate an Office Memorandum for <strong>{{ data.counts.included }} {{ data.counts.included === 1 ? 'ULB' : 'ULBs' }}</strong>.
+          You are about to generate an Office Memorandum for
+          <strong>{{ data.counts.included }} {{ data.counts.included === 1 ? 'ULB' : 'ULBs' }}</strong
+          >.
         </p>
         <dl class="omg-counts">
           <div>
@@ -36,7 +38,10 @@ export type OmGenerateDialogResult = 'generate' | 'preview';
             <dd>{{ data.counts.included }}</dd>
           </div>
         </dl>
-        <p class="omg-question">Do you want to proceed with OM generation? Once generated, the OM can no longer be edited.</p>
+        <p class="omg-question">
+          Do you want to proceed with OM generation? Once generated, the OM number and date are fixed. You can keep
+          editing the text on this page; after you leave it, the OM opens read-only.
+        </p>
       </mat-dialog-content>
       <mat-dialog-actions class="omg-actions">
         <button matButton="filled" type="button" (click)="close('generate')">Proceed and generate OM</button>
@@ -98,7 +103,8 @@ export type OmGenerateDialogResult = 'generate' | 'preview';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OmGenerateDialogComponent {
-  private readonly dialogRef = inject<MatDialogRef<OmGenerateDialogComponent, OmGenerateDialogResult | undefined>>(MatDialogRef);
+  private readonly dialogRef =
+    inject<MatDialogRef<OmGenerateDialogComponent, OmGenerateDialogResult | undefined>>(MatDialogRef);
   readonly data = inject<OmGenerateDialogData>(MAT_DIALOG_DATA);
 
   close(result: OmGenerateDialogResult | undefined): void {

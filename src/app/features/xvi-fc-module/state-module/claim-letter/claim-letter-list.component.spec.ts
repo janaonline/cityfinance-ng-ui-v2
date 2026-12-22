@@ -71,6 +71,7 @@ function buildEligibility(overrides: Partial<ClaimLetterEligibilitySummary> = {}
     remainingUlbCount: 0,
     // Switch on keeps the claim-amount tests below on the editable mode; off is tested on its own.
     claimAmountEditable: true,
+    lastLetterNeedsAllUlbs: true,
     ...overrides,
   };
 }
@@ -170,7 +171,68 @@ describe('ClaimLetterListComponent', () => {
     expect(banner.nativeElement.textContent).toContain('33');
     expect(banner.nativeElement.textContent).toContain('5');
     expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
-      'must all be in a claim letter before the last of your 3 claim letters can be submitted',
+      '28 of 33 eligible ULBs have been included in claim letters submitted so far. 5 ULBs are yet to be included in a claim letter. You may include these ULBs in subsequent claim letters.',
+    );
+  });
+
+  it('does not offer subsequent claim letters once every place is used', () => {
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
+      of(buildEligibility({ batchSlotsUsed: 3, batchSlotsMax: 3, expectedUlbCount: 33, remainingUlbCount: 5 })),
+    );
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    const text = (banner.nativeElement.textContent as string).replace(/\s+/g, ' ');
+    expect(text).toContain('5 ULBs are yet to be included in a claim letter.');
+    expect(text).not.toContain('subsequent claim letters');
+  });
+
+  it('words the final-batch warning as a cost, not a block, with the last-letter rule switched off', () => {
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
+      of(
+        buildEligibility({ batchSlotsUsed: 2, batchSlotsMax: 3, remainingUlbCount: 5, lastLetterNeedsAllUlbs: false }),
+      ),
+    );
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    const text = (banner.nativeElement.textContent as string).replace(/\s+/g, ' ');
+    expect(text).toContain('5 ULBs are yet to be included in a claim letter.');
+    expect(text).not.toContain('no place for this installment');
+    expect(text).not.toContain('3 claim letters');
+  });
+
+  it('words the switched-off warning for a single ULB', () => {
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(
+      of(
+        buildEligibility({ batchSlotsUsed: 2, batchSlotsMax: 3, remainingUlbCount: 1, lastLetterNeedsAllUlbs: false }),
+      ),
+    );
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
+      '1 ULB is yet to be included in a claim letter. You may include this ULB in subsequent claim letters.',
+    );
+  });
+
+  it('keeps the rule-on wording when the summary does not carry the switch (ADR 0010: on unless false)', () => {
+    const summary: Partial<ClaimLetterEligibilitySummary> = buildEligibility({
+      batchSlotsUsed: 2,
+      batchSlotsMax: 3,
+      remainingUlbCount: 5,
+    });
+    delete summary.lastLetterNeedsAllUlbs;
+    (claimLetterService.getEligibilitySummary as jasmine.Spy).and.returnValue(of(summary));
+    component.loadAll();
+    fixture.detectChanges();
+
+    const banner = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-warning"]'));
+    expect((banner.nativeElement.textContent as string).replace(/\s+/g, ' ')).toContain(
+      '5 ULBs are yet to be included in a claim letter.',
     );
   });
 
@@ -342,6 +404,14 @@ describe('ClaimLetterListComponent', () => {
     ]);
   });
 
+  it('shows each tile as a share of the total installment allocation', () => {
+    const percents = fixture.debugElement
+      .queryAll(By.css('.summary-tile-percent'))
+      .map((el) => (el.nativeElement.textContent as string).trim());
+    // 15, 25, 8 and 2 of 25
+    expect(percents).toEqual(['(60%)', '(100%)', '(32%)', '(8%)']);
+  });
+
   it('has no summary tiles before eligibility has loaded', () => {
     component.eligibility.set(null);
     expect(component.summaryTiles()).toEqual([]);
@@ -356,7 +426,7 @@ describe('ClaimLetterListComponent', () => {
 
     expect(component.canCreateNewClaim()).toBeFalse();
     expect(component.newClaimDisabledReason()).toBe(
-      'All 3 claim letters for this installment are in use. A letter that is discarded or returned frees its place.',
+      'All claim letters for this installment are in use. A letter that is discarded or returned frees its place.',
     );
   });
 
@@ -462,7 +532,7 @@ describe('ClaimLetterListComponent', () => {
     fixture.detectChanges();
 
     expect(instructionsText()).not.toContain('±10%');
-    expect(instructionsText()).toContain('each ULB is claimed at its full');
+    expect(instructionsText()).toContain('every loaded eligible ULB is added and claimed at its full');
   });
 
   it('goToPage ignores out-of-range page numbers', () => {

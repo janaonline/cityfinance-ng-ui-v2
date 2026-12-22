@@ -10,18 +10,6 @@
         aria-label="Search the selected ULBs"
         data-cy="claim-ulb-table-search"
       />
-      @if (canEdit()) {
-        <button
-          type="button"
-          matButton="outlined"
-          class="text-danger"
-          [disabled]="locked()"
-          (click)="removeAll()"
-          data-cy="claim-ulb-table-remove-all"
-        >
-          <i class="bi bi-trash me-1" aria-hidden="true"></i>Remove all
-        </button>
-      }
     </div>
   }
 
@@ -36,7 +24,6 @@
           <col class="col-claim" />
           <col class="col-pct" />
         }
-        <col class="col-action" />
       </colgroup>
       <thead class="table-light border-bottom">
         <tr>
@@ -50,14 +37,13 @@
             </th>
             <th scope="col" class="text-center small fw-semibold">Difference (%)</th>
           }
-          <th scope="col" class="text-center text-nowrap small fw-semibold">Remove</th>
         </tr>
       </thead>
       <tbody>
         @if (rows().controls.length === 0) {
           <tr>
             <td
-              [attr.colspan]="claimAmountEditable() ? 7 : 5"
+              [attr.colspan]="claimAmountEditable() ? 6 : 4"
               class="text-center text-secondary small py-3"
               data-cy="claim-ulb-table-empty"
             >
@@ -67,7 +53,7 @@
         } @else if (visibleRows().length === 0) {
           <tr>
             <td
-              [attr.colspan]="claimAmountEditable() ? 7 : 5"
+              [attr.colspan]="claimAmountEditable() ? 6 : 4"
               class="text-center text-secondary small py-3"
               data-cy="claim-ulb-table-no-match"
             >
@@ -209,18 +195,6 @@
                 </div>
               </td>
             }
-            <td class="text-end pe-3">
-              <button
-                type="button"
-                matButton="outlined"
-                class="claim-ulb-row-btn"
-                [disabled]="!canEdit() || locked()"
-                (click)="removeRow(i)"
-                aria-label="Remove row"
-              >
-                <i class="bi bi-trash"></i>
-              </button>
-            </td>
           </tr>
         }
       </tbody>
@@ -235,8 +209,6 @@
             </td>
             @if (claimAmountEditable()) {
               <td class="small text-end pe-3 fw-semibold" colspan="1">{{ formatAmount(totalClaim()) }}</td>
-              <td colspan="2"></td>
-            } @else {
               <td></td>
             }
           </tr>
@@ -282,9 +254,9 @@
     class="mt-2"
     [disabled]="!canEdit() || locked()"
     (click)="addRow()"
-    aria-label="Add ULB"
+    aria-label="Add Eligible ULB"
     data-cy="claim-ulb-table-add"
   >
-    <i class="bi bi-plus-lg me-1"></i>Add ULB
+    <i class="bi bi-plus-lg me-1"></i>Add Eligible ULB
   </button>
 </div>

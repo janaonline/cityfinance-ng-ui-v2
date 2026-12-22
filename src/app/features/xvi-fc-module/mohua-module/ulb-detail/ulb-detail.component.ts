@@ -1,20 +1,22 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { SlbReviewComponent } from '../../state-module/ulb-submissions/slb-review/slb-review.component';
 import { ReviewFormId, SYSTEM_CHECKS_CONTENT } from '../../state-module/ulb-submissions/ulb-submissions.models';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
+import { readEligibilityReturn } from '../eligibility-return.util';
 import { findRouteParam } from '../route-params.util';
 import { MohuaStateDetailService } from '../state-detail/mohua-state-detail.service';
 import { RevealDirective } from '../state-detail/state-detail.directives';
 import { MohuaUlbFormsService } from './mohua-ulb-forms.service';
 import { DecisionEntry, ProcessingStatus, UlbFormsData } from './ulb-detail.models';
+import { pfmsAgencyRows } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/pfms-agency-rows.util';
 
 type Tone = 'good' | 'orange' | 'grey' | 'bad';
 
@@ -88,6 +90,8 @@ export class UlbDetailComponent {
   private readonly formsService = inject(MohuaUlbFormsService);
   private readonly stateDetailService = inject(MohuaStateDetailService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
   /** Parent (MoHUA module) route — links are built from it, so they never depend on how many URL segments this route has. */
   readonly mohuaRoute = this.route.parent;
@@ -101,6 +105,9 @@ export class UlbDetailComponent {
   /** Set when the ULB was opened from a claim letter: the breadcrumb and back link then lead back to that letter. */
   readonly claimLetterId = this.route.snapshot.queryParamMap?.get('claimLetter') ?? '';
 
+  /** Set when the ULB was opened from the ULB Eligibility page: the breadcrumb then returns there, filters included. */
+  readonly eligibilityReturn = readEligibilityReturn(this.router, this.location);
+
   /** Loaded from the State detail API; the breadcrumb falls back to a generic label until it arrives. */
   readonly stateName = signal('');
   readonly forms = signal<UlbFormsData | null>(null);
@@ -111,8 +118,7 @@ export class UlbDetailComponent {
   private readonly lookedUpName = signal('');
 
   readonly ulbName = computed(
-    () =>
-      this.lookedUpName() || (this.forms()?.audited.data?.ulbName ?? this.forms()?.slb.data?.ulbName ?? ''),
+    () => this.lookedUpName() || (this.forms()?.audited.data?.ulbName ?? this.forms()?.slb.data?.ulbName ?? ''),
   );
   readonly ulbCode = computed(() => this.forms()?.audited.data?.ulbCode ?? null);
 
@@ -157,7 +163,8 @@ export class UlbDetailComponent {
       case 'PROVISIONAL_STATEMENTS':
         return forms.unaudited.failed || forms.provisionalConfig.failed;
       case 'PFMS_BANK_ACCOUNT':
-        return forms.bank.failed;
+        // The config labels the agency rows; without it they would silently vanish, so offer Try again instead.
+        return forms.bank.failed || forms.bankConfig.failed;
       case 'SERVICE_LEVEL_BENCHMARKS':
         return forms.slb.failed;
       case 'DUR':
@@ -306,12 +313,18 @@ export class UlbDetailComponent {
   });
 
   readonly bank = computed(() => this.forms()?.bank.data ?? null);
+  /** PFMS agency details (TS-1442): labels from formjson 33, values from the bank account. */
+  readonly bankAgencyRows = computed(() => pfmsAgencyRows(this.forms()?.bankConfig.data?.data, this.bank()));
   readonly slb = computed(() => this.forms()?.slb.data ?? null);
 
   constructor() {
     this.load();
     this.loadStateName();
     this.loadUlbName();
+  }
+
+  backToEligibility(): void {
+    this.location.back();
   }
 
   load(): void {

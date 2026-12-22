@@ -58,7 +58,10 @@ describe('OmDocumentComponent', () => {
 
   it('draws an inline box for each editable run while an editor is passed', () => {
     const field = { key: 'omNumber', label: 'OM No.', formFieldType: 'text', required: true } as ConditionalFieldConfig;
-    fixture.componentRef.setInput('editor', { fields: { omNumber: field }, controls: { omNumber: new FormControl('') } });
+    fixture.componentRef.setInput('editor', {
+      fields: { omNumber: field },
+      controls: { omNumber: new FormControl('') },
+    });
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('app-claim-letter-letter-field').length).toBe(1);

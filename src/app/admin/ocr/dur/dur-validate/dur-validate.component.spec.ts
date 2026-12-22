@@ -137,6 +137,11 @@ describe('DurValidateComponent', () => {
       expect(d('seal_undetermined: could not confidently detect a seal')).toBe(
         'The seal could not be confidently detected. Please check the scan manually.',
       );
+      expect(
+        d(
+          'expenditure_details_mismatch: Expenditure is reported, but the Activity / Project Details (Section C) section is empty.',
+        ),
+      ).toBe('Expenditure is reported, but the Activity / Project Details (Section C) section is empty.');
       expect(d('something_new: whatever')).toBe('something_new: whatever');
     });
 
@@ -265,6 +270,44 @@ describe('DurValidateComponent', () => {
       expect(component.getMatchIcon(true)).toBe('bi-check-circle-fill');
       expect(component.getMatchIcon(false)).toBe('bi-x-circle-fill');
       expect(component.getMatchIcon(null)).toBe('bi-dash-circle');
+    });
+
+    it('counts filled component and project rows with the backend rule', () => {
+      const extraction = {
+        component_rows: [
+          { name: 'Water supply', amount: 25.11 },
+          { name: 'Street lighting', amount: 0 },
+          { name: 'Parks', amount: null },
+        ],
+        project_rows: [{ project_name: 'Ward 14 pipeline' }, { project_name: ' - ' }, { project_name: 'NIL' }, { project_name: null }],
+      } as any;
+
+      expect(component.filledComponentRows(extraction)).toBe('1 of 3');
+      expect(component.filledProjectRows(extraction)).toBe('1 of 4');
+      // Results from before TS-1479 have no row lists.
+      expect(component.filledComponentRows({} as any)).toBe('0 of 0');
+    });
+
+    it('shows the seal-vs-document ULB mismatch sentence as sent', () => {
+      expect(
+        component.describeFailedCheck("ulb_name_mismatch: Name of ULB is 'LUDHIANA', but the seal reads 'Municipal Council Payal'."),
+      ).toBe("Name of ULB is 'LUDHIANA', but the seal reads 'Municipal Council Payal'.");
+    });
+
+    it('highlights the decision-table rows the document falls into', () => {
+      const matchedRows = (extraction: any) =>
+        component.expenditureRules.map((rule, i) => (component.matchesExpenditureRule(extraction, rule) ? i + 1 : 0)).filter(Boolean);
+      const filledComponent = [{ name: 'Water', amount: 10 }];
+      const filledProject = [{ project_name: 'Ward 14 pipeline' }];
+
+      expect(matchedRows({ is_dur_format: true, expenditure_incurred: 50, component_rows: filledComponent, project_rows: filledProject })).toEqual([1]);
+      expect(matchedRows({ is_dur_format: true, expenditure_incurred: 50, component_rows: [], project_rows: [] })).toEqual([2, 3]);
+      expect(matchedRows({ is_dur_format: true, expenditure_incurred: 50, component_rows: filledComponent, project_rows: [] })).toEqual([3]);
+      expect(matchedRows({ is_dur_format: true, expenditure_incurred: 0, component_rows: [], project_rows: [] })).toEqual([4]);
+      expect(matchedRows({ is_dur_format: true, expenditure_incurred: null, component_rows: filledComponent, project_rows: filledProject })).toEqual([5, 6]);
+      expect(matchedRows({ is_dur_format: true, expenditure_incurred: null, component_rows: [], project_rows: filledProject })).toEqual([6]);
+      // The backend skips the check when the format is not confirmed.
+      expect(matchedRows({ is_dur_format: false, expenditure_incurred: 50, component_rows: [], project_rows: [] })).toEqual([]);
     });
   });
 

@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -17,6 +18,7 @@ const detail: ClaimLetterDetail = {
   id: 'c3',
   revision: 3,
   number: 'AP-CL-003',
+  batchNumber: 3,
   state: { id: 's1', name: 'Andhra Pradesh' },
   yearId: 'y1',
   installment: 1,
@@ -126,6 +128,55 @@ describe('ClaimLetterDetailComponent', () => {
     }).compileComponents();
   });
 
+  it("goes Back to the State's claim letters by default", () => {
+    const host = create();
+    expect(host.querySelector('.cs-back')?.textContent).toContain('Claim Letters');
+  });
+
+  it('goes Back to the ULB Eligibility page, filters included, when opened from it', () => {
+    const url = '/xvifc/y1/claims-submission/s1/ulb-eligibility?batch=2';
+    spyOn(TestBed.inject(Location), 'getState').and.returnValue({ ulbEligibilityUrl: url });
+    const host = create();
+    const back = host.querySelector('a.cs-back') as HTMLAnchorElement;
+    expect(back.textContent).toContain('Back to Claim Eligibility');
+    expect(back.getAttribute('href')).toBe(url);
+  });
+
+  it('links to Claim Eligibility filtered to this batch, before Generate OM, for MoHUA and PMU', () => {
+    service.getClaimLetter.and.returnValue(of({ ...detail, status: 5, statusLabel: 'Verified' }));
+    let host = create();
+    const link = () => host.querySelector('[data-cy="claim-letter-eligibility-link"]') as HTMLAnchorElement;
+
+    expect(link().textContent).toContain('Claim eligibility');
+    expect(link().getAttribute('href')).toBe('/claims-submission/s1/ulb-eligibility?batch=3');
+    expect(
+      link().compareDocumentPosition(host.querySelector('.cl-om-btn')!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fixture.destroy();
+    isMohuaUser = false;
+    host = create();
+    expect(link().getAttribute('href')).toBe('/claims-submission/s1/ulb-eligibility?batch=3');
+  });
+
+  it('shows "OM generated" and View OM instead of Generate OM once the letter has an OM', () => {
+    service.getClaimLetter.and.returnValue(
+      of({ ...detail, status: 5, statusLabel: 'Verified', om: { status: 'GENERATED', refNo: 'OM/TR/2026-27/1' } }),
+    );
+    const host = create();
+
+    expect(host.querySelector('.cl-om-btn')).toBeNull();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM generated');
+    expect(host.textContent).toContain('View OM');
+  });
+
+  it('opens the whole State from a returned letter, whose ULBs are in no batch there', () => {
+    service.getClaimLetter.and.returnValue(of({ ...detail, status: 16, statusLabel: 'Returned' }));
+    const link = create().querySelector('[data-cy="claim-letter-eligibility-link"]') as HTMLAnchorElement;
+
+    expect(link.getAttribute('href')).toBe('/claims-submission/s1/ulb-eligibility');
+  });
+
   it('is read-only for PMU: no review actions on a letter under SO review, and no Generate OM once verified', () => {
     isMohuaUser = false;
     let host = create();
@@ -147,6 +198,23 @@ describe('ClaimLetterDetailComponent', () => {
 
     expect(fixture.componentInstance.canReview()).toBeFalse();
     expect(host.querySelector('.cl-actions')).toBeNull();
+  });
+
+  it('shows the OM status to a MoHUA viewer (with View OM) and to PMU (status only)', () => {
+    const withOm = { ...detail, status: 5, statusLabel: 'Verified', om: { status: 'SIGNED_UPLOADED', refNo: 'OM/1' } };
+    canApprove = false;
+    service.getClaimLetter.and.returnValue(of(withOm as typeof detail));
+    let host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).not.toBeNull();
+
+    fixture.destroy();
+    isMohuaUser = false;
+    host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    // The OM page is a MoHUA route, so PMU gets no link to it.
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).toBeNull();
+    expect(host.querySelector('.cl-om-btn')).toBeNull();
   });
 
   it('shows a MoHUA viewer no Generate OM on a verified letter', () => {
@@ -316,6 +384,22 @@ describe('ClaimLetterDetailComponent', () => {
       expect(marked.querySelector('.cl-icon-btn--active')).not.toBeNull();
       expect(unmarked.querySelector('.cl-pending')?.textContent).toContain('Approves with the letter');
       expect(host.querySelector('.cl-hint__counts')?.classList).toContain('cl-hint__counts--some');
+    });
+
+    it("shows PMU the SO's saved marks read-only while the letter is under SO review", () => {
+      isMohuaUser = false;
+      service.getClaimLetter.and.returnValue(of({ ...detail, returnedUlbCount: 1 }));
+      service.getClaimLetterUlbs.and.returnValue(returnedRow());
+      const host = create();
+
+      const [marked] = Array.from(host.querySelectorAll<HTMLElement>('tbody tr'));
+      expect(marked.classList).toContain('cl-row--returned');
+      expect(marked.querySelector('.cs-badge--bad')?.textContent).toContain('Returned');
+      expect(marked.textContent).toContain('Wrong IFSC');
+      expect(host.querySelector('.cl-hint__counts')?.textContent).toContain('1 of 10 ULBs marked for return');
+      expect(host.querySelector('tbody .cl-link-btn')).toBeNull(); // no Clear
+      expect(host.querySelector('tbody .cl-icon-btn')).toBeNull(); // no Return column
+      expect(host.querySelector('.cl-actions')).toBeNull();
     });
 
     it('clears a return mark, updating the row and the count without reloading', () => {

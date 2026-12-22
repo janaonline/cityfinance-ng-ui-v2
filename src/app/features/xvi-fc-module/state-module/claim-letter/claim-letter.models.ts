@@ -109,6 +109,8 @@ export interface ClaimLetterEligibilitySummary {
   remainingUlbCount: number;
   /** formjson 26 switch: off means each ULB's claim is its allocation, so no claim column or ±10% text. */
   claimAmountEditable: boolean;
+  /** formjson 26 switch, on unless set false: off lets the last draft leave ULBs out once the State confirms. */
+  lastLetterNeedsAllUlbs: boolean;
 }
 
 /** Lean sibling of `ClaimLetterEligibilitySummary` for the create/edit page (`GET .../claim-context`, no checklist). */
@@ -124,6 +126,8 @@ export interface ClaimLetterClaimContext {
   remainingUlbCount: number;
   /** As in `ClaimLetterEligibilitySummary`. */
   claimAmountEditable: boolean;
+  /** As in `ClaimLetterEligibilitySummary`. */
+  lastLetterNeedsAllUlbs: boolean;
   /** Claimed-vs-allocated band from the backend; pass it straight to `isClaimWithinVariance`. Used
    *  only while `claimAmountEditable` is on. */
   varianceLowerPercent: number;
@@ -274,6 +278,8 @@ export interface ClaimLetterBatchSummary {
   isLastPlace?: boolean;
   /** getDetail only, the last draft: expected ULBs in no letter, read with `isLastPlace`; null otherwise. */
   remainingUlbCount?: number | null;
+  /** getDetail only: as in `ClaimLetterEligibilitySummary`. */
+  lastLetterNeedsAllUlbs?: boolean;
   /** getDetail only, a letter the SO returned itself: what went back. null for a letter returned with another
    *  letter's State form (`returnedWithNote` explains that one). */
   returnSummary?: ClaimLetterReturnSummary | null;
@@ -377,7 +383,8 @@ export interface ClaimLetterDocument {
   /** When (IST, "07 Oct 2026, 14:30") the eligibility behind rows C-K and the lists was evaluated. */
   asOn: string;
   letter: ClaimLetterCoveringLetter;
-  annexure: { title: string; columns: ClaimLetterColumn[]; lists: ClaimLetterListMeta[] };
+  /** `note`: when the lists were generated, printed above the first list (absent from an older API). */
+  annexure: { title: string; note?: ClaimLetterParagraph; columns: ClaimLetterColumn[]; lists: ClaimLetterListMeta[] };
 }
 
 /** Annexure rows are paged server-side, 20 per page per list. */
@@ -436,6 +443,8 @@ export const CLAIM_LETTER_ERROR_CODE = {
   LETTER_DETAILS_CHANGED: 'LETTER_DETAILS_CHANGED',
   LETTER_DETAILS_INCOMPLETE: 'LETTER_DETAILS_INCOMPLETE',
   FINAL_PDF_OUTDATED: 'FINAL_PDF_OUTDATED',
+  /** The last draft leaves ULBs with no place and the submit did not confirm it (the rule is switched off). */
+  ULBS_LEFT_OUT_NOT_CONFIRMED: 'ULBS_LEFT_OUT_NOT_CONFIRMED',
   FINAL_PDF_SOURCE_UNREADABLE: 'FINAL_PDF_SOURCE_UNREADABLE',
   /** A save refused some ULBs; `errors` names their rows (`ulbSelections.<index>.<field>`). */
   ULBS_REJECTED: 'CLAIM_LETTER_ULBS_REJECTED',

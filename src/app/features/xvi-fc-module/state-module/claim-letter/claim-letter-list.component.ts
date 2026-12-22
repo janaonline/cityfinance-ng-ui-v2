@@ -202,7 +202,7 @@ export class ClaimLetterListComponent implements OnInit {
       return 'No ULBs currently meet every eligibility criterion, so there is nothing to include in a new claim yet.';
     }
     if (eligibility.batchSlotsUsed >= eligibility.batchSlotsMax) {
-      return `All ${eligibility.batchSlotsMax} claim letters for this installment are in use. A letter that is discarded or returned frees its place.`;
+      return 'All claim letters for this installment are in use. A letter that is discarded or returned frees its place.';
     }
     return 'New claims are currently unavailable.';
   });
@@ -226,6 +226,9 @@ export class ClaimLetterListComponent implements OnInit {
       { label: CLAIM_LETTER_TILE_LABELS.draft, value: overview.totalClaimInDraft },
     ];
   });
+
+  /** The tiles' percentage base: the same total the "Total Allocation" tile shows. */
+  readonly summaryAllocation = computed(() => this.eligibility()?.financialOverview.totalInstallmentAllocation);
 
   readonly formatAmount = (value: number | null | undefined) => this.amountDisplay.format(value, 'auto');
   readonly installment = CLAIM_LETTER_INSTALLMENT;

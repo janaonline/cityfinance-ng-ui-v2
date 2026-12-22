@@ -56,6 +56,33 @@ describe('UlbNotificationService', () => {
       expect(notification.route).toBe('upload-audited');
     });
 
+    it('surfaces a returned SLB without naming the State (the Portal Admin returns it)', () => {
+      formStatus.set(baseStatus({ serviceLevelBenchmarks: { form_status: 'RETURNED_BY_STATE', form_status_id: 4 } }));
+
+      const [notification] = service.notifications();
+      expect(notification.title).toBe('Service Level Benchmarks');
+      expect(notification.message).toBe('Returned for correction - action needed.');
+      expect(notification.route).toBe('slb');
+      expect(service.severityByRoute().get('slb')).toBe('returned');
+    });
+
+    it('raises nothing for an SLB that is simply submitted (deemed approved, 8)', () => {
+      formStatus.set(baseStatus({ serviceLevelBenchmarks: { form_status: 'APPROVED_BY_STATE', form_status_id: 8 } }));
+      expect(service.notifications()).toEqual([]);
+    });
+
+    it("raises nothing for an SLB moved by a claim letter (5, 7) or the SO's return (16)", () => {
+      for (const [form_status, form_status_id] of [
+        ['UNDER_REVIEW_BY_MOHUA', 5],
+        ['SUBMISSION_ACKNOWLEDGED_BY_MOHUA', 7],
+        ['RETURNED_BY_SO', 16],
+      ] as const) {
+        formStatus.set(baseStatus({ serviceLevelBenchmarks: { form_status, form_status_id } }));
+        expect(service.notifications()).withContext(`status ${form_status_id}`).toEqual([]);
+        expect(service.severityByRoute().has('slb')).toBeFalse();
+      }
+    });
+
     it('surfaces an approved PFMS section', () => {
       formStatus.set(
         baseStatus({ xviFcBankAccount: { form_status: 'SUBMISSION_ACKNOWLEDGED_BY_MOHUA', form_status_id: 7 } }),

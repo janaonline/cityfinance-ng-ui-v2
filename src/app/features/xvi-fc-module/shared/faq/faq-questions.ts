@@ -115,7 +115,7 @@ export const FAQ_SECTIONS: readonly FaqSection[] = [
         number: 2,
         question: 'What forms does the State need to submit before ULBs can receive grants?',
         answer:
-          '<p>For the 1st installment, the State must submit four forms:</p><ul><li><strong>SFC Status:</strong> Confirms that the State Finance Commission has been constituted.</li><li><strong>Elected Body Status:</strong> Confirms which ULBs have duly elected bodies in place.</li><li><strong>Devolution Formula:</strong> An Excel file showing grant amounts and the devolution formula for each ULB.</li><li><strong>FC Unspent Balance Disclosures:</strong> Confirms that all ULBs in the State have submitted their 14th FC unspent balance disclosures.</li></ul><p>A fifth form, the <strong>Grant Transfer Certificate</strong>, applies from the 2nd installment onwards. This form is currently under development.</p>',
+          '<p>For the 1st installment, the State must submit four forms:</p><ul><li><strong>SFC Status:</strong> Confirms that the State Finance Commission has been constituted.</li><li><strong>Elected Body Status:</strong> Confirms which ULBs have duly elected bodies in place.</li><li><strong>ULB-wise Allocation:</strong> An Excel file showing grant amounts and the allocation formula for each ULB.</li><li><strong>FC Unspent Balance Disclosures:</strong> Confirms that all ULBs in the State have submitted their 14th FC unspent balance disclosures.</li></ul><p>A fifth form, the <strong>Grant Transfer Certificate</strong>, applies from the 2nd installment onwards. This form is currently under development.</p>',
       },
       {
         number: 3,

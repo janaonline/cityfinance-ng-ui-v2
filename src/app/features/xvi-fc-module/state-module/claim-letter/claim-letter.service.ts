@@ -131,12 +131,18 @@ export class ClaimLetterService {
       .pipe(map((response) => ensureSuccessfulResponse(response).data as ClaimLetterBatchSummary));
   }
 
-  /** `finalPdfSourceKey` is the reviewed final PDF's key; the backend refuses a stale one. */
-  submit(claimLetterId: string, finalPdfSourceKey: string): Observable<ClaimLetterBatchSummary> {
+  /** `finalPdfSourceKey` is the reviewed final PDF's key; the backend refuses a stale one. `confirmedUlbsLeftOut`: how
+   *  many ULBs the State accepted leaving with no place (only read while that rule is switched off; more is a 409). */
+  submit(
+    claimLetterId: string,
+    finalPdfSourceKey: string,
+    confirmedUlbsLeftOut = 0,
+  ): Observable<ClaimLetterBatchSummary> {
     return this.http
-      .post<
-        ClaimLetterApiResponse<ClaimLetterBatchSummary>
-      >(`${this.baseUrl}${claimLetterId}/submit`, { finalPdfSourceKey })
+      .post<ClaimLetterApiResponse<ClaimLetterBatchSummary>>(`${this.baseUrl}${claimLetterId}/submit`, {
+        finalPdfSourceKey,
+        ...(confirmedUlbsLeftOut > 0 && { confirmedUlbsLeftOut }),
+      })
       .pipe(map((response) => ensureSuccessfulResponse(response).data as ClaimLetterBatchSummary));
   }
 

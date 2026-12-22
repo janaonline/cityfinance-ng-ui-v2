@@ -109,6 +109,7 @@ function buildClaimContext(overrides: Partial<ClaimLetterClaimContext> = {}): Cl
     },
     remainingUlbCount: 0,
     claimAmountEditable: true,
+    lastLetterNeedsAllUlbs: true,
     varianceLowerPercent: 90,
     varianceUpperPercent: 110,
     // Create-mode's canEdit() reads this — default to creatable for the same reason as above.
@@ -230,7 +231,7 @@ describe('ClaimLetterDetailComponent', () => {
       },
     });
 
-    async function setupCopy(source: ClaimLetterBatchSummary = returnedSource): Promise<void> {
+    async function setupCopy(source: ClaimLetterBatchSummary = returnedSource, optionsTotal = 4): Promise<void> {
       await setup('new', { from: 'claim-9' });
       spyOn(claimLetterService, 'getClaimContext').and.returnValue(of(buildClaimContext()));
       spyOn(claimLetterService, 'getDetail').and.returnValue(of(source));
@@ -245,7 +246,7 @@ describe('ClaimLetterDetailComponent', () => {
           ],
           page: 1,
           limit: CLAIM_LETTER_MAX_ULBS,
-          total: 4,
+          total: optionsTotal,
         }),
       );
       fixture.detectChanges();
@@ -283,6 +284,17 @@ describe('ClaimLetterDetailComponent', () => {
         'snackbar-danger',
       );
       expect(component.eligibilityOverview()).not.toBeNull();
+    });
+
+    it('copies nothing when the ULB list came back incomplete, instead of calling the rest ineligible', async () => {
+      await setupCopy(returnedSource, 1500);
+
+      expect(component.rows.length).toBe(0);
+      expect(component.copyNote()).toBeNull();
+      expect(utilityService.triggerSnackbar).toHaveBeenCalledWith(
+        "Couldn't copy the ULBs from that letter.",
+        'snackbar-danger',
+      );
     });
 
     it('stays a plain New Claim Letter when loading that letter fails', async () => {
@@ -348,6 +360,7 @@ describe('ClaimLetterDetailComponent', () => {
         { label: 'Claims Under Review by MoHUA', value: 8 }, // acknowledged 5 + under review 3
         { label: 'Balance Available for Claim', value: 15 },
       ]);
+      expect(component.summaryAllocation()).toBe(25);
     });
 
     it('shows no summary tiles when the financial overview has not loaded (e.g. the request failed)', () => {
@@ -558,6 +571,12 @@ describe('ClaimLetterDetailComponent', () => {
         { label: 'Claimed in This Batch', value: 21 },
         { label: 'Remaining After This Batch', value: -5 }, // 25 - 5 - 3 - 1 - 21
       ]);
+
+      fixture.detectChanges();
+      const percents = fixture.debugElement
+        .queryAll(By.css('.summary-tile-percent'))
+        .map((el) => (el.nativeElement.textContent as string).trim());
+      expect(percents).toEqual(['(100%)', '(32%)', '(84%)', '(-20%)']);
     });
 
     it('recomputes Claimed in This Batch / Remaining After This Batch live as the claim amount is edited', async () => {
@@ -934,14 +953,12 @@ describe('ClaimLetterDetailComponent', () => {
       expect(component.rows.at(1).controls.ulbId.errors).toBeNull();
     });
 
-    it('locks adding and removing rows while a save is in flight', async () => {
+    it('locks adding rows while a save is in flight', async () => {
       const response$ = await setupPendingSave();
       const el = fixture.nativeElement as HTMLElement;
       const addButton = () => el.querySelector<HTMLButtonElement>('[data-cy="claim-ulb-table-add"]');
 
       expect(addButton()?.disabled).toBeTrue();
-      expect(el.querySelector<HTMLButtonElement>('[data-cy="claim-ulb-table-remove-all"]')?.disabled).toBeTrue();
-      expect(el.querySelector<HTMLButtonElement>('[aria-label="Remove row"]')?.disabled).toBeTrue();
       expect(el.querySelector<HTMLInputElement>('[data-cy="claim-ulb-table-claim-amount"]')?.readOnly).toBeTrue();
 
       response$.error({ success: false, message: 'Network down.' });
@@ -955,10 +972,14 @@ describe('ClaimLetterDetailComponent', () => {
       response$.error(lockedRowTwo);
       fixture.detectChanges();
 
-      // A-Z with unnamed rows last: ulb-1, ulb-2, ulb-3.
-      const removeButtons = fixture.debugElement.queryAll(By.css('[aria-label="Remove row"]'));
-      (removeButtons[1].nativeElement as HTMLButtonElement).click();
+      // The banner's "Remove this ULB" is the only way to take a row out; the table has no remove buttons.
+      const removeButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-cy="claim-letter-detail-remove-rejected"]',
+      );
+      expect(removeButton?.textContent?.trim()).toBe('Remove this ULB');
+      removeButton!.click();
       fixture.detectChanges();
+      expect(component.rows.controls.map((row) => row.controls.ulbId.value)).not.toContain('ulb-2');
       expect(component.rejectedRows().size).toBe(0);
 
       component.rows.push(createClaimUlbRowGroup(true, { ulbId: 'ulb-2', claimedAmount: 7 }));
@@ -1353,7 +1374,7 @@ describe('ClaimLetterDetailComponent', () => {
           }),
         }),
       );
-      expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1');
+      expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1', 0);
       expect(utilityService.triggerSnackbar).toHaveBeenCalledWith(jasmine.any(String), 'snackbar-success');
       expect(claimLetterService.getDetail).toHaveBeenCalledWith('claim-1');
     });
@@ -1398,6 +1419,99 @@ describe('ClaimLetterDetailComponent', () => {
           }),
         }),
       );
+    });
+
+    describe('the last draft with the last-letter rule switched off (ADR 0010)', () => {
+      const lastDraft = { isLastPlace: true, remainingUlbCount: 2, lastLetterNeedsAllUlbs: false };
+      const warning = '2 ULBs are yet to be included in a claim letter.';
+
+      it('does not block or show a banner (TS-1540), and keeps Submit on', async () => {
+        await setupSigned(lastDraft);
+
+        expect(component.finalBatchIncomplete()).toBeFalse();
+        expect(fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-blocked"]'))).toBeNull();
+        expect(fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'))).toBeNull();
+        expect(component.finalBatchLeavesUlbsOutWarning()).toBe(warning);
+        expect(submitButton().disabled).toBeFalse();
+      });
+
+      it('words the warning for a single ULB', async () => {
+        await setupSigned({ ...lastDraft, remainingUlbCount: 1 });
+
+        expect(component.finalBatchLeavesUlbsOutWarning()).toBe('1 ULB is yet to be included in a claim letter.');
+      });
+
+      it('repeats the warning in the submit dialog and sends the count it showed', async () => {
+        await setupSigned(lastDraft);
+        spyOn(claimLetterService, 'submit').and.returnValue(of(buildClaim({ currentFormStatus: 15 })));
+        dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+        component.submitToMohua();
+
+        expect(dialogOpenSpy).toHaveBeenCalledOnceWith(
+          ConfirmDialogComponent,
+          jasmine.objectContaining({
+            data: jasmine.objectContaining({
+              message:
+                'Submit the final claim letter (4 pages) to MoHUA? You cannot edit it after submission unless MoHUA ' +
+                `returns it. ${warning}`,
+            }),
+          }),
+        );
+        expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1', 2);
+      });
+
+      it('sends no confirmation when nothing is left out', async () => {
+        await setupSigned({ ...lastDraft, remainingUlbCount: 0 });
+        spyOn(claimLetterService, 'submit').and.returnValue(of(buildClaim({ currentFormStatus: 15 })));
+        dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+        component.submitToMohua();
+
+        expect(fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-leaves-ulbs"]'))).toBeNull();
+        expect(claimLetterService.submit).toHaveBeenCalledOnceWith('claim-1', 'key-1', 0);
+      });
+
+      it('when more ULBs are left out than it showed, keeps the server message naming them and reloads', async () => {
+        await setupSigned();
+        (claimLetterService.getDetail as jasmine.Spy).calls.reset();
+        const message = '2 ULBs are in no claim letter: Alpha, Beta. Confirm to submit.';
+        spyOn(claimLetterService, 'submit').and.returnValue(
+          throwError(() => ({ error: { message, code: 'ULBS_LEFT_OUT_NOT_CONFIRMED' } })),
+        );
+        dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+        component.submitToMohua();
+        fixture.detectChanges();
+
+        expect(utilityService.triggerSnackbar).toHaveBeenCalledOnceWith(
+          'Some ULBs are now in no claim letter. Check them and submit again.',
+          'snackbar-warn',
+        );
+        expect(component.formLevelErrors()).toEqual([message]);
+        expect(claimLetterService.getDetail).toHaveBeenCalledWith('claim-1');
+        expect(component.isSubmitting()).toBeFalse();
+      });
+    });
+
+    it('reloads after any other refused submit, e.g. the last-letter rule switched back on', async () => {
+      await setupSigned({ isLastPlace: true, remainingUlbCount: 2, lastLetterNeedsAllUlbs: false });
+      (claimLetterService.getDetail as jasmine.Spy).calls.reset();
+      (claimLetterService.getDetail as jasmine.Spy).and.returnValue(
+        of(buildClaim({ hasSignedFile: true, isLastPlace: true, remainingUlbCount: 2, lastLetterNeedsAllUlbs: true })),
+      );
+      spyOn(claimLetterService, 'submit').and.returnValue(
+        throwError(() => ({ error: { message: 'Every ULB must be in a claim letter.' } })),
+      );
+      dialogOpenSpy.and.returnValue({ afterClosed: () => of(true) });
+
+      component.submitToMohua();
+      fixture.detectChanges();
+
+      expect(component.formLevelErrors()).toEqual(['Every ULB must be in a claim letter.']);
+      expect(claimLetterService.getDetail).toHaveBeenCalledWith('claim-1');
+      expect(component.finalBatchIncomplete()).toBeTrue();
+      expect(component.finalBatchLeavesUlbsOutWarning()).toBeNull();
     });
 
     it('does not submit when the confirm is cancelled', async () => {
@@ -1758,8 +1872,8 @@ describe('ClaimLetterDetailComponent', () => {
       const warning = fixture.debugElement.query(By.css('[data-cy="claim-letter-final-batch-blocked"]'));
       expect(warning).not.toBeNull();
       expect((warning.nativeElement.textContent as string).replace(/\s+/g, ' ').trim()).toBe(
-        '4 ULB(s) are in no claim letter yet. This is the last draft and all 3 places for this installment are in ' +
-          'use, so every ULB must be in a claim letter before you can submit it.',
+        '4 ULB(s) are in no claim letter yet. This is the last draft, so every ULB must be in a claim letter ' +
+          'before you can submit it.',
       );
     });
 

@@ -36,7 +36,7 @@ const detail: StateDetailData = {
     },
     {
       key: 'DEVOLUTION',
-      label: 'Devolution',
+      label: 'ULB-wise Allocation',
       statusCode: 2,
       statusLabel: 'In Progress',
       completed: false,
@@ -194,6 +194,28 @@ describe('StateDetailComponent', () => {
     host = create().nativeElement as HTMLElement;
     expect(host.querySelectorAll('.sd-claim').length).toBe(3);
     expect(host.querySelector('.sd-claim a')).toBeNull();
+  });
+
+  it('links to Claim Eligibility beside "See all claims" for MoHUA and PMU, even before the first letter, and not for DoE', () => {
+    const actions = (host: HTMLElement) =>
+      Array.from(host.querySelectorAll('.sd-claims__actions a')).map((a) => a.textContent?.trim());
+    let host = create().nativeElement as HTMLElement;
+    expect(actions(host)).toEqual(['Claim eligibility', 'See all claims']);
+    expect(host.querySelector('[data-cy="state-detail-eligibility-link"]')?.getAttribute('href')).toBe(
+      '/claims-submission/state-1/ulb-eligibility',
+    );
+
+    TestBed.resetTestingModule();
+    claimsService.getStateClaimLetters.and.returnValue(of({ ...stateClaims, claimLetters: [] }));
+    isMohuaUser = false;
+    isPmuUser = true;
+    host = create().nativeElement as HTMLElement;
+    expect(actions(host)).toEqual(['Claim eligibility']);
+
+    TestBed.resetTestingModule();
+    isPmuUser = false; // DoE
+    host = create().nativeElement as HTMLElement;
+    expect(host.querySelector('[data-cy="state-detail-eligibility-link"]')).toBeNull();
   });
 
   it('shows the real allocation, "--" for eligible, and "Coming soon" for every claim figure when claims fail to load', () => {

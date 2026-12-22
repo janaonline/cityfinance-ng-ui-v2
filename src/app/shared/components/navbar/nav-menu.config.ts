@@ -308,7 +308,7 @@ export const NAV_MENU_ITEMS: NavMenuItem[] = [
       //   order: 10,
       //   label: 'AFS Dashboard',
       //   hostApp: 'v2',
-      //   path: '/afs-dashboard',
+      //   path: '/ocr/afs-dashboard',
       //   apps: ['v2'],
       // },
       {
@@ -316,7 +316,23 @@ export const NAV_MENU_ITEMS: NavMenuItem[] = [
         order: 20,
         label: 'AFS Digitization',
         hostApp: 'v2',
-        path: '/afs-digitization-v3',
+        path: '/ocr/afs-digitization-v3',
+        apps: ['v2'],
+      },
+      {
+        id: 'digitization.xvifc-afs-digitization',
+        order: 22,
+        label: '16th FC AFS Digitization',
+        hostApp: 'v2',
+        path: '/ocr/xvifc-afs-digitization',
+        apps: ['v2'],
+      },
+      {
+        id: 'digitization.afs-xl-files',
+        order: 25,
+        label: 'AFS Excel Files',
+        hostApp: 'v2',
+        path: '/ocr/afs-xl-files',
         apps: ['v2'],
       },
       {
@@ -325,6 +341,14 @@ export const NAV_MENU_ITEMS: NavMenuItem[] = [
         label: 'AFS Digitization Jobs',
         hostApp: 'v2',
         path: '/ocr/afs-digitization/list',
+        apps: ['v2'],
+      },
+      {
+        id: 'digitization.afs-digitization-progress',
+        order: 35,
+        label: 'AFS Digitization Dashboard',
+        hostApp: 'v2',
+        path: '/ocr/afs-digitization/progress',
         apps: ['v2'],
       },
       {

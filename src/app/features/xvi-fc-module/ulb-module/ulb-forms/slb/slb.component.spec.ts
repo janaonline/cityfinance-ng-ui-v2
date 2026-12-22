@@ -1,3 +1,4 @@
+import { DATE_PIPE_DEFAULT_OPTIONS } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
@@ -15,6 +16,7 @@ import { SlbComponent } from './slb.component';
 import { SlbService } from './slb.service';
 import { SlbFormData } from './slb.models';
 import { XvifcModuleService } from '../../../xvi-fc-module.service';
+import { AnnualAccountStateService } from '../../annual-account-state.service';
 import { SlbFormBodyComponent } from '../../../shared/slb-form-body/slb-form-body.component';
 import { SlbPreviewDialogComponent } from '../../../shared/slb-preview/slb-preview-dialog.component';
 
@@ -53,7 +55,11 @@ function createSlbFormResponse(overrides: Partial<SlbFormData> = {}): SlbFormDat
         inputCardConfig: { suffixText: 'lpcd' },
         validations: [
           { name: 'required', validator: true, message: 'This field is required.' },
-          { name: 'actualLessThanOrEqualToTarget', validator: null, message: 'Actual value cannot exceed the target value.' },
+          {
+            name: 'actualLessThanOrEqualToTarget',
+            validator: null,
+            message: 'Actual value cannot exceed the target value.',
+          },
         ],
         meta: { section: 'Water Supply' },
       },
@@ -102,6 +108,8 @@ describe('SlbComponent', () => {
     await TestBed.configureTestingModule({
       imports: [HttpClientTestingModule, RouterTestingModule, SlbComponent],
       providers: [
+        // Dates print in UTC here, so the returned-on date doesn't depend on the test machine's timezone.
+        { provide: DATE_PIPE_DEFAULT_OPTIONS, useValue: { timezone: 'UTC' } },
         { provide: MatDialogRef, useValue: { close: () => undefined } },
         { provide: MAT_DIALOG_DATA, useValue: {} },
         { provide: MatDialog, useValue: matDialog },
@@ -267,6 +275,33 @@ describe('SlbComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('app-exemption-notice')).toBeNull();
   }));
 
+  describe('returned notice', () => {
+    const banner = () => (fixture.nativeElement as HTMLElement).querySelector('.returned-notice-banner');
+    const loadReturned = (returnInfo: SlbFormData['returnInfo']) => {
+      getSlbFormSpy.and.returnValue(
+        of(createSlbFormResponse({ currentFormStatus: 4, currentFormStatusLabel: 'Returned', returnInfo })),
+      );
+      createComponent();
+      fixture.detectChanges();
+      tick(1);
+      fixture.detectChanges();
+    };
+
+    it('still tells the ULB to correct and resubmit when the return has no date or remark', fakeAsync(() => {
+      loadReturned(null);
+
+      expect(banner()?.textContent).toContain('Edit the form and submit it again.');
+      expect(banner()?.textContent).not.toContain('Remarks:');
+    }));
+
+    it("shows the return's date and remark when it has them", fakeAsync(() => {
+      loadReturned({ remark: 'Fix the water supply figures.', returnedAt: '2026-11-20T10:00:00.000Z' });
+
+      expect(banner()?.textContent).toContain('Returned for correction on 20 Nov 2026.');
+      expect(banner()?.textContent).toContain('Remarks: Fix the water supply figures.');
+    }));
+  });
+
   it('shows the error state and stops loading when the initial fetch fails', fakeAsync(() => {
     getSlbFormSpy.and.returnValue(throwError(() => new Error('network error')));
 
@@ -349,6 +384,29 @@ describe('SlbComponent', () => {
       'Please correct the errors in the form before submitting.',
       'snackbar-danger',
     );
+  }));
+
+  it('refreshes the shared form status after a submit, so a "Returned" bell item clears at once', fakeAsync(() => {
+    getSlbFormSpy.and.returnValue(
+      of(createSlbFormResponse({ permissions: { canView: true, canEdit: true, canFinalSubmit: true } })),
+    );
+    const submitSpy = spyOn(TestBed.inject(SlbService), 'finalSubmitSlb').and.returnValue(of({}) as never);
+    const loadFormStatus = spyOn(TestBed.inject(AnnualAccountStateService), 'loadFormStatus').and.resolveTo();
+
+    createComponent();
+    fixture.detectChanges();
+    tick(1);
+
+    getControl('ind1.actual')?.setValue(150);
+    getControl('ind1.target')?.setValue(180);
+    getControl('ind10.actual')?.setValue(50);
+    getControl('ind10.target')?.setValue(60);
+    getControl('checkboxConfirmation')?.setValue(true);
+    component.onSubmit('finalSubmit');
+    tick(1);
+
+    expect(submitSpy).toHaveBeenCalled();
+    expect(loadFormStatus).toHaveBeenCalledWith('ulb-test-id', 'year-test-id');
   }));
 
   it('opens the SLB preview dialog with the current form, fields, and labels', fakeAsync(() => {

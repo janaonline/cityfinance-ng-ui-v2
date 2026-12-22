@@ -44,6 +44,17 @@
   color: #5b7083;
 }
 
+// Holds the Claim eligibility section's place (and its viewport trigger) until it loads.
+.ov-eligibility-placeholder {
+  min-height: 160px;
+
+  h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+}
+
 .ov-message {
   display: flex;
   flex-direction: column;

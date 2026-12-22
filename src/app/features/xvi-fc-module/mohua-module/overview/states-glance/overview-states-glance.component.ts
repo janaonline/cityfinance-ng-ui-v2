@@ -132,7 +132,8 @@ export class OverviewStatesGlanceComponent {
   readonly filter = model<StateFilter | null>(null);
 
   readonly view = signal<View>('track');
-  readonly selectedCode = signal<string | null>(null);
+  /** The State picked; two-way, so the Overview's Claim eligibility section can pick one too. */
+  readonly selectedCode = model<string | null>(null);
   readonly search = signal('');
   readonly trackWidth = signal(0);
 

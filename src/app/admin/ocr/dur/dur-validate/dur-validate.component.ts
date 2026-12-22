@@ -22,7 +22,29 @@ import { IULB } from '../../../../core/models/ulb';
 import { CommonService } from '../../../../core/services/common.service';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { OcrService, SelectOption } from '../../ocr.service';
-import { DurGrantType, DurJobTracker, DurValidationResult } from '../dur-models';
+import { DurExtraction, DurGrantType, DurJobTracker, DurValidationResult } from '../dur-models';
+
+/** Blank-cell placeholders the backend also treats as "no project name" (dur_validation_service._PLACEHOLDER_TEXT). */
+const PROJECT_NAME_PLACEHOLDERS = new Set(['', '-', '--', 'x', 'nil', 'na', 'n/a', 'n.a.', 'none', 'null', '0']);
+
+type SectionState = 'filled' | 'empty' | 'any';
+
+export interface ExpenditureRule {
+  expenditure: 'positive' | 'zero';
+  component: SectionState;
+  project: SectionState;
+  pass: boolean;
+}
+
+/** TS-1479 decision table: row 3 expenditure vs the component and project sections. */
+export const EXPENDITURE_RULES: readonly ExpenditureRule[] = [
+  { expenditure: 'positive', component: 'filled', project: 'filled', pass: true },
+  { expenditure: 'positive', component: 'empty', project: 'any', pass: false },
+  { expenditure: 'positive', component: 'any', project: 'empty', pass: false },
+  { expenditure: 'zero', component: 'empty', project: 'empty', pass: true },
+  { expenditure: 'zero', component: 'filled', project: 'any', pass: false },
+  { expenditure: 'zero', component: 'any', project: 'filled', pass: false },
+];
 
 interface GeminiPricing {
   inputPerM: number;
@@ -233,6 +255,46 @@ export class DurValidateComponent implements OnInit {
     return 'text-secondary';
   }
 
+  /** Component / activity rows with an amount above 0 — the same "filled" rule the backend check uses. */
+  filledComponentRows(extraction: DurExtraction): string {
+    const rows = extraction.component_rows ?? [];
+    return `${this.countFilledComponents(extraction)} of ${rows.length}`;
+  }
+
+  /** Project rows that name a project — the same "filled" rule the backend check uses. */
+  filledProjectRows(extraction: DurExtraction): string {
+    const rows = extraction.project_rows ?? [];
+    return `${this.countFilledProjects(extraction)} of ${rows.length}`;
+  }
+
+  readonly expenditureRules = EXPENDITURE_RULES;
+
+  /** True when this document falls into the given row of the decision table (more than one row can match). */
+  matchesExpenditureRule(extraction: DurExtraction, rule: ExpenditureRule): boolean {
+    if (extraction.is_dur_format !== true) return false; // the backend skips the check
+    const positive = (extraction.expenditure_incurred ?? 0) > 0;
+    if ((rule.expenditure === 'positive') !== positive) return false;
+    const fits = (state: SectionState, filled: boolean) => state === 'any' || (state === 'filled') === filled;
+    return (
+      fits(rule.component, this.countFilledComponents(extraction) > 0) &&
+      fits(rule.project, this.countFilledProjects(extraction) > 0)
+    );
+  }
+
+  sectionStateLabel(state: SectionState): string {
+    return { filled: 'At least one row filled', empty: 'Empty', any: 'Any' }[state];
+  }
+
+  private countFilledComponents(extraction: DurExtraction): number {
+    return (extraction.component_rows ?? []).filter((r) => (r.amount ?? 0) > 0).length;
+  }
+
+  private countFilledProjects(extraction: DurExtraction): number {
+    return (extraction.project_rows ?? []).filter(
+      (r) => !PROJECT_NAME_PLACEHOLDERS.has((r.project_name ?? '').trim().toLowerCase()),
+    ).length;
+  }
+
   getMatchIcon(matched: boolean | null): string {
     if (matched === true) return 'bi-check-circle-fill';
     if (matched === false) return 'bi-x-circle-fill';
@@ -254,6 +316,8 @@ export class DurValidateComponent implements OnInit {
 
     switch (code) {
       case 'ulb_name_mismatch': {
+        // Seal vs "Name of ULB" mismatches arrive as a ready-made sentence.
+        if (!pair && detail) return detail;
         // The expected ULB is sent as "name|slug|keywords"; only the name reads well in a sentence.
         const expectedUlb = expected.split('|')[0].trim();
         return extracted
@@ -280,6 +344,9 @@ export class DurValidateComponent implements OnInit {
         return 'No seal or stamp was found on any page of the document.';
       case 'seal_undetermined':
         return 'The seal could not be confidently detected. Please check the scan manually.';
+      case 'expenditure_details_mismatch':
+        // The backend detail is already a full sentence naming the wrong section.
+        return detail || raw;
       default:
         return raw;
     }

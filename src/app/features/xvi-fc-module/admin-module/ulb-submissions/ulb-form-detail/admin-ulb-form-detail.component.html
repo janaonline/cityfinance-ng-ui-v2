@@ -1,0 +1,102 @@
+<div class="container-fluid">
+  <div class="my-4">
+    <a [routerLink]="['../..']" class="small text-decoration-none d-inline-flex align-items-center gap-1 mb-2">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i> ULB Submissions
+    </a>
+    @if (detail(); as d) {
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <h3 class="fw-bold mb-0">{{ ulbName() }}</h3>
+        <span class="text-muted">&middot; {{ d.formName }}</span>
+        <span [class]="pillClass(d.currentStatus)">{{ d.currentStatusLabel }}</span>
+      </div>
+    }
+  </div>
+
+  @if (isLoading()) {
+    <app-pre-loader></app-pre-loader>
+    <app-pre-loader></app-pre-loader>
+  } @else if (loadError()) {
+    <div class="alert alert-danger py-2 px-3" role="alert">{{ loadError() }}</div>
+    <button type="button" class="btn btn-outline-secondary" (click)="reload()">
+      <i class="bi bi-arrow-clockwise me-1"></i>Retry
+    </button>
+  } @else {
+    @if (detail(); as d) {
+      <div class="row g-3">
+        <div class="col-12 col-xl-8 order-2 order-xl-1">
+          <mat-card class="custom-mat-card mat-elevation-z1">
+            <div class="p-3">
+              @if (isSlb() && slbData()) {
+                <app-slb-review [data]="slbData()" [showBanner]="false"></app-slb-review>
+              } @else if (!d.recordId) {
+                <p class="text-muted mb-0">The ULB has not started this form yet.</p>
+              }
+            </div>
+          </mat-card>
+        </div>
+
+        <div class="col-12 col-xl-4 order-1 order-xl-2">
+          <mat-card class="custom-mat-card mat-elevation-z1 mb-3">
+            <div class="p-3">
+              <h4 class="h6 fw-bold mb-2">Actions</h4>
+              @for (action of d.availableActions; track action.action) {
+                <button type="button" class="btn btn-outline-danger w-100 mb-2" (click)="openAction(action)">
+                  <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>{{ action.label }}
+                </button>
+              }
+              @for (blocked of d.blockedActions; track blocked.action) {
+                <button type="button" class="btn btn-outline-secondary w-100 mb-1" disabled>{{ blocked.label }}</button>
+                <p class="text-muted small mb-2" role="note">{{ blocked.reason }}</p>
+              }
+              @if (!d.availableActions.length && !d.blockedActions.length) {
+                <p class="text-muted small mb-0">
+                  No actions are available while the form is {{ d.currentStatusLabel }}.
+                </p>
+              }
+            </div>
+          </mat-card>
+
+          <mat-card class="custom-mat-card mat-elevation-z1">
+            <div class="p-3">
+              <h4 class="h6 fw-bold mb-3">History</h4>
+              @if (history().length === 0) {
+                <p class="text-secondary small mb-0">No history yet.</p>
+              } @else {
+                <ul class="history-list">
+                  @for (log of history(); track log.id) {
+                    <li class="history-item">
+                      <span
+                        class="history-item-dot"
+                        [class.history-item-dot--returned]="log.action === 'RETURNED'"
+                      ></span>
+                      <div class="history-item-body">
+                        <div class="d-flex justify-content-between align-items-baseline gap-2">
+                          <span class="history-item-title">{{ log.title }}</span>
+                          <span class="history-item-date">{{ log.createdAt | date: 'MMM d, y, h:mm a' }}</span>
+                        </div>
+                        <span class="history-item-status">
+                          {{ log.fromStatusLabel ? log.fromStatusLabel + ' → ' : '' }}{{ log.toStatusLabel }}
+                        </span>
+                        @if (log.actorName || log.actorRole) {
+                          <p class="history-item-meta mb-0">{{ log.actorName ?? log.actorRole }}</p>
+                        }
+                        @if (log.note) {
+                          <p class="history-item-note mb-0"><span class="fw-semibold">Remark:</span> {{ log.note }}</p>
+                        }
+                        @if (log.requestedBy) {
+                          <p class="history-item-note mb-0">
+                            <span class="fw-semibold">Requested by:</span> {{ log.requestedBy }}
+                          </p>
+                        }
+                      </div>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </mat-card>
+        </div>
+      </div>
+    }
+  }
+</div>

@@ -51,23 +51,6 @@ export const routes: Routes = [
     loadComponent: () => import('./features/dalgo/public/dalgo-public.component').then((m) => m.DalgoPublicComponent),
   },
   {
-    path: 'afs-dashboard',
-    loadComponent: () => import('./admin/afs-dashboard/afs-dashboard.component').then((m) => m.AfsDashboardComponent),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'afs-digitization-v3',
-    loadComponent: () =>
-      import('./admin/afs-digitization-v3/afs-digitization-v3.component').then((m) => m.AfsDigitizationV3Component),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'afs-old-dashboard',
-    loadComponent: () =>
-      import('./admin/afs-dashboard/old-dashboard/old-dashboard.component').then((m) => m.OldDashboardComponent),
-    canActivate: [authGuard],
-  },
-  {
     path: 'ocr',
     loadChildren: () => import('./admin/ocr/ocr.routes').then((mod) => mod.OCR_ROUTES),
     canActivate: [authGuard],
