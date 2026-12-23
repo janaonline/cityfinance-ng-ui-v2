@@ -33,6 +33,8 @@ export interface StandardizationApiDocument {
   excelUrl: string | null;
   afsPdfUrl: string | null;
   afsExcelUrl: string | null;
+  /** Digitization job of this statement; null until it is digitized */
+  jobId: string | null;
 }
 
 /** One ULB for the chosen year and audit type, as the API returns it */
@@ -58,6 +60,8 @@ export interface StandardizationDoc {
   error: string | null;
   /** Which files can be opened, by kind */
   files: Record<StandardizationFileKind, boolean>;
+  /** Digitization job id of the statement, null until it is digitized */
+  jobId: string | null;
   /** Bucket key of each file, null when absent (to open one, use `fileUrl`) */
   paths: Record<StandardizationFileKind, string | null>;
 }
@@ -79,6 +83,27 @@ export interface StandardizationRow {
   eligible: boolean;
   status: StandardizationStatus;
 }
+
+/** A standardization job as the API reports it: coded rows are written to an Excel once it has stopped */
+export type StandardizationJobStatus = 'queued' | 'processing' | 'completed' | 'partial' | 'failed';
+
+export interface StandardizationJob {
+  jobId: string;
+  status: StandardizationJobStatus;
+  progress: number;
+  stage: string | null;
+  error: string | null;
+  warnings: string[];
+  stateName: string | null;
+  /** The chart the codes came from (the state's SMAM, else NMAM) and which of the two it was */
+  manualCode: string | null;
+  manualSource: 'SMAM' | 'NMAM_FALLBACK' | null;
+  missingStatements: string[];
+  statements: Record<string, { rows: number; matched: number; coverage: number | null }>;
+  excelUrl: string | null;
+}
+
+export const STANDARDIZATION_JOB_DONE: StandardizationJobStatus[] = ['completed', 'partial', 'failed'];
 
 export interface StandardizationQuery {
   yearId: string;
@@ -133,6 +158,19 @@ export class AfsStandardizationService {
       .pipe(map((res) => res.data.url));
   }
 
+  /** Queues the standardization of one ULB-year; progress is read with `job` */
+  start(ulbName: string, financialYear: string, jobIds: string[]): Observable<string> {
+    return this.http
+      .post<{ success: boolean; data: { jobId: string } }>(`${this.base}/jobs`, { ulbName, financialYear, jobIds })
+      .pipe(map((res) => res.data.jobId));
+  }
+
+  job(jobId: string): Observable<StandardizationJob> {
+    return this.http
+      .get<{ success: boolean; data: StandardizationJob }>(`${this.base}/jobs/${jobId}`)
+      .pipe(map((res) => res.data));
+  }
+
   private toRow(row: StandardizationApiRow): StandardizationRow {
     return {
       id: row.id,
@@ -149,6 +187,7 @@ export class AfsStandardizationService {
           ...d,
           status,
           error: doc.error,
+          jobId: doc.jobId,
           files: { pdf: doc.hasPdf, excel: doc.hasExcel, afsPdf: doc.hasAfsPdf, afsExcel: doc.hasAfsExcel },
           paths: { pdf: doc.pdfUrl, excel: doc.excelUrl, afsPdf: doc.afsPdfUrl, afsExcel: doc.afsExcelUrl },
         };

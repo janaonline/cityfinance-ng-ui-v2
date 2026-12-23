@@ -9,7 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { EMPTY, Subject, catchError, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, switchMap, takeWhile, timer } from 'rxjs';
 import {
   AFS_FILTER_KEY,
   AfsFilterComponent,
@@ -19,7 +19,9 @@ import {
 import { FilterValues } from '../afs-dashboard/afs.service';
 import {
   AfsStandardizationService,
+  STANDARDIZATION_JOB_DONE,
   StandardizationDoc,
+  StandardizationJob,
   StandardizationFileKind,
   StandardizationRow,
   StandardizationStatus,
@@ -62,6 +64,9 @@ export class AfsStandardizationComponent implements OnInit {
   totalCount = signal(0);
   loading = signal(false);
   showSideBar = signal(false);
+
+  /** Standardization jobs started on this page, by ULB id; `starting` covers the moment before a job id exists */
+  jobs = signal<Record<string, StandardizationJob | 'starting'>>({});
 
   pageIndex = 0;
   pageSize = 25;
@@ -204,6 +209,65 @@ export class AfsStandardizationComponent implements OnInit {
           );
         },
       });
+  }
+
+  /** Queues the standardization of a row's ULB for the applied year, then follows the job until it stops */
+  standardize(row: StandardizationRow): void {
+    const year = this.yearLabel();
+    if (!row.eligible || this.isRunning(row) || !/^\d{4}-\d{2}$/.test(year)) return;
+    // One digitization job per statement (BS, BSS, IE, IES): an eligible row has all four
+    const jobIds = row.docs.map((d) => d.jobId).filter((id): id is string => !!id);
+    if (jobIds.length !== row.docs.length) {
+      this.snackBar.open('A statement has no digitization job id yet', 'Close', { duration: 6000 });
+      return;
+    }
+    this.jobs.update((jobs) => ({ ...jobs, [row.ulb]: 'starting' }));
+    this.api
+      .start(row.ulbName, year, jobIds)
+      .pipe(
+        switchMap((jobId) =>
+          timer(0, 3000).pipe(
+            switchMap(() => this.api.job(jobId)),
+            // Keep the emission that ends the job, so its result is shown
+            takeWhile((job) => !STANDARDIZATION_JOB_DONE.includes(job.status), true),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (job) => this.jobs.update((jobs) => ({ ...jobs, [row.ulb]: job })),
+        error: (err: HttpErrorResponse) => {
+          this.jobs.update(({ [row.ulb]: _dropped, ...rest }) => rest);
+          const message = err.error?.message;
+          this.snackBar.open(
+            (Array.isArray(message) ? message.join(', ') : message) ?? 'Could not standardize this city',
+            'Close',
+            { duration: 6000 },
+          );
+        },
+      });
+  }
+
+  /** The row's job once it exists (not while it is only starting) */
+  jobOf(row: StandardizationRow): StandardizationJob | null {
+    const job = this.jobs()[row.ulb];
+    return job && job !== 'starting' ? job : null;
+  }
+
+  isRunning(row: StandardizationRow): boolean {
+    const job = this.jobs()[row.ulb];
+    return job === 'starting' || (!!job && !STANDARDIZATION_JOB_DONE.includes(job.status));
+  }
+
+  /** One line on how a finished job went: the chart used and how many amount rows got a code */
+  jobSummary(job: StandardizationJob): string {
+    if (job.status === 'failed') return job.error ?? 'Failed';
+    const rows = Object.values(job.statements);
+    const total = rows.reduce((sum, s) => sum + s.rows, 0);
+    const matched = rows.reduce((sum, s) => sum + s.matched, 0);
+    const chart = job.manualSource === 'SMAM' ? `${job.manualCode} (${job.stateName})` : `${job.manualCode} (no state manual)`;
+    const missing = job.missingStatements.length ? `; missing ${job.missingStatements.length} statement(s)` : '';
+    return `${chart}: ${matched} of ${total} rows coded${missing}`;
   }
 
   /** What is holding a row back, for the tooltip on a disabled action */
