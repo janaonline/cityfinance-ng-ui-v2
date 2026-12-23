@@ -114,6 +114,11 @@
                   [matTooltip]="jobSummary(job) + (job.warnings.length ? ' — ' + job.warnings.join('; ') : '')">
                   {{ job.status === 'completed' ? 'Standardized' : job.status === 'partial' ? 'Partly standardized' : 'Failed' }}
                 </span>
+                } @else if (row.standardized) {
+                <span class="badge job-completed"
+                  [matTooltip]="row.standardized.updatedAt ? 'Standardized on ' + (row.standardized.updatedAt | date: 'medium') : ''">
+                  Standardized
+                </span>
                 } @else {
                 <span class="badge" [ngClass]="'overall-' + row.status" [matTooltip]="blockedReason(row)">
                   {{ overallLabel(row.status) }}
@@ -129,14 +134,14 @@
                 <span [matTooltip]="blockedReason(row)">
                   <button type="button" class="btn btn-sm btn-cfPrimary" [disabled]="!row.eligible || isRunning(row)"
                     (click)="standardize(row)">
-                    {{ jobOf(row) ? 'Re-run' : 'Standardize' }}
+                    {{ jobOf(row) || row.standardized ? 'Re-run' : 'Standardize' }}
                   </button>
                 </span>
-                @if (jobOf(row)?.excelUrl; as url) {
-                <a class="btn btn-sm btn-outline-cfPrimary ms-1" [href]="url" target="_blank" rel="noopener"
+                @if (row.standardized?.excelKey || jobOf(row)?.excelUrl) {
+                <button type="button" class="btn btn-sm btn-outline-cfPrimary ms-1" (click)="openStandardizedExcel(row)"
                   matTooltip="Standardized Excel">
                   <i class="bi bi-file-earmark-excel"></i>
-                </a>
+                </button>
                 }
               </td>
             </ng-container>

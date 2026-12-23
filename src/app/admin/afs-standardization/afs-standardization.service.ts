@@ -57,6 +57,7 @@ interface StandardizationApiRow {
   auditType: string;
   documents: Record<StandardizationDocKey, StandardizationApiDocument>;
   eligible: boolean;
+  standardized: StandardizedRef | null;
 }
 
 export interface StandardizationDoc {
@@ -77,6 +78,17 @@ export interface StandardizationDoc {
 /** The files of a statement: the ULB's PDF, the digitized Excel, and the admin upload's PDF / Excel */
 export type StandardizationFileKind = 'pdf' | 'excel' | 'afsPdf' | 'afsExcel';
 
+/** The ULB-year's standardized data, once standardized (from the main database's refs) */
+export interface StandardizedRef {
+  standardizedDataId: string;
+  annualAccountsId: string | null;
+  /** Bucket key of the standardized Excel; open it with `standardizedExcelUrl` */
+  excelKey: string | null;
+  jobId: string | null;
+  sourceJobIds: Record<string, string>;
+  updatedAt: string | null;
+}
+
 /** One ULB + financial year, covering all four statements */
 export interface StandardizationRow {
   /** Annual account id used to fetch the row's files; null when the ULB has none */
@@ -90,6 +102,8 @@ export interface StandardizationRow {
   /** Every statement is digitized */
   eligible: boolean;
   status: StandardizationStatus;
+  /** Set once standardized; null before */
+  standardized: StandardizedRef | null;
 }
 
 /** A standardization job as the API reports it: coded rows are written to an Excel once it has stopped */
@@ -168,6 +182,13 @@ export class AfsStandardizationService {
       .pipe(map((res) => res.data.url));
   }
 
+  /** Link to the standardized Excel, read from the ULB-year's ref (404 until it has been standardized) */
+  standardizedExcelUrl(ulbId: string, yearId: string, auditType: string): Observable<string> {
+    return this.http
+      .get<{ success: boolean; data: { url: string } }>(`${this.base}/excel`, { params: { ulbId, yearId, auditType } })
+      .pipe(map((res) => res.data.url));
+  }
+
   /** Queues the standardization of one ULB-year; progress is read with `job` */
   start(
     ulbId: string,
@@ -216,6 +237,7 @@ export class AfsStandardizationService {
       }),
       eligible: row.eligible,
       status: row.eligible ? 'eligible' : 'not-eligible',
+      standardized: row.standardized ?? null,
     };
   }
 }

@@ -212,6 +212,29 @@ export class AfsStandardizationComponent implements OnInit {
       });
   }
 
+  /** Opens the standardized Excel of a row, fetched through its ref (same tab-first approach as `openFile`) */
+  openStandardizedExcel(row: StandardizationRow): void {
+    const tab = window.open('', '_blank');
+    this.api
+      .standardizedExcelUrl(row.ulb, this.filters.yearId, row.auditType)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (url) => {
+          if (tab) tab.location.href = url;
+          else window.location.assign(url);
+        },
+        error: (err: HttpErrorResponse) => {
+          tab?.close();
+          const message = err.error?.message;
+          this.snackBar.open(
+            (Array.isArray(message) ? message.join(', ') : message) ?? 'Could not open the Excel',
+            'Close',
+            { duration: 6000 },
+          );
+        },
+      });
+  }
+
   /** Queues the standardization of a row's ULB for the applied year, then follows the job until it stops */
   standardize(row: StandardizationRow): void {
     if (!row.eligible || this.isRunning(row)) return;
