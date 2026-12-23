@@ -40,6 +40,39 @@ describe('RichTextEditorComponent', () => {
     expect(fixture.componentInstance.value()).toBe('make this **bold**');
   });
 
+  describe('toolbar variants', () => {
+    const toolbar = (variant: 'full' | 'reply') => {
+      const fixture = TestBed.createComponent(RichTextEditorComponent);
+      fixture.componentRef.setInput('variant', variant);
+      fixture.detectChanges();
+      const buttons = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.editor-toolbar button',
+        ),
+      );
+      return buttons.map((b) => b.getAttribute('title') ?? b.textContent?.trim());
+    };
+
+    it('reply: only Bold, Italic, Bullets, Numbered list, Quote and Link — no headings, code or Preview', () => {
+      expect(toolbar('reply')).toEqual([
+        'Bold',
+        'Italic',
+        'Bulleted list',
+        'Numbered list',
+        'Quote',
+        'Link',
+      ]);
+    });
+
+    it('full: keeps headings, code and Preview', () => {
+      const tools = toolbar('full');
+      expect(tools).toContain('Heading 2');
+      expect(tools).toContain('Heading 3');
+      expect(tools).toContain('Inline code');
+      expect(tools).toContain('Preview');
+    });
+  });
+
   it('refuses a toolbar edit that would exceed maxLength and says why', () => {
     const { fixture, el, tool } = render('1234567890', 12);
     tool('Bold').click();
