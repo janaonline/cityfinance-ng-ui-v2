@@ -12,6 +12,14 @@ export const STANDARDIZATION_DOC_TYPES = [
   { key: 'inc_exp_schedules', short: 'IES', label: 'Income & Expenditure Schedules' },
 ] as const;
 
+/** The name FastAPI knows each statement by */
+export const FASTAPI_DOC_TYPE: Record<string, string> = {
+  bal_sheet: 'BALANCE_SHEET',
+  bal_sheet_schedules: 'BALANCE_SHEET_SCHEDULE',
+  inc_exp: 'INCOME_EXPENDITURE',
+  inc_exp_schedules: 'INCOME_EXPENDITURE_SCHEDULE',
+};
+
 export type StandardizationDocKey = (typeof STANDARDIZATION_DOC_TYPES)[number]['key'];
 
 /** Standardization has no API yet: until it does, a row is either not eligible or eligible and not started */
@@ -33,6 +41,8 @@ export interface StandardizationApiDocument {
   excelUrl: string | null;
   afsPdfUrl: string | null;
   afsExcelUrl: string | null;
+  /** Digitization job of this statement; null until it is digitized */
+  jobId: string | null;
 }
 
 /** One ULB for the chosen year and audit type, as the API returns it */
@@ -47,6 +57,7 @@ interface StandardizationApiRow {
   auditType: string;
   documents: Record<StandardizationDocKey, StandardizationApiDocument>;
   eligible: boolean;
+  standardized: StandardizedRef | null;
 }
 
 export interface StandardizationDoc {
@@ -58,12 +69,25 @@ export interface StandardizationDoc {
   error: string | null;
   /** Which files can be opened, by kind */
   files: Record<StandardizationFileKind, boolean>;
+  /** Digitization job id of the statement, null until it is digitized */
+  jobId: string | null;
   /** Bucket key of each file, null when absent (to open one, use `fileUrl`) */
   paths: Record<StandardizationFileKind, string | null>;
 }
 
 /** The files of a statement: the ULB's PDF, the digitized Excel, and the admin upload's PDF / Excel */
 export type StandardizationFileKind = 'pdf' | 'excel' | 'afsPdf' | 'afsExcel';
+
+/** The ULB-year's standardized data, once standardized (from the main database's refs) */
+export interface StandardizedRef {
+  standardizedDataId: string;
+  annualAccountsId: string | null;
+  /** Bucket key of the standardized Excel; open it with `standardizedExcelUrl` */
+  excelKey: string | null;
+  jobId: string | null;
+  sourceJobIds: Record<string, string>;
+  updatedAt: string | null;
+}
 
 /** One ULB + financial year, covering all four statements */
 export interface StandardizationRow {
@@ -78,7 +102,32 @@ export interface StandardizationRow {
   /** Every statement is digitized */
   eligible: boolean;
   status: StandardizationStatus;
+  /** Set once standardized; null before */
+  standardized: StandardizedRef | null;
 }
+
+/** A standardization job as the API reports it: coded rows are written to an Excel once it has stopped */
+export type StandardizationJobStatus = 'queued' | 'processing' | 'completed' | 'partial' | 'failed';
+
+export interface StandardizationJob {
+  jobId: string;
+  status: StandardizationJobStatus;
+  progress: number;
+  stage: string | null;
+  error: string | null;
+  warnings: string[];
+  stateName: string | null;
+  /** The chart the codes came from (the state's SMAM, else NMAM) and which of the two it was */
+  manualCode: string | null;
+  manualSource: 'SMAM' | 'NMAM_FALLBACK' | null;
+  missingStatements: string[];
+  /** Statements that share a PDF with another one (statement -> the one it shares with) */
+  sharedStatements: Record<string, string>;
+  statements: Record<string, { rows: number; matched: number; coverage: number | null }>;
+  excelUrl: string | null;
+}
+
+export const STANDARDIZATION_JOB_DONE: StandardizationJobStatus[] = ['completed', 'partial', 'failed'];
 
 export interface StandardizationQuery {
   yearId: string;
@@ -133,6 +182,38 @@ export class AfsStandardizationService {
       .pipe(map((res) => res.data.url));
   }
 
+  /** Link to the standardized Excel, read from the ULB-year's ref (404 until it has been standardized) */
+  standardizedExcelUrl(ulbId: string, yearId: string, auditType: string): Observable<string> {
+    return this.http
+      .get<{ success: boolean; data: { url: string } }>(`${this.base}/excel`, { params: { ulbId, yearId, auditType } })
+      .pipe(map((res) => res.data.url));
+  }
+
+  /** Queues the standardization of one ULB-year; progress is read with `job` */
+  start(
+    ulbId: string,
+    yearId: string,
+    auditType: string,
+    statementJobs: Record<string, string>,
+    annualAccountsId?: string | null,
+  ): Observable<string> {
+    return this.http
+      .post<{ success: boolean; data: { jobId: string } }>(`${this.base}/jobs`, {
+        ulbId,
+        yearId,
+        auditType,
+        statementJobs,
+        ...(annualAccountsId && { annualAccountsId }),
+      })
+      .pipe(map((res) => res.data.jobId));
+  }
+
+  job(jobId: string): Observable<StandardizationJob> {
+    return this.http
+      .get<{ success: boolean; data: StandardizationJob }>(`${this.base}/jobs/${jobId}`)
+      .pipe(map((res) => res.data));
+  }
+
   private toRow(row: StandardizationApiRow): StandardizationRow {
     return {
       id: row.id,
@@ -149,12 +230,14 @@ export class AfsStandardizationService {
           ...d,
           status,
           error: doc.error,
+          jobId: doc.jobId,
           files: { pdf: doc.hasPdf, excel: doc.hasExcel, afsPdf: doc.hasAfsPdf, afsExcel: doc.hasAfsExcel },
           paths: { pdf: doc.pdfUrl, excel: doc.excelUrl, afsPdf: doc.afsPdfUrl, afsExcel: doc.afsExcelUrl },
         };
       }),
       eligible: row.eligible,
       status: row.eligible ? 'eligible' : 'not-eligible',
+      standardized: row.standardized ?? null,
     };
   }
 }

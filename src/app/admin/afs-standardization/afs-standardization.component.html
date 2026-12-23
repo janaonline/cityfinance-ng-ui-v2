@@ -104,21 +104,45 @@
             <ng-container matColumnDef="status">
               <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Standardization</th>
               <td mat-cell *matCellDef="let row" class="text-center">
+                @let job = jobOf(row);
+                @if (isRunning(row)) {
+                <span class="badge overall-running">
+                  {{ job?.stage ?? 'starting' }}@if (job) { · {{ job.progress }}% }
+                </span>
+                } @else if (job) {
+                <span class="badge" [ngClass]="'job-' + job.status"
+                  [matTooltip]="jobSummary(job) + (job.warnings.length ? ' — ' + job.warnings.join('; ') : '')">
+                  {{ job.status === 'completed' ? 'Standardized' : job.status === 'partial' ? 'Partly standardized' : 'Failed' }}
+                </span>
+                } @else if (row.standardized) {
+                <span class="badge job-completed"
+                  [matTooltip]="row.standardized.updatedAt ? 'Standardized on ' + (row.standardized.updatedAt | date: 'medium') : ''">
+                  Standardized
+                </span>
+                } @else {
                 <span class="badge" [ngClass]="'overall-' + row.status" [matTooltip]="blockedReason(row)">
                   {{ overallLabel(row.status) }}
                 </span>
+                }
               </td>
             </ng-container>
 
             <ng-container matColumnDef="actions">
               <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef style="width: 140px">Action</th>
               <td mat-cell *matCellDef="let row" class="text-center">
-                <!-- Wired up in the follow-up ticket; enabled only once all four statements are digitized -->
+                <!-- Enabled only once all four statements are digitized -->
                 <span [matTooltip]="blockedReason(row)">
-                  <button type="button" class="btn btn-sm btn-cfPrimary" [disabled]="!row.eligible">
-                    Standardize
+                  <button type="button" class="btn btn-sm btn-cfPrimary" [disabled]="!row.eligible || isRunning(row)"
+                    (click)="standardize(row)">
+                    {{ jobOf(row) || row.standardized ? 'Re-run' : 'Standardize' }}
                   </button>
                 </span>
+                @if (row.standardized?.excelKey || jobOf(row)?.excelUrl) {
+                <button type="button" class="btn btn-sm btn-outline-cfPrimary ms-1" (click)="openStandardizedExcel(row)"
+                  matTooltip="Standardized Excel">
+                  <i class="bi bi-file-earmark-excel"></i>
+                </button>
+                }
               </td>
             </ng-container>
 

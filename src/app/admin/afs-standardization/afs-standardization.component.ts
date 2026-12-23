@@ -9,7 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { EMPTY, Subject, catchError, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, switchMap, takeWhile, timer } from 'rxjs';
 import {
   AFS_FILTER_KEY,
   AfsFilterComponent,
@@ -19,7 +19,10 @@ import {
 import { FilterValues } from '../afs-dashboard/afs.service';
 import {
   AfsStandardizationService,
+  FASTAPI_DOC_TYPE,
+  STANDARDIZATION_JOB_DONE,
   StandardizationDoc,
+  StandardizationJob,
   StandardizationFileKind,
   StandardizationRow,
   StandardizationStatus,
@@ -62,6 +65,9 @@ export class AfsStandardizationComponent implements OnInit {
   totalCount = signal(0);
   loading = signal(false);
   showSideBar = signal(false);
+
+  /** Standardization jobs started on this page, by ULB id; `starting` covers the moment before a job id exists */
+  jobs = signal<Record<string, StandardizationJob | 'starting'>>({});
 
   pageIndex = 0;
   pageSize = 25;
@@ -204,6 +210,89 @@ export class AfsStandardizationComponent implements OnInit {
           );
         },
       });
+  }
+
+  /** Opens the standardized Excel of a row, fetched through its ref (same tab-first approach as `openFile`) */
+  openStandardizedExcel(row: StandardizationRow): void {
+    const tab = window.open('', '_blank');
+    this.api
+      .standardizedExcelUrl(row.ulb, this.filters.yearId, row.auditType)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (url) => {
+          if (tab) tab.location.href = url;
+          else window.location.assign(url);
+        },
+        error: (err: HttpErrorResponse) => {
+          tab?.close();
+          const message = err.error?.message;
+          this.snackBar.open(
+            (Array.isArray(message) ? message.join(', ') : message) ?? 'Could not open the Excel',
+            'Close',
+            { duration: 6000 },
+          );
+        },
+      });
+  }
+
+  /** Queues the standardization of a row's ULB for the applied year, then follows the job until it stops */
+  standardize(row: StandardizationRow): void {
+    if (!row.eligible || this.isRunning(row)) return;
+    // The job of each statement (BS, BSS, IE, IES); two can be the same job when the ULB uploaded one PDF for both
+    const statementJobs: Record<string, string> = {};
+    for (const d of row.docs) if (d.jobId) statementJobs[FASTAPI_DOC_TYPE[d.key]] = d.jobId;
+    if (Object.keys(statementJobs).length !== row.docs.length) {
+      this.snackBar.open('A statement has no digitization job id yet', 'Close', { duration: 6000 });
+      return;
+    }
+    this.jobs.update((jobs) => ({ ...jobs, [row.ulb]: 'starting' }));
+    this.api
+      .start(row.ulb, this.filters.yearId, row.auditType, statementJobs, row.id)
+      .pipe(
+        switchMap((jobId) =>
+          timer(0, 3000).pipe(
+            switchMap(() => this.api.job(jobId)),
+            // Keep the emission that ends the job, so its result is shown
+            takeWhile((job) => !STANDARDIZATION_JOB_DONE.includes(job.status), true),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (job) => this.jobs.update((jobs) => ({ ...jobs, [row.ulb]: job })),
+        error: (err: HttpErrorResponse) => {
+          this.jobs.update(({ [row.ulb]: _dropped, ...rest }) => rest);
+          const message = err.error?.message;
+          this.snackBar.open(
+            (Array.isArray(message) ? message.join(', ') : message) ?? 'Could not standardize this city',
+            'Close',
+            { duration: 6000 },
+          );
+        },
+      });
+  }
+
+  /** The row's job once it exists (not while it is only starting) */
+  jobOf(row: StandardizationRow): StandardizationJob | null {
+    const job = this.jobs()[row.ulb];
+    return job && job !== 'starting' ? job : null;
+  }
+
+  isRunning(row: StandardizationRow): boolean {
+    const job = this.jobs()[row.ulb];
+    return job === 'starting' || (!!job && !STANDARDIZATION_JOB_DONE.includes(job.status));
+  }
+
+  /** One line on how a finished job went: the chart used and how many amount rows got a code */
+  jobSummary(job: StandardizationJob): string {
+    if (job.status === 'failed') return job.error ?? 'Failed';
+    const rows = Object.values(job.statements);
+    const total = rows.reduce((sum, s) => sum + s.rows, 0);
+    const matched = rows.reduce((sum, s) => sum + s.matched, 0);
+    const chart = job.manualSource === 'SMAM' ? `${job.manualCode} (${job.stateName})` : `${job.manualCode} (no state manual)`;
+    const missing = job.missingStatements.length ? `; missing ${job.missingStatements.length} statement(s)` : '';
+    const shared = Object.keys(job.sharedStatements ?? {}).length ? '; some statements share one PDF' : '';
+    return `${chart}: ${matched} of ${total} rows coded${missing}${shared}`;
   }
 
   /** What is holding a row back, for the tooltip on a disabled action */
