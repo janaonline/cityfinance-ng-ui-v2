@@ -19,6 +19,7 @@ import {
 import { FilterValues } from '../afs-dashboard/afs.service';
 import {
   AfsStandardizationService,
+  FASTAPI_DOC_TYPE,
   STANDARDIZATION_JOB_DONE,
   StandardizationDoc,
   StandardizationJob,
@@ -213,17 +214,17 @@ export class AfsStandardizationComponent implements OnInit {
 
   /** Queues the standardization of a row's ULB for the applied year, then follows the job until it stops */
   standardize(row: StandardizationRow): void {
-    const year = this.yearLabel();
-    if (!row.eligible || this.isRunning(row) || !/^\d{4}-\d{2}$/.test(year)) return;
-    // One digitization job per statement (BS, BSS, IE, IES): an eligible row has all four
-    const jobIds = row.docs.map((d) => d.jobId).filter((id): id is string => !!id);
-    if (jobIds.length !== row.docs.length) {
+    if (!row.eligible || this.isRunning(row)) return;
+    // The job of each statement (BS, BSS, IE, IES); two can be the same job when the ULB uploaded one PDF for both
+    const statementJobs: Record<string, string> = {};
+    for (const d of row.docs) if (d.jobId) statementJobs[FASTAPI_DOC_TYPE[d.key]] = d.jobId;
+    if (Object.keys(statementJobs).length !== row.docs.length) {
       this.snackBar.open('A statement has no digitization job id yet', 'Close', { duration: 6000 });
       return;
     }
     this.jobs.update((jobs) => ({ ...jobs, [row.ulb]: 'starting' }));
     this.api
-      .start(row.ulbName, year, jobIds)
+      .start(row.ulb, this.filters.yearId, statementJobs)
       .pipe(
         switchMap((jobId) =>
           timer(0, 3000).pipe(
@@ -267,7 +268,8 @@ export class AfsStandardizationComponent implements OnInit {
     const matched = rows.reduce((sum, s) => sum + s.matched, 0);
     const chart = job.manualSource === 'SMAM' ? `${job.manualCode} (${job.stateName})` : `${job.manualCode} (no state manual)`;
     const missing = job.missingStatements.length ? `; missing ${job.missingStatements.length} statement(s)` : '';
-    return `${chart}: ${matched} of ${total} rows coded${missing}`;
+    const shared = Object.keys(job.sharedStatements ?? {}).length ? '; some statements share one PDF' : '';
+    return `${chart}: ${matched} of ${total} rows coded${missing}${shared}`;
   }
 
   /** What is holding a row back, for the tooltip on a disabled action */

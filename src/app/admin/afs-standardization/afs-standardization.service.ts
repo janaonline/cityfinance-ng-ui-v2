@@ -12,6 +12,14 @@ export const STANDARDIZATION_DOC_TYPES = [
   { key: 'inc_exp_schedules', short: 'IES', label: 'Income & Expenditure Schedules' },
 ] as const;
 
+/** The name FastAPI knows each statement by */
+export const FASTAPI_DOC_TYPE: Record<string, string> = {
+  bal_sheet: 'BALANCE_SHEET',
+  bal_sheet_schedules: 'BALANCE_SHEET_SCHEDULE',
+  inc_exp: 'INCOME_EXPENDITURE',
+  inc_exp_schedules: 'INCOME_EXPENDITURE_SCHEDULE',
+};
+
 export type StandardizationDocKey = (typeof STANDARDIZATION_DOC_TYPES)[number]['key'];
 
 /** Standardization has no API yet: until it does, a row is either not eligible or eligible and not started */
@@ -99,6 +107,8 @@ export interface StandardizationJob {
   manualCode: string | null;
   manualSource: 'SMAM' | 'NMAM_FALLBACK' | null;
   missingStatements: string[];
+  /** Statements that share a PDF with another one (statement -> the one it shares with) */
+  sharedStatements: Record<string, string>;
   statements: Record<string, { rows: number; matched: number; coverage: number | null }>;
   excelUrl: string | null;
 }
@@ -159,9 +169,9 @@ export class AfsStandardizationService {
   }
 
   /** Queues the standardization of one ULB-year; progress is read with `job` */
-  start(ulbName: string, financialYear: string, jobIds: string[]): Observable<string> {
+  start(ulbId: string, yearId: string, statementJobs: Record<string, string>): Observable<string> {
     return this.http
-      .post<{ success: boolean; data: { jobId: string } }>(`${this.base}/jobs`, { ulbName, financialYear, jobIds })
+      .post<{ success: boolean; data: { jobId: string } }>(`${this.base}/jobs`, { ulbId, yearId, statementJobs })
       .pipe(map((res) => res.data.jobId));
   }
 
