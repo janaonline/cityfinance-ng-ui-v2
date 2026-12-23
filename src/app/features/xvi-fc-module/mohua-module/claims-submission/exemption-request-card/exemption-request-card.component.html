@@ -1,0 +1,65 @@
+<button
+  type="button"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  [class]="label() ? 'erc-text' : 'erc-icon'"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="triggerLabel()"
+  data-cy="exemption-request-trigger"
+  (click)="open.set(true)"
+>
+  @if (label(); as text) {
+    {{ text }}
+  } @else {
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+  }
+</button>
+
+<!-- The clear backdrop makes any outside click, the trigger's included, only close the card. Esc closes it too. -->
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayPanelClass]="themeClass"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayViewportMargin]="8"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="open.set(false)"
+  (detach)="open.set(false)"
+>
+  <div
+    class="erc-card"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="titleId"
+    cdkTrapFocus
+    cdkTrapFocusAutoCapture
+    data-cy="exemption-request-card"
+  >
+    <h3 class="erc-title" [id]="titleId" tabindex="-1" cdkFocusInitial>
+      Exemption {{ requests().length > 1 ? 'requests' : 'request' }} from the State
+    </h3>
+    @for (request of requests(); track $index) {
+      <dl class="erc-request">
+        <dt>Ground</dt>
+        <dd>{{ request.ground }}</dd>
+        <dt>Details</dt>
+        <dd class="erc-details">{{ request.details }}</dd>
+        <dt>Document</dt>
+        <dd>
+          @if (request.document; as file) {
+            <a class="erc-file" [href]="file.url" target="_blank" rel="noopener noreferrer">
+              <i class="bi bi-filetype-pdf" aria-hidden="true"></i>
+              <span>{{ file.name }}<span class="visually-hidden"> (opens in a new tab)</span></span>
+            </a>
+          } @else {
+            No document attached
+          }
+        </dd>
+      </dl>
+    }
+  </div>
+</ng-template>
