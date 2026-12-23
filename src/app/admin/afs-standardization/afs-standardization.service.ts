@@ -169,9 +169,21 @@ export class AfsStandardizationService {
   }
 
   /** Queues the standardization of one ULB-year; progress is read with `job` */
-  start(ulbId: string, yearId: string, statementJobs: Record<string, string>): Observable<string> {
+  start(
+    ulbId: string,
+    yearId: string,
+    auditType: string,
+    statementJobs: Record<string, string>,
+    annualAccountsId?: string | null,
+  ): Observable<string> {
     return this.http
-      .post<{ success: boolean; data: { jobId: string } }>(`${this.base}/jobs`, { ulbId, yearId, statementJobs })
+      .post<{ success: boolean; data: { jobId: string } }>(`${this.base}/jobs`, {
+        ulbId,
+        yearId,
+        auditType,
+        statementJobs,
+        ...(annualAccountsId && { annualAccountsId }),
+      })
       .pipe(map((res) => res.data.jobId));
   }
 

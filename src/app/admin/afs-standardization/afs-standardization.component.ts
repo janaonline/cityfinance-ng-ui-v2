@@ -224,7 +224,7 @@ export class AfsStandardizationComponent implements OnInit {
     }
     this.jobs.update((jobs) => ({ ...jobs, [row.ulb]: 'starting' }));
     this.api
-      .start(row.ulb, this.filters.yearId, statementJobs)
+      .start(row.ulb, this.filters.yearId, row.auditType, statementJobs, row.id)
       .pipe(
         switchMap((jobId) =>
           timer(0, 3000).pipe(
