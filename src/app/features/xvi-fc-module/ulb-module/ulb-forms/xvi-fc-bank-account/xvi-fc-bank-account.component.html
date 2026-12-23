@@ -128,7 +128,11 @@
       <app-dynamic-form class="d-block" [class.mb-3]="!item.hintText" [field]="item" [group]="form"
         [mode]="isEditable() ? 'edit' : 'view'"></app-dynamic-form>
       @if (item.hintText && isEditable()) {
-      <p class="field-hint small text-muted mb-3">{{ item.hintText }}</p>
+      <!-- The hint sits up in the empty error line; while the error shows there, it drops below it. -->
+      <p class="field-hint small text-muted mb-3"
+        [class.field-hint--after-error]="form.get(item.key)?.invalid && form.get(item.key)?.touched">
+        {{ item.hintText }}
+      </p>
       }
       @if (item.key === 'ifscCode') {
       @if (isIfscLookupLoading()) {
