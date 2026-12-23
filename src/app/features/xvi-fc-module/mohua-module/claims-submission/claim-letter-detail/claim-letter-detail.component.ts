@@ -16,6 +16,7 @@ import { ConfirmDialogService } from '../../../../../shared/components/confirm-d
 import { readEligibilityReturn } from '../../eligibility-return.util';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
+import { ExemptionRequestCardComponent } from '../exemption-request-card/exemption-request-card.component';
 import {
   CLAIMS_INSTALLMENT,
   ClaimLetterDetail,
@@ -25,6 +26,7 @@ import {
   CLAIM_LETTER_RETURNED_STATUSES,
   CLAIM_LETTER_VERIFIED_STATUS,
   ClaimLetterUlbs,
+  ExemptionRequestDetails,
   claimStatusBadgeClass,
   claimStatusLabel,
   formatReceivedOn,
@@ -101,6 +103,7 @@ const STATE_FORMS = ['SFC Status', 'Elected Body', 'ULB-wise Allocation', 'FC Un
     MohuaPageLoaderComponent,
     RevealDirective,
     CountUpDirective,
+    ExemptionRequestCardComponent,
   ],
   templateUrl: './claim-letter-detail.component.html',
   styleUrl: './claim-letter-detail.component.scss',
@@ -220,6 +223,17 @@ export class ClaimLetterDetailComponent implements OnInit {
   /** ULBs marked for return across all pages: Approve is blocked while any is. */
   readonly returnedUlbCount = computed(() => this.letter()?.returnedUlbCount ?? 0);
   readonly busy = computed(() => this.approving() || this.returning() || this.decidingUlbId() !== null);
+
+  /** ulbId -> what the State filed for the exemptions this letter relied on; stays after MoHUA decides them. */
+  readonly requestsByUlb = computed<ReadonlyMap<string, ExemptionRequestDetails[]>>(
+    () =>
+      new Map(
+        (this.ulbs()?.items ?? []).map((row) => [
+          row.ulbId,
+          row.exemptions.flatMap((e) => (e.request ? [e.request] : [])),
+        ]),
+      ),
+  );
 
   readonly firstRowNumber = computed(() => ((this.ulbs()?.pagination.page ?? 1) - 1) * ULBS_PAGE_SIZE + 1);
 

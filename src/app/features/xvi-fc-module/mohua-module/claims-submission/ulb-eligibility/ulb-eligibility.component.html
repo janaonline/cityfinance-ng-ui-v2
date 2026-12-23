@@ -440,7 +440,15 @@
                     [matTooltip]="exactAmount(row.amounts?.[ci] ?? null)"
                     [matTooltipDisabled]="!row.amounts?.[ci]"
                   >
-                    {{ conditionText(row, ci) }}
+                    @if (row.requests?.[ci]; as request) {
+                      <app-exemption-request-card
+                        [label]="conditionText(row, ci)"
+                        [ulbName]="row.name"
+                        [requests]="[request]"
+                      />
+                    } @else {
+                      {{ conditionText(row, ci) }}
+                    }
                   </td>
                 }
                 <td class="ue-amt" [matTooltip]="exactAmount(row.tied)" [matTooltipDisabled]="row.tied === null">

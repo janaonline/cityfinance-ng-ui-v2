@@ -38,6 +38,7 @@ import { AmountDisplayModeService } from '../../../../../core/services/amount-di
 import { AmountDisplayToggleComponent } from '../../../../../shared/components/amount-display-toggle/amount-display-toggle.component';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { findRouteParam } from '../../route-params.util';
+import { ExemptionRequestCardComponent } from '../exemption-request-card/exemption-request-card.component';
 import {
   ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS,
   ULB_ELIGIBILITY_EXEMPTION_STATUSES,
@@ -185,6 +186,7 @@ function readFilters(q: ParamMap): Filters {
     MatTooltipModule,
     AmountDisplayToggleComponent,
     MohuaPageLoaderComponent,
+    ExemptionRequestCardComponent,
   ],
   templateUrl: './ulb-eligibility.component.html',
   styleUrl: './ulb-eligibility.component.scss',

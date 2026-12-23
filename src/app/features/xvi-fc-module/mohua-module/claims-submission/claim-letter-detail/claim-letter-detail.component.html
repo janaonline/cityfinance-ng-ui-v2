@@ -355,19 +355,27 @@
                       </td>
                       <td class="text-end fw-semibold">{{ formatCrore(row.installmentShare) }}</td>
                       <td>
-                        <span
-                          class="cs-badge"
-                          [class.cs-badge--good]="row.ulbStatus === 'ELIGIBLE'"
-                          [class.cs-badge--info]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
-                        >
-                          <i
-                            class="bi"
-                            [class.bi-check-circle-fill]="row.ulbStatus === 'ELIGIBLE'"
-                            [class.bi-shield-check]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
-                            aria-hidden="true"
-                          ></i>
-                          {{ row.ulbStatus === 'ELIGIBLE' ? 'Eligible' : 'Exemption sought' }}
-                        </span>
+                        <!-- One line: the pill, then its info icon. -->
+                        <div class="d-flex flex-nowrap align-items-center gap-1">
+                          <span
+                            class="cs-badge"
+                            [class.cs-badge--good]="row.ulbStatus === 'ELIGIBLE'"
+                            [class.cs-badge--info]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
+                          >
+                            <i
+                              class="bi"
+                              [class.bi-check-circle-fill]="row.ulbStatus === 'ELIGIBLE'"
+                              [class.bi-shield-check]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
+                              aria-hidden="true"
+                            ></i>
+                            {{ row.ulbStatus === 'ELIGIBLE' ? 'Eligible' : 'Exemption sought' }}
+                          </span>
+                          @if (requestsByUlb().get(row.ulbId); as requests) {
+                            @if (requests.length) {
+                              <app-exemption-request-card [ulbName]="row.name" [requests]="requests" />
+                            }
+                          }
+                        </div>
                       </td>
                       <td>
                         @if (isUnderSoReview()) {

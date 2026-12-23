@@ -252,6 +252,72 @@ describe('UlbEligibilityComponent', () => {
     expect(cells).toEqual(['₹ 12.12 Lakh', '₹ 5 Lakh (Exempted)', 'Nil']);
   });
 
+  it("opens the State's request from the cell text, only in the cells that have one", () => {
+    const request = (details: string) => ({
+      ground: 'g',
+      details,
+      document: { name: 'a.pdf', url: 'https://signed/a' },
+    });
+    service.getUlbEligibility.and.returnValue(
+      of(
+        page({
+          columns: [
+            { key: 'AUDITED', label: 'Audited accounts', header: 'Audited', kind: 'yesNo' },
+            { key: 'FC_UNSPENT_STATE', label: '14th FC unspent', header: '14th FC unspent', kind: 'amount' },
+          ],
+          items: [
+            row({
+              cells: ['Exemption requested', 'Exempted'],
+              amounts: [null, 500_000],
+              requests: [request('audit due'), request('spent')],
+            }),
+            row({
+              slNo: 2,
+              ulbId: 'u2',
+              name: 'Etah',
+              cells: ['Not Started (exemption returned)', ''],
+              amounts: [null, 0],
+              requests: [request('rejected one'), null],
+            }),
+            row({
+              slNo: 3,
+              ulbId: 'u3',
+              name: 'Hapur',
+              cells: ['Auto Exempted', ''],
+              amounts: [null, 0],
+              requests: [null, null],
+            }),
+            // An API without the field.
+            row({ slNo: 4, ulbId: 'u4', name: 'Mau', cells: ['Exemption requested', ''], amounts: [null, 0] }),
+          ],
+        }),
+      ),
+    );
+    const host = create();
+    const cells = Array.from(host.querySelectorAll<HTMLElement>('tbody td.ue-cond'));
+    const triggers = cells.map((cell) =>
+      cell.querySelector<HTMLButtonElement>('[data-cy="exemption-request-trigger"]'),
+    );
+
+    expect(cells.map(text)).toEqual([
+      'Exemption requested',
+      '₹ 5 Lakh (Exempted)',
+      'Not Started (exemption returned)',
+      'Nil',
+      'Auto Exempted',
+      'Nil',
+      'Exemption requested',
+      'Nil',
+    ]);
+    expect(triggers.map((t) => !!t)).toEqual([true, true, true, false, false, false, false, false]);
+
+    triggers[1]!.click();
+    fixture.detectChanges();
+    const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+    expect(card.querySelectorAll('dl').length).toBe(1);
+    expect(card.textContent).toContain('spent');
+  });
+
   it('filters by batch from the filter row under the headers, and goes back to page 1', () => {
     const host = create();
     const select = host.querySelector<HTMLSelectElement>('select[aria-label="Filter by batch"]')!;

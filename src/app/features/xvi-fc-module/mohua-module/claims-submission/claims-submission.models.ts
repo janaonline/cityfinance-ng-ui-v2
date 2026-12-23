@@ -191,6 +191,16 @@ export interface ClaimLetterUlbExemption {
   exemptionId: string;
   /** Live: 5 under MoHUA review, 7 approved, 6 rejected. */
   status: number;
+  /** What the State filed, as it stood when the letter was submitted. Missing from an API without it. */
+  request?: ExemptionRequestDetails | null;
+}
+
+/** A State's request to exempt a ULB from a form. */
+export interface ExemptionRequestDetails {
+  ground: string;
+  details: string;
+  /** `url` is signed and lasts the session. */
+  document: { name: string; url: string } | null;
 }
 
 export interface ClaimLetterSoDecision {
@@ -321,6 +331,8 @@ export interface UlbEligibilityRow {
   failedConditions: string[];
   /** Its exemption statuses (5 requested, 6 returned, 7 approved, 12 automatic). */
   exemptionStatuses: number[];
+  /** One per column: the State's request the cell's text opens, else null. Missing from an API without it. */
+  requests?: (ExemptionRequestDetails | null)[];
   batch: UlbEligibilityBatch | null;
 }
 
