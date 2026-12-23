@@ -41,7 +41,7 @@ import { ForumService } from '../forum.service';
             aria-describedby="new-thread-title-count"
           />
           <small id="new-thread-title-count" class="field-count" [class.over]="titleTooLong()"
-            >{{ title().length }} / {{ titleMax }}</small
+            >{{ titleLength() }} / {{ titleMax }}</small
           >
         </label>
         @if (titleTooLong()) {
@@ -128,7 +128,9 @@ export class NewThreadComponent {
   protected readonly title = signal('');
   protected readonly titleMax = TITLE_MAX;
   protected readonly titleTooLongMessage = TITLE_TOO_LONG_MESSAGE;
-  protected readonly titleTooLong = computed(() => this.title().trim().length > TITLE_MAX);
+  // The trimmed length: the value that is validated and saved, so the counter and the limit agree.
+  protected readonly titleLength = computed(() => this.title().trim().length);
+  protected readonly titleTooLong = computed(() => this.titleLength() > TITLE_MAX);
   protected readonly categorySlug = signal('');
   protected readonly body = signal('');
   protected readonly pending = signal(false);

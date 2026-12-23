@@ -49,7 +49,7 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
               aria-describedby="edit-thread-title-count"
             />
             <small id="edit-thread-title-count" class="field-count" [class.over]="titleTooLong()"
-              >{{ title().length }} / {{ titleMax }}</small
+              >{{ titleLength() }} / {{ titleMax }}</small
             >
           </label>
           @if (titleTooLong()) {
@@ -100,7 +100,9 @@ export class ThreadActionsComponent {
   protected readonly title = signal('');
   protected readonly titleMax = TITLE_MAX;
   protected readonly titleTooLongMessage = TITLE_TOO_LONG_MESSAGE;
-  protected readonly titleTooLong = computed(() => this.title().trim().length > TITLE_MAX);
+  // The trimmed length: the value that is validated and saved, so the counter and the limit agree.
+  protected readonly titleLength = computed(() => this.title().trim().length);
+  protected readonly titleTooLong = computed(() => this.titleLength() > TITLE_MAX);
   protected readonly body = signal('');
 
   protected toggleEdit(): void {
