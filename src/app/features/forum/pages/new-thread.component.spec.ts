@@ -50,6 +50,14 @@ describe('NewThreadComponent title limit', () => {
     expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
   });
 
+  it('counts the trimmed title, the value that is validated and saved', () => {
+    const { el, type } = render();
+    type(` ${'x'.repeat(140)} `); // 142 characters typed, 140 after trimming
+    expect(el.querySelector('.field-count')?.textContent?.trim()).toBe('140 / 140');
+    expect(el.querySelector('.field-count')?.classList).not.toContain('over');
+    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(false);
+  });
+
   it('at exactly 140 the title is accepted', () => {
     const { el, type } = render();
     type('x'.repeat(140));
