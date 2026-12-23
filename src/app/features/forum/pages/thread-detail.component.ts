@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EMPTY, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { CommentFormComponent } from '../components/comment-form.component';
 import { CommentListComponent } from '../components/comment-list.component';
@@ -13,7 +13,8 @@ import { Loadable } from '../forum-loadable';
 import { canComment, canDeleteThread, canEditThread } from '../forum-permissions';
 import { formatRole } from '../forum-role';
 import { injectForumViewer } from '../forum-viewer';
-import { ForumThreadDetail } from '../forum.models';
+import { findCategoryContent } from '../forum.constants';
+import { ForumCategory, ForumThreadDetail } from '../forum.models';
 import { ForumService } from '../forum.service';
 import { MarkdownComponent } from '../markdown/markdown.component';
 import { ForumNotFoundComponent } from './forum-not-found.component';
@@ -24,6 +25,7 @@ import { HttpErrorResponse } from '@angular/common/http';
   selector: 'app-forum-thread-detail',
   standalone: true,
   imports: [
+    RouterLink,
     MarkdownComponent,
     ReactionButtonComponent,
     ThreadActionsComponent,
@@ -53,6 +55,16 @@ import { HttpErrorResponse } from '@angular/common/http';
         @case ('ready') {
           @let thread = s.data.thread;
           <div class="thread-page">
+            <nav class="breadcrumb-trail" aria-label="Breadcrumb">
+              <ol>
+                <li><a routerLink="/forum">Home</a></li>
+                <li>
+                  <a [routerLink]="['/forum/categories', thread.categorySlug]">{{
+                    topicName(thread.categorySlug)
+                  }}</a>
+                </li>
+              </ol>
+            </nav>
             <h1 class="thread-page-title">{{ thread.title }}</h1>
             @if (refreshError()) {
               <p class="form-alert" role="alert">
@@ -131,6 +143,11 @@ export class ThreadDetailComponent {
   protected readonly state = signal<Loadable<ForumThreadDetail>>({ status: 'loading' });
   /** Message for a failed background refresh; the last loaded thread stays on screen. */
   protected readonly refreshError = signal('');
+  /** Category names for the breadcrumb (cached for the session; empty if they cannot load). */
+  private readonly categories = toSignal(
+    this.forum.getCategories().pipe(catchError(() => of([] as ForumCategory[]))),
+    { initialValue: [] as ForumCategory[] },
+  );
 
   private slug = '';
   /** Emits `true` for a silent reload (keeps the page visible) and `false` for a fresh load. */
@@ -170,6 +187,15 @@ export class ThreadDetailComponent {
       this.slug = params.get('slug') ?? '';
       this.load$.next(false);
     });
+  }
+
+  /** The topic's name for the breadcrumb: built-in page copy, then the API's name, then the slug. */
+  protected topicName(slug: string): string {
+    return (
+      findCategoryContent(slug)?.name ??
+      this.categories().find((c) => c.slug === slug)?.name ??
+      slug
+    );
   }
 
   protected reload(): void {
