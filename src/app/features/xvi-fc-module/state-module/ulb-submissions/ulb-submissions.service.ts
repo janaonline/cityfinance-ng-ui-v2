@@ -51,6 +51,55 @@ const REVIEW_STATUS_TO_NUMERIC: Partial<Record<ReviewStatus, number>> = {
   UNDER_REVIEW_BY_SO: 15,
 };
 
+/** The State's discretionary exemption request shown on a DUR / SLB / PFMS row (`exemptionStatus`). */
+type ApiExemptionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+const EXEMPTION_TO_REVIEW_STATUS: Record<ApiExemptionStatus, ReviewStatus> = {
+  PENDING: 'EXEMPTION_PENDING',
+  APPROVED: 'EXEMPTION_APPROVED',
+  REJECTED: 'EXEMPTION_REJECTED',
+};
+
+const REVIEW_STATUS_TO_EXEMPTION: Partial<Record<ReviewStatus, ApiExemptionStatus>> = {
+  EXEMPTION_PENDING: 'PENDING',
+  EXEMPTION_APPROVED: 'APPROVED',
+  EXEMPTION_REJECTED: 'REJECTED',
+};
+
+/** `status` (numeric) and `exemptionStatus` filters for the DUR / SLB / PFMS lists; the API ORs them. */
+function setNumericStatusFilters(params: HttpParams, statuses: readonly ReviewStatus[] | null): HttpParams {
+  if (!statuses?.length) return params;
+  const numeric = statuses.map((s) => REVIEW_STATUS_TO_NUMERIC[s]).filter((n): n is number => n !== undefined);
+  const exemption = statuses
+    .map((s) => REVIEW_STATUS_TO_EXEMPTION[s])
+    .filter((e): e is ApiExemptionStatus => e !== undefined);
+  if (numeric.length) params = params.set('status', numeric.join(','));
+  if (exemption.length) params = params.set('exemptionStatus', exemption.join(','));
+  return params;
+}
+
+/** A shown exemption replaces the row's real status in the Status column. */
+function rowReviewStatus(row: { formStatus: number; exemptionStatus?: ApiExemptionStatus | null }): ReviewStatus {
+  if (row.exemptionStatus) return EXEMPTION_TO_REVIEW_STATUS[row.exemptionStatus];
+  return NUMERIC_TO_REVIEW_STATUS[row.formStatus] ?? 'NOT_STARTED';
+}
+
+/** Numeric tile counts plus the exemption counts, which the API keeps apart. */
+function toReviewCounts(
+  counts: Record<number, number>,
+  exemptionCounts?: Partial<Record<ApiExemptionStatus, number>>,
+): Record<ReviewStatus, number> {
+  const result = Object.fromEntries(
+    Object.entries(counts)
+      .map(([numeric, count]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], count])
+      .filter(([status]) => status !== undefined),
+  ) as Record<ReviewStatus, number>;
+  for (const [status, count] of Object.entries(exemptionCounts ?? {})) {
+    result[EXEMPTION_TO_REVIEW_STATUS[status as ApiExemptionStatus]] = count ?? 0;
+  }
+  return result;
+}
+
 // The dev backend may return bare objects instead of { success, data } wrappers.
 function unwrap<T>(response: unknown): T {
   const r = response as Record<string, unknown>;
@@ -90,6 +139,7 @@ interface BankAccountSubmissionRow {
   bankAccountId: string | null;
   adcName?: string | null;
   canReview?: boolean;
+  exemptionStatus?: ApiExemptionStatus | null;
 }
 
 interface BankAccountListResponse {
@@ -98,6 +148,7 @@ interface BankAccountListResponse {
   pageSize: number;
   rows: BankAccountSubmissionRow[];
   counts: Record<number, number>;
+  exemptionCounts?: Partial<Record<ApiExemptionStatus, number>>;
 }
 
 interface DurSubmissionRow {
@@ -111,6 +162,7 @@ interface DurSubmissionRow {
   durId: string | null;
   adcName?: string | null;
   canReview?: boolean;
+  exemptionStatus?: ApiExemptionStatus | null;
 }
 
 interface DurListResponse {
@@ -119,6 +171,7 @@ interface DurListResponse {
   pageSize: number;
   rows: DurSubmissionRow[];
   counts: Record<number, number>;
+  exemptionCounts?: Partial<Record<ApiExemptionStatus, number>>;
 }
 
 interface SlbSubmissionRow {
@@ -132,6 +185,7 @@ interface SlbSubmissionRow {
   slbFormId: string | null;
   adcName?: string | null;
   canReview?: boolean;
+  exemptionStatus?: ApiExemptionStatus | null;
 }
 
 interface SlbListResponse {
@@ -140,6 +194,7 @@ interface SlbListResponse {
   pageSize: number;
   rows: SlbSubmissionRow[];
   counts: Record<number, number>;
+  exemptionCounts?: Partial<Record<ApiExemptionStatus, number>>;
   statusLabels?: Record<number, string>;
 }
 
@@ -164,12 +219,14 @@ export class UlbSubmissionsService {
    *  unfiltered ULB list for the design year, independent of the page's own form/bucket/search state. */
   exportAllForms(designYearId: string): Observable<XviFcDownloadedFile> {
     const params = new HttpParams().set('designYearId', designYearId);
-    return this.http.get(`${STATE_API}ulb-submissions/export`, { params, responseType: 'blob', observe: 'response' }).pipe(
-      map((response) => ({
-        blob: response.body as Blob,
-        fileName: parseContentDispositionFileName(response.headers.get('Content-Disposition')),
-      })),
-    );
+    return this.http
+      .get(`${STATE_API}ulb-submissions/export`, { params, responseType: 'blob', observe: 'response' })
+      .pipe(
+        map((response) => ({
+          blob: response.body as Blob,
+          fileName: parseContentDispositionFileName(response.headers.get('Content-Disposition')),
+        })),
+      );
   }
 
   private listAnnualAccounts(query: UlbSubmissionsQuery): Observable<UlbSubmissionsListResponse> {
@@ -218,12 +275,7 @@ export class UlbSubmissionsService {
       .set('sortDirection', query.sortDirection);
 
     if (query.search.trim()) params = params.set('search', query.search.trim());
-    if (query.status?.length) {
-      const numericStatuses = query.status
-        .map((status) => REVIEW_STATUS_TO_NUMERIC[status])
-        .filter((n): n is number => n !== undefined);
-      if (numericStatuses.length) params = params.set('status', numericStatuses.join(','));
-    }
+    params = setNumericStatusFilters(params, query.status);
 
     return this.http.get<unknown>(`${BANK_ACCOUNT_API}state/ulb-submissions`, { params }).pipe(
       map((res) => {
@@ -233,7 +285,7 @@ export class UlbSubmissionsService {
           ulbCode: row.ulbCode,
           censusCode: row.censusCode,
           ulbName: row.ulbName,
-          formStatus: NUMERIC_TO_REVIEW_STATUS[row.formStatus] ?? 'NOT_STARTED',
+          formStatus: rowReviewStatus(row),
           formStatusId: row.formStatus,
           lastUpdatedAt: row.lastUpdatedAt,
           enteredReviewAt: row.enteredReviewAt,
@@ -241,9 +293,7 @@ export class UlbSubmissionsService {
           adcName: row.adcName ?? null,
           canReview: row.canReview,
         }));
-        const counts = Object.fromEntries(
-          Object.entries(raw.counts).map(([numeric, count]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], count]),
-        ) as Record<ReviewStatus, number>;
+        const counts = toReviewCounts(raw.counts, raw.exemptionCounts);
 
         return { total: raw.total, page: raw.page, pageSize: raw.pageSize, rows, counts };
       }),
@@ -259,10 +309,7 @@ export class UlbSubmissionsService {
       .set('sortDirection', query.sortDirection);
 
     if (query.search.trim()) params = params.set('search', query.search.trim());
-    if (query.status?.length) {
-      const numericStatuses = query.status.map((status) => REVIEW_STATUS_TO_NUMERIC[status]);
-      params = params.set('status', numericStatuses.join(','));
-    }
+    params = setNumericStatusFilters(params, query.status);
 
     return this.http.get<unknown>(`${DUR_API}state/ulb-submissions`, { params }).pipe(
       map((res) => {
@@ -272,7 +319,7 @@ export class UlbSubmissionsService {
           ulbCode: row.ulbCode,
           censusCode: row.censusCode,
           ulbName: row.ulbName,
-          formStatus: NUMERIC_TO_REVIEW_STATUS[row.formStatus] ?? 'NOT_STARTED',
+          formStatus: rowReviewStatus(row),
           formStatusId: row.formStatus,
           lastUpdatedAt: row.lastUpdatedAt,
           enteredReviewAt: row.enteredReviewAt,
@@ -280,9 +327,7 @@ export class UlbSubmissionsService {
           adcName: row.adcName ?? null,
           canReview: row.canReview,
         }));
-        const counts = Object.fromEntries(
-          Object.entries(raw.counts).map(([numeric, count]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], count]),
-        ) as Record<ReviewStatus, number>;
+        const counts = toReviewCounts(raw.counts, raw.exemptionCounts);
 
         return { total: raw.total, page: raw.page, pageSize: raw.pageSize, rows, counts };
       }),
@@ -298,12 +343,7 @@ export class UlbSubmissionsService {
       .set('sortDirection', query.sortDirection);
 
     if (query.search.trim()) params = params.set('search', query.search.trim());
-    if (query.status?.length) {
-      const numericStatuses = query.status
-        .map((status) => REVIEW_STATUS_TO_NUMERIC[status])
-        .filter((n): n is number => n !== undefined);
-      if (numericStatuses.length) params = params.set('status', numericStatuses.join(','));
-    }
+    params = setNumericStatusFilters(params, query.status);
 
     return this.http.get<unknown>(`${SLB_API}state/ulb-submissions`, { params }).pipe(
       map((res) => {
@@ -313,7 +353,7 @@ export class UlbSubmissionsService {
           ulbCode: row.ulbCode,
           censusCode: row.censusCode,
           ulbName: row.ulbName,
-          formStatus: NUMERIC_TO_REVIEW_STATUS[row.formStatus] ?? 'NOT_STARTED',
+          formStatus: rowReviewStatus(row),
           formStatusId: row.formStatus,
           lastUpdatedAt: row.lastUpdatedAt,
           // SLB never reaches UNDER_REVIEW_BY_STATE (deemed approved on submission — no state
@@ -322,11 +362,9 @@ export class UlbSubmissionsService {
           recordId: row.slbFormId,
           adcName: row.adcName ?? null,
           canReview: row.canReview,
-          ...(row.formStatusLabel ? { formStatusLabel: row.formStatusLabel } : {}),
+          ...(row.formStatusLabel && !row.exemptionStatus ? { formStatusLabel: row.formStatusLabel } : {}),
         }));
-        const counts = Object.fromEntries(
-          Object.entries(raw.counts).map(([numeric, count]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], count]),
-        ) as Record<ReviewStatus, number>;
+        const counts = toReviewCounts(raw.counts, raw.exemptionCounts);
         const statusLabels = Object.fromEntries(
           Object.entries(raw.statusLabels ?? {})
             .map(([numeric, label]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], label])

@@ -1,4 +1,5 @@
 import { ConditionalFieldConfig } from '../../../dynamic-form-visibility.service';
+import { DiscretionaryExemptionStatus } from '../../../shared/exemption-notice/discretionary-exemption.util';
 import { FormActor } from '../../../shared/form-progress/form-progress.component';
 
 export type SubmitType = 'saveAsDraft' | 'finalSubmit';
@@ -40,6 +41,9 @@ export interface SlbFormData {
   permissions: SlbPermissions;
   /** Set only while the form is returned (status 4): the remark the ULB must act on. */
   returnInfo?: SlbReturnInfo | null;
+  /** The State's exemption request for this SLB; while PENDING or APPROVED, `permissions` lock the form. */
+  exemptionStatus?: DiscretionaryExemptionStatus | null;
+  exemptionMohuaRemarks?: string | null;
   meta: SlbFormMeta;
 }
 

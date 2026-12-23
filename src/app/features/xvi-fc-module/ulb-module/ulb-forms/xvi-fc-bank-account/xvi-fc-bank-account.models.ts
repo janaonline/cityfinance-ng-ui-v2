@@ -1,4 +1,5 @@
 import { FieldConfig } from '../../../../../shared/dynamic-form/field.interface';
+import { DiscretionaryExemptionStatus } from '../../../shared/exemption-notice/discretionary-exemption.util';
 
 export interface XviFcBankDetails {
   name: string;
@@ -70,7 +71,8 @@ export interface XviFcBankAccountDecision {
 export type SubmissionScope = 'PER_YEAR' | 'ONCE_EVER';
 
 export interface XviFcBankAccountResponse {
-  _id?: string;
+  /** Null when no bank account exists yet but the State has filed an exemption request (only the exemption fields are set). */
+  _id?: string | null;
   ulb?: string;
   designYear?: string;
   /** Present only when submissionScope is ONCE_EVER and designYear differs from the requested
@@ -100,6 +102,9 @@ export interface XviFcBankAccountResponse {
   submittedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  /** The State's exemption request for PFMS in the requested year (display only). */
+  exemptionStatus?: DiscretionaryExemptionStatus | null;
+  exemptionMohuaRemarks?: string | null;
 }
 
 export interface XviFcIfscLookupResponse {

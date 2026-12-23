@@ -20,7 +20,9 @@ export interface RequestExemptionSaveData {
    *  'ULB' when absent); the field itself is Mandatory in the actual form config, so in practice
    *  this is always sent once the formjsons document includes the `exemptionFor` field. */
   exemptionFor?: 'ULB' | 'STATE';
-  ulb?: string | null;
+  /** Several ids when the `ulb` field is a multi-select (each ULB becomes its own request); one id
+   *  from the older single-select config. */
+  ulb?: string[] | string | null;
   reasonForExemption?: number[];
   /** The whole-state-branch equivalent of `reasonForExemption` — a separate field/key, not the
    *  same one with different options (no mechanism in this dynamic-form system swaps a field's
@@ -43,7 +45,10 @@ export interface RequestExemptionSavePayload {
 /** `final-submit` response body — mirrors the backend's own `RequestExemptionSaveResponseData`
  *  (`request-exemption.types.ts`). */
 export interface RequestExemptionSaveResponseData {
+  /** The first saved request; `requestIds` has one per ULB. */
   _id: string;
+  requestIds: string[];
+  batchId: string;
   currentFormStatus: number;
   currentFormStatusLabel: string;
 }
@@ -85,6 +90,8 @@ export interface RequestExemptionListItem {
   currentFormStatusLabel: string;
   submittedAt: string | null;
   createdAt: string;
+  /** Rows filed in the same submission share it; `null` for older rows. */
+  batchId: string | null;
 }
 
 export interface RequestExemptionListResponseData {

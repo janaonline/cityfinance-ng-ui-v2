@@ -113,7 +113,13 @@ describe('RequestExemptionComponent', () => {
 
     getFormSpy = spyOn(TestBed.inject(RequestExemptionService), 'getForm').and.returnValue(of(createFormResponse()));
     finalSubmitSpy = spyOn(TestBed.inject(RequestExemptionService), 'finalSubmit').and.returnValue(
-      of({ _id: 'final-req-id', currentFormStatus: 20, currentFormStatusLabel: 'Under Review' }),
+      of({
+        _id: 'final-req-id',
+        requestIds: ['final-req-id'],
+        batchId: 'batch-1',
+        currentFormStatus: 20,
+        currentFormStatusLabel: 'Under Review',
+      }),
     );
   });
 

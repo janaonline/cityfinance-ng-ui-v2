@@ -76,12 +76,23 @@
           />
         } @else if (isExempted()) {
           <app-exemption-notice
-            title="Exempted from Service Level Benchmarks"
+            [title]="exemptionNoticeTitle()"
             [ulbName]="ulbName()"
-            message="your ULB is newly constituted and is automatically exempted from Service Level Benchmark
-              reporting. No submission is required for this form."
+            [message]="exemptionNoticeMessage()"
           />
         } @else {
+          @if (exemptionPendingMessage(); as message) {
+            <div class="returned-notice-banner py-2 px-3 small" role="status" data-cy="slb-exemption-pending-test">
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>
+              {{ message }}
+            </div>
+          }
+          @if (exemptionRejectedNotice(); as notice) {
+            <div class="returned-notice-banner py-2 px-3 small" role="status" data-cy="slb-exemption-rejected-test">
+              <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+              {{ notice }}
+            </div>
+          }
           @if (isReturned()) {
             <!-- The return's date and remark are optional; the instruction always shows. -->
             <div class="returned-notice-banner py-2 px-3 small" role="status">
