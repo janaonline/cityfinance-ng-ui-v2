@@ -191,7 +191,7 @@ describe('ClaimUlbTableComponent', () => {
     expect(component.rowViewModels()[0].savedDifferencePercentage).toBe(5);
   });
 
-  it('badges a row whose exemption request is under MoHUA review or was rejected', () => {
+  it('badges a row by exemption: under MoHUA review, rejected, automatic', () => {
     setupWithRows(
       [createClaimUlbRowGroup(true, { ulbId: SAVED_ROWS[0].ulbId, claimedAmount: SAVED_ROWS[0].claimAmount })],
       {
@@ -202,6 +202,7 @@ describe('ClaimUlbTableComponent', () => {
             exemptionNotes: [
               { label: 'Audited Accounts', status: 'UNDER_REVIEW' },
               { label: 'Provisional Accounts', status: 'REJECTED' },
+              { label: 'DUR', status: 'AUTOMATIC' },
             ],
           },
         ],
@@ -212,11 +213,19 @@ describe('ClaimUlbTableComponent', () => {
     expect(badges.map((badge) => (badge.nativeElement as HTMLElement).textContent?.trim())).toEqual([
       'Exemption under review',
       'Exemption rejected by MoHUA',
+      'Auto Exempted',
     ]);
-    expect((badges[0].nativeElement as HTMLElement).classList).toContain('text-bg-info');
-    expect((badges[1].nativeElement as HTMLElement).classList).toContain('text-bg-danger');
+    ['text-bg-warning', 'text-bg-danger', 'text-bg-info'].forEach((cssClass, i) => {
+      const classes = (badges[i].nativeElement as HTMLElement).classList;
+      expect(classes).toContain('badge');
+      expect(classes).toContain(cssClass);
+    });
     // Focusable, so keyboard users can open the tooltip naming the forms.
-    expect(badges.map((badge) => (badge.nativeElement as HTMLElement).getAttribute('tabindex'))).toEqual(['0', '0']);
+    expect(badges.map((badge) => (badge.nativeElement as HTMLElement).getAttribute('tabindex'))).toEqual([
+      '0',
+      '0',
+      '0',
+    ]);
   });
 
   it('shows a re-picked ULB with the picker data, not the older saved row', () => {

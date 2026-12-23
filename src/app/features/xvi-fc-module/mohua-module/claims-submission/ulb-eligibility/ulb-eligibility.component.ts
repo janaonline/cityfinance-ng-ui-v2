@@ -39,6 +39,7 @@ import { AmountDisplayToggleComponent } from '../../../../../shared/components/a
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { findRouteParam } from '../../route-params.util';
 import {
+  ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS,
   ULB_ELIGIBILITY_EXEMPTION_STATUSES,
   ULB_ELIGIBILITY_FILTERS,
   ULB_ELIGIBILITY_LETTER_STATUSES,
@@ -75,11 +76,12 @@ const STATUS_ICON: Readonly<Record<string, string>> = {
 const DRAFT_STATUS = 2;
 const EXEMPTION_UNDER_REVIEW = 5;
 const EXEMPTION_APPROVED = 7;
-type EligibilityBadge = 'ELIGIBLE' | 'UNDER_REVIEW' | 'EXEMPTED' | 'INELIGIBLE';
+type EligibilityBadge = 'ELIGIBLE' | 'UNDER_REVIEW' | 'EXEMPTED' | 'AUTO_EXEMPTED' | 'INELIGIBLE';
 const BADGE_LABELS: Record<EligibilityBadge, string> = {
   ELIGIBLE: 'Eligible',
   UNDER_REVIEW: 'Exemption under review',
   EXEMPTED: 'Exempted',
+  AUTO_EXEMPTED: 'Auto Exempted',
   INELIGIBLE: 'Ineligible',
 };
 const DRAFT_ICON = 'bi-pencil-fill ue-status--draft';
@@ -340,8 +342,8 @@ export class UlbEligibilityComponent implements OnInit {
       });
       // Per status, a ULB counts once (the same rows that status filter shows), so the parts can sum past `exempt`.
       const more = counted > exempt ? ' (a ULB can have more than one)' : '';
-      const requests = `${exempt} ${ulbNoun(exempt)} ${exempt === 1 ? 'has' : 'have'} an exemption request${more}`;
-      bullets.push(`${requests}: ${parts.join(', ')}.`);
+      const exemptions = `${exempt} ${ulbNoun(exempt)} ${exempt === 1 ? 'has' : 'have'} an exemption${more}`;
+      bullets.push(`${exemptions}: ${parts.join(', ')}.`);
     }
     return { lead, bullets };
   });
@@ -553,20 +555,25 @@ export class UlbEligibilityComponent implements OnInit {
 
   /**
    * As the State's claim letter shows it: "Exemption under review" while any request is with MoHUA, "Exempted" once
-   * approved. A returned request exempts nothing, so its ULB stays Ineligible.
+   * approved. A returned request exempts nothing, so its ULB stays Ineligible. "Auto Exempted" when the ULB relies only
+   * on a new ULB's automatic exemption.
    */
   eligibilityBadge(row: UlbEligibilityRow): EligibilityBadge {
     if (!row.eligible) return 'INELIGIBLE';
     if (row.exemptionStatuses.includes(EXEMPTION_UNDER_REVIEW)) return 'UNDER_REVIEW';
-    return row.exemptionStatuses.includes(EXEMPTION_APPROVED) ? 'EXEMPTED' : 'ELIGIBLE';
+    if (row.exemptionStatuses.includes(EXEMPTION_APPROVED)) return 'EXEMPTED';
+    return row.exemptionStatuses.includes(ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS) ? 'AUTO_EXEMPTED' : 'ELIGIBLE';
   }
 
-  /** "Exemption requested", "Exemption approved, returned" (a ULB can have requests for more than one form). */
+  /** "Exemption requested", "Exemption approved, returned" (a ULB can have requests for more than one form),
+   *  "Auto exempted", or both: "Exemption requested, auto exempted". */
   exemptionText(row: UlbEligibilityRow): string | null {
-    const labels = this.exemptionStatuses
-      .filter((s) => row.exemptionStatuses.includes(s.status))
+    const auto = row.exemptionStatuses.includes(ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS);
+    const requests = this.exemptionStatuses
+      .filter((s) => s.status !== ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS && row.exemptionStatuses.includes(s.status))
       .map((s) => s.label.toLowerCase());
-    return labels.length ? `Exemption ${labels.join(', ')}` : null;
+    if (!requests.length) return auto ? 'Auto exempted' : null;
+    return `Exemption ${[...requests, ...(auto ? ['auto exempted'] : [])].join(', ')}`;
   }
 
   goToPage(page: number): void {

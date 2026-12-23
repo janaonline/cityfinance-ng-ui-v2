@@ -304,6 +304,35 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
     );
   });
 
+  it('tells automatic exemptions from requests under each ULB name, and counts only requests in the footer', async () => {
+    await setup([
+      makeOption('a', 'Soreng', {
+        exemptionNotes: [
+          { label: 'Provisional FS', status: 'UNDER_REVIEW' },
+          { label: 'AFS', status: 'AUTOMATIC' },
+          { label: 'DUR', status: 'AUTOMATIC' },
+        ],
+      }),
+      makeOption('b', 'Mulugu', { exemptionNotes: [{ label: 'AFS', status: 'AUTOMATIC' }] }),
+      makeOption('c', 'Gangtok', { exemptionNotes: [] }),
+    ]);
+
+    const badges = (ulbId: string) =>
+      rowFor(ulbId)
+        .queryAll(By.css('[data-cy="claim-letter-ulb-picker-exemption-badge"]'))
+        .map((badge) => [
+          (badge.nativeElement as HTMLElement).textContent?.trim(),
+          badge.injector.get(MatTooltip).message,
+        ]);
+    expect(badges('a')).toEqual([
+      ['Exemption under review', 'Exemption request under MoHUA review: Provisional FS'],
+      ['Auto Exempted', 'Automatically exempt as a new ULB: AFS, DUR'],
+    ]);
+    expect(badges('b')).toEqual([['Auto Exempted', 'Automatically exempt as a new ULB: AFS']]);
+    expect(badges('c')).toEqual([]);
+    expect(component.selectedUnderReviewCount()).toBe(1);
+  });
+
   it('shows the count in the Add selected ULBs button, and confirm runs once', () => {
     const confirmButton = byCy('claim-letter-ulb-picker-confirm') as HTMLButtonElement;
     expect(confirmButton.textContent?.replace(/\s+/g, ' ').trim()).toBe('Add selected ULBs (1)');

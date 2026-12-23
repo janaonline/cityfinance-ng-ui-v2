@@ -481,6 +481,39 @@ describe('UlbEligibilityComponent', () => {
       expect(text(create().querySelector('tbody tr'))).toContain('Exemption approved, returned');
     });
 
+    it('offers Auto last in the Exemption status filter and asks the API for 12', () => {
+      const host = create();
+      query$.next(convertToParamMap({ eligibility: 'EXEMPTION', exemptionStatus: '12' }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.exemptionStatuses.map((s) => s.label)).toEqual([
+        'Requested',
+        'Approved',
+        'Returned',
+        'Auto',
+      ]);
+      expect(text(pill(host))).toBe('Exemption status: Auto');
+      expect(lastQuery()).toEqual(jasmine.objectContaining({ eligibility: 'EXEMPTION', exemptionStatus: 12 }));
+    });
+
+    it('shows "Auto Exempted" when a ULB relies only on an automatic exemption; a request takes the pill', () => {
+      const component = create() && fixture.componentInstance;
+      const badge = (eligible: boolean, exemptionStatuses: number[]) =>
+        component.badgeLabels[component.eligibilityBadge(row({ eligible, exemptionStatuses }))];
+      expect(badge(true, [12])).toBe('Auto Exempted');
+      expect(badge(true, [5, 12])).toBe('Exemption under review');
+      expect(badge(true, [7, 12])).toBe('Exempted');
+      expect(badge(false, [12])).toBe('Ineligible');
+    });
+
+    it('says why an Ineligible ULB with an automatic exemption is in the tab', () => {
+      const component = create() && fixture.componentInstance;
+      const note = (exemptionStatuses: number[]) =>
+        component.exemptionText(row({ eligible: false, exemptionStatuses }));
+      expect(note([12])).toBe('Auto exempted');
+      expect(note([6, 12])).toBe('Exemption returned, auto exempted');
+      expect(note([])).toBeNull();
+    });
+
     it('shows "Exemption under review" while MoHUA has a request, "Exempted" once approved', () => {
       service.getUlbEligibility.and.returnValue(
         of(
@@ -771,7 +804,7 @@ describe('UlbEligibilityComponent', () => {
       });
       const lines = summary(create());
       expect(lines[0]).toBe('1 of 3 ULBs is eligible; 2 are ineligible.');
-      expect(lines.at(-1)).toBe('2 ULBs have an exemption request: 1 requested, 1 returned.');
+      expect(lines.at(-1)).toBe('2 ULBs have an exemption: 1 requested, 1 returned.');
     });
 
     it('adds the more-than-one note only when the status numbers add up to more than the ULBs', () => {
@@ -783,7 +816,7 @@ describe('UlbEligibilityComponent', () => {
         ],
       });
       expect(summary(create()).at(-1)).toBe(
-        '2 ULBs have an exemption request (a ULB can have more than one): 2 requested, 1 returned.',
+        '2 ULBs have an exemption (a ULB can have more than one): 2 requested, 1 returned.',
       );
     });
 
@@ -796,7 +829,7 @@ describe('UlbEligibilityComponent', () => {
         ],
       });
       expect(summary(create()).at(-1)).toBe(
-        '1 ULB has an exemption request (a ULB can have more than one): 1 requested, 1 approved.',
+        '1 ULB has an exemption (a ULB can have more than one): 1 requested, 1 approved.',
       );
     });
 

@@ -260,15 +260,18 @@ export function formatReceivedOn(iso: string | null): string {
 
 // ─── ULB Eligibility page (see the API's MohuaUlbEligibility) ────────────────
 
-/** The toggle's buckets; a ULB with any exemption request is under EXEMPTION only, so they add up to the total. */
+/** The toggle's buckets; a ULB with any exemption (requested or automatic) is under EXEMPTION only, so they add up to the total. */
 export type UlbEligibilityFilter = 'ELIGIBLE' | 'EXEMPTION' | 'INELIGIBLE';
 export const ULB_ELIGIBILITY_FILTERS: readonly UlbEligibilityFilter[] = ['ELIGIBLE', 'EXEMPTION', 'INELIGIBLE'];
 
-/** Exemption request statuses, for the Exemption status filter. */
+/** A new ULB's automatic exemption, which needs no request. */
+export const ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS = 12;
+/** For the Exemption status filter: the request statuses, then automatic. */
 export const ULB_ELIGIBILITY_EXEMPTION_STATUSES: readonly { status: number; label: string }[] = [
   { status: 5, label: 'Requested' },
   { status: 7, label: 'Approved' },
   { status: 6, label: 'Returned' },
+  { status: ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS, label: 'Auto' },
 ];
 
 /** The failed-condition key for a ULB with no devolution allocation. */
@@ -316,7 +319,7 @@ export interface UlbEligibilityRow {
   amounts?: (number | null)[];
   eligible: boolean;
   failedConditions: string[];
-  /** Its exemption requests' statuses (5 requested, 6 returned, 7 approved). */
+  /** Its exemption statuses (5 requested, 6 returned, 7 approved, 12 automatic). */
   exemptionStatuses: number[];
   batch: UlbEligibilityBatch | null;
 }
@@ -344,7 +347,7 @@ export interface UlbEligibility {
     ineligible: number;
     /** The toggle's split, adding up to `total`. */
     buckets: { eligible: number; exemption: number; ineligible: number };
-    /** ULBs per exemption request status; a ULB with two statuses counts in each. */
+    /** ULBs per exemption status; a ULB with two statuses counts in each. */
     exemptionStatuses: { status: number; count: number }[];
     inLetter: number;
     notInLetter: number;
