@@ -19,6 +19,7 @@ import { MohuaStateDetailService } from '../../state-detail/mohua-state-detail.s
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
 import { CONDITION_ICON, CONDITION_VIEW_ROUTE } from '../../state-detail/state-detail.types';
 import type { StateForm } from '../../overview/overview.models';
+import { ExemptionRequestCardComponent } from '../exemption-request-card/exemption-request-card.component';
 import {
   CLAIMS_INSTALLMENT,
   ClaimLetterDetail,
@@ -29,6 +30,7 @@ import {
   CLAIM_LETTER_RETURNED_STATUSES,
   CLAIM_LETTER_VERIFIED_STATUS,
   ClaimLetterUlbs,
+  ExemptionRequestDetails,
   claimStatusBadgeClass,
   claimStatusLabel,
   formatReceivedOn,
@@ -149,6 +151,7 @@ const STATE_FORM_DECIDE_ERROR = 'Could not save the decision for this form. Plea
     MohuaPageLoaderComponent,
     RevealDirective,
     CountUpDirective,
+    ExemptionRequestCardComponent,
   ],
   templateUrl: './claim-letter-detail.component.html',
   styleUrl: './claim-letter-detail.component.scss',
@@ -313,6 +316,17 @@ export class ClaimLetterDetailComponent implements OnInit {
       : this.returnedStateFormCount() > 0
         ? 'A State form is marked returned: return the letter, or undo that mark'
         : '',
+  );
+
+  /** ulbId -> what the State filed for the exemptions this letter relied on; stays after MoHUA decides them. */
+  readonly requestsByUlb = computed<ReadonlyMap<string, ExemptionRequestDetails[]>>(
+    () =>
+      new Map(
+        (this.ulbs()?.items ?? []).map((row) => [
+          row.ulbId,
+          row.exemptions.flatMap((e) => (e.request ? [e.request] : [])),
+        ]),
+      ),
   );
 
   readonly firstRowNumber = computed(() => ((this.ulbs()?.pagination.page ?? 1) - 1) * ULBS_PAGE_SIZE + 1);

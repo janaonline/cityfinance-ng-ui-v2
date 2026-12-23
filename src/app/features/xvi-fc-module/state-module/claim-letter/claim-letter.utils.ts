@@ -173,32 +173,40 @@ export interface ClaimLetterExemptionBadge {
   text: string;
   /** Names the criteria. */
   tooltip: string;
+  /** Same colours as the Claim Eligibility page: amber under review, blue automatic. */
+  cssClass: string;
 }
+
+/** The badges in display order; each tooltip continues with the criteria. */
+const EXEMPTION_BADGES: readonly ClaimLetterExemptionBadge[] = [
+  {
+    status: 'UNDER_REVIEW',
+    text: 'Exemption under review',
+    tooltip: 'Exemption request under MoHUA review',
+    cssClass: 'text-bg-warning',
+  },
+  {
+    status: 'REJECTED',
+    text: 'Exemption rejected by MoHUA',
+    tooltip: 'Exemption request rejected by MoHUA',
+    cssClass: 'text-bg-danger',
+  },
+  {
+    status: 'AUTOMATIC',
+    text: 'Auto Exempted',
+    tooltip: 'Automatically exempt as a new ULB',
+    cssClass: 'text-bg-info',
+  },
+];
 
 /** One badge per status, under review first. */
 export function buildExemptionBadges(
   notes: readonly ClaimLetterExemptionNote[] | undefined,
 ): ClaimLetterExemptionBadge[] {
-  const badges: ClaimLetterExemptionBadge[] = [];
-  const labels = (status: ClaimLetterExemptionNote['status']) =>
-    (notes ?? []).filter((n) => n.status === status).map((n) => n.label);
-  const underReview = labels('UNDER_REVIEW');
-  if (underReview.length) {
-    badges.push({
-      status: 'UNDER_REVIEW',
-      text: 'Exemption under review',
-      tooltip: `Exemption request under MoHUA review: ${underReview.join(', ')}`,
-    });
-  }
-  const rejected = labels('REJECTED');
-  if (rejected.length) {
-    badges.push({
-      status: 'REJECTED',
-      text: 'Exemption rejected by MoHUA',
-      tooltip: `Exemption request rejected by MoHUA: ${rejected.join(', ')}`,
-    });
-  }
-  return badges;
+  return EXEMPTION_BADGES.flatMap((badge) => {
+    const labels = (notes ?? []).filter((n) => n.status === badge.status).map((n) => n.label);
+    return labels.length ? [{ ...badge, tooltip: `${badge.tooltip}: ${labels.join(', ')}` }] : [];
+  });
 }
 
 /** One decimal, like the table's difference badge. */

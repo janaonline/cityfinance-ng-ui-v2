@@ -241,6 +241,9 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   }
 
   .ue-cell--failed {
+    // For a link in the cell (a returned exemption request).
+    --t: var(--cl-red);
+
     color: var(--cl-red);
     font-weight: 600;
   }

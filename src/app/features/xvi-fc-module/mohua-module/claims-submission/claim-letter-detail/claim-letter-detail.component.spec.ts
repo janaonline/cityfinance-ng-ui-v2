@@ -526,6 +526,46 @@ describe('ClaimLetterDetailComponent', () => {
     expect(rows[0].querySelectorAll('td')[0].textContent?.trim()).toBe('1');
   });
 
+  it("opens the State's exemption request beside the pill, before and after MoHUA decides it, and only there", () => {
+    const request = (ground: string) => ({
+      ground,
+      details: 'd',
+      document: { name: 'a.pdf', url: 'https://signed/a' },
+    });
+    const [eligible, exempt] = ulbs.items;
+    const trigger = (host: HTMLElement, row: number) =>
+      host.querySelectorAll('tbody tr')[row].querySelector<HTMLButtonElement>('[data-cy="exemption-request-trigger"]');
+
+    for (const status of [5, 6, 7]) {
+      const exemptions = [
+        { formId: 23, exemptionId: 'e1', status, request: request('Election') },
+        { formId: 31, exemptionId: 'e1', status, request: request('Provisional') },
+      ];
+      service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, items: [eligible, { ...exempt, exemptions }] }));
+      const host = create();
+      expect(trigger(host, 0)).toBeNull();
+      expect(trigger(host, 1)?.getAttribute('aria-label')).toContain('Vizianagaram');
+      // Pill and icon on one line.
+      const line = trigger(host, 1)!.closest('.flex-nowrap')!;
+      expect(line.querySelector('.cs-badge')?.textContent).toContain('Exemption sought');
+      trigger(host, 1)!.click();
+      fixture.detectChanges();
+      const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+      expect(Array.from(card.querySelectorAll('dl dd:first-of-type')).map((dd) => dd.textContent?.trim())).toEqual([
+        'Election',
+        'Provisional',
+      ]);
+      fixture.destroy();
+    }
+
+    // An older API sends no request: the pill stays on its own.
+    const old = [{ formId: 23, exemptionId: 'e1', status: 5 }];
+    service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, items: [eligible, { ...exempt, exemptions: old }] }));
+    const host = create();
+    expect(host.textContent).toContain('Exemption sought');
+    expect(trigger(host, 1)).toBeNull();
+  });
+
   it('links each ULB to its page, remembering this claim letter so Back returns here', () => {
     const link = create().querySelector('tbody tr a.cl-ulb-link') as HTMLAnchorElement;
 

@@ -24,11 +24,11 @@ export interface ClaimLetterUlbEligibilityTally {
   total: number;
 }
 
-/** A ULB's exemption request worth flagging: under MoHUA review (it counts), or rejected and now
- *  failing. `label` names the criterion. */
+/** A ULB's exemption worth flagging: a request under MoHUA review (it counts) or rejected and now failing, or an
+ *  automatic one for a new ULB. `label` names the criterion. */
 export interface ClaimLetterExemptionNote {
   label: string;
-  status: 'UNDER_REVIEW' | 'REJECTED';
+  status: 'UNDER_REVIEW' | 'REJECTED' | 'AUTOMATIC';
 }
 
 /** The other batch a ULB is locked in; null only when the backend could not read that batch. */
