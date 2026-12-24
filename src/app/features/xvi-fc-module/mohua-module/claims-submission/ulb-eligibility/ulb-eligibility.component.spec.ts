@@ -252,6 +252,72 @@ describe('UlbEligibilityComponent', () => {
     expect(cells).toEqual(['₹ 12.12 Lakh', '₹ 5 Lakh (Exempted)', 'Nil']);
   });
 
+  it("opens the State's request from the cell text, only in the cells that have one", () => {
+    const request = (details: string) => ({
+      ground: 'g',
+      details,
+      document: { name: 'a.pdf', url: 'https://signed/a' },
+    });
+    service.getUlbEligibility.and.returnValue(
+      of(
+        page({
+          columns: [
+            { key: 'AUDITED', label: 'Audited accounts', header: 'Audited', kind: 'yesNo' },
+            { key: 'FC_UNSPENT_STATE', label: '14th FC unspent', header: '14th FC unspent', kind: 'amount' },
+          ],
+          items: [
+            row({
+              cells: ['Exemption requested', 'Exempted'],
+              amounts: [null, 500_000],
+              requests: [request('audit due'), request('spent')],
+            }),
+            row({
+              slNo: 2,
+              ulbId: 'u2',
+              name: 'Etah',
+              cells: ['Not Started (exemption returned)', ''],
+              amounts: [null, 0],
+              requests: [request('rejected one'), null],
+            }),
+            row({
+              slNo: 3,
+              ulbId: 'u3',
+              name: 'Hapur',
+              cells: ['Auto Exempted', ''],
+              amounts: [null, 0],
+              requests: [null, null],
+            }),
+            // An API without the field.
+            row({ slNo: 4, ulbId: 'u4', name: 'Mau', cells: ['Exemption requested', ''], amounts: [null, 0] }),
+          ],
+        }),
+      ),
+    );
+    const host = create();
+    const cells = Array.from(host.querySelectorAll<HTMLElement>('tbody td.ue-cond'));
+    const triggers = cells.map((cell) =>
+      cell.querySelector<HTMLButtonElement>('[data-cy="exemption-request-trigger"]'),
+    );
+
+    expect(cells.map(text)).toEqual([
+      'Exemption requested',
+      '₹ 5 Lakh (Exempted)',
+      'Not Started (exemption returned)',
+      'Nil',
+      'Auto Exempted',
+      'Nil',
+      'Exemption requested',
+      'Nil',
+    ]);
+    expect(triggers.map((t) => !!t)).toEqual([true, true, true, false, false, false, false, false]);
+
+    triggers[1]!.click();
+    fixture.detectChanges();
+    const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+    expect(card.querySelectorAll('dl').length).toBe(1);
+    expect(card.textContent).toContain('spent');
+  });
+
   it('filters by batch from the filter row under the headers, and goes back to page 1', () => {
     const host = create();
     const select = host.querySelector<HTMLSelectElement>('select[aria-label="Filter by batch"]')!;
@@ -479,6 +545,39 @@ describe('UlbEligibilityComponent', () => {
         of(page({ items: [row({ eligible: false, exemptionStatuses: [6, 7] })] })),
       );
       expect(text(create().querySelector('tbody tr'))).toContain('Exemption approved, returned');
+    });
+
+    it('offers Auto last in the Exemption status filter and asks the API for 12', () => {
+      const host = create();
+      query$.next(convertToParamMap({ eligibility: 'EXEMPTION', exemptionStatus: '12' }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.exemptionStatuses.map((s) => s.label)).toEqual([
+        'Requested',
+        'Approved',
+        'Returned',
+        'Auto',
+      ]);
+      expect(text(pill(host))).toBe('Exemption status: Auto');
+      expect(lastQuery()).toEqual(jasmine.objectContaining({ eligibility: 'EXEMPTION', exemptionStatus: 12 }));
+    });
+
+    it('shows "Auto Exempted" when a ULB relies only on an automatic exemption; a request takes the pill', () => {
+      const component = create() && fixture.componentInstance;
+      const badge = (eligible: boolean, exemptionStatuses: number[]) =>
+        component.badgeLabels[component.eligibilityBadge(row({ eligible, exemptionStatuses }))];
+      expect(badge(true, [12])).toBe('Auto Exempted');
+      expect(badge(true, [5, 12])).toBe('Exemption under review');
+      expect(badge(true, [7, 12])).toBe('Exempted');
+      expect(badge(false, [12])).toBe('Ineligible');
+    });
+
+    it('says why an Ineligible ULB with an automatic exemption is in the tab', () => {
+      const component = create() && fixture.componentInstance;
+      const note = (exemptionStatuses: number[]) =>
+        component.exemptionText(row({ eligible: false, exemptionStatuses }));
+      expect(note([12])).toBe('Auto exempted');
+      expect(note([6, 12])).toBe('Exemption returned, auto exempted');
+      expect(note([])).toBeNull();
     });
 
     it('shows "Exemption under review" while MoHUA has a request, "Exempted" once approved', () => {
@@ -771,7 +870,7 @@ describe('UlbEligibilityComponent', () => {
       });
       const lines = summary(create());
       expect(lines[0]).toBe('1 of 3 ULBs is eligible; 2 are ineligible.');
-      expect(lines.at(-1)).toBe('2 ULBs have an exemption request: 1 requested, 1 returned.');
+      expect(lines.at(-1)).toBe('2 ULBs have an exemption: 1 requested, 1 returned.');
     });
 
     it('adds the more-than-one note only when the status numbers add up to more than the ULBs', () => {
@@ -783,7 +882,7 @@ describe('UlbEligibilityComponent', () => {
         ],
       });
       expect(summary(create()).at(-1)).toBe(
-        '2 ULBs have an exemption request (a ULB can have more than one): 2 requested, 1 returned.',
+        '2 ULBs have an exemption (a ULB can have more than one): 2 requested, 1 returned.',
       );
     });
 
@@ -796,7 +895,7 @@ describe('UlbEligibilityComponent', () => {
         ],
       });
       expect(summary(create()).at(-1)).toBe(
-        '1 ULB has an exemption request (a ULB can have more than one): 1 requested, 1 approved.',
+        '1 ULB has an exemption (a ULB can have more than one): 1 requested, 1 approved.',
       );
     });
 

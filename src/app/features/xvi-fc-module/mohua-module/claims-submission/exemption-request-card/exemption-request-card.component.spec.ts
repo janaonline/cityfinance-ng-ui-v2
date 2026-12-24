@@ -1,0 +1,117 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ExemptionRequestDetails } from '../claims-submission.models';
+import { ExemptionRequestCardComponent } from './exemption-request-card.component';
+
+const election: ExemptionRequestDetails = {
+  ground: 'Election / ULB constitution status',
+  details: 'Elections were held on 12 Aug 2026.\nThe council will sit in November.',
+  document: { name: 'SEC-notification.pdf', url: 'https://signed/sec' },
+};
+const accounts: ExemptionRequestDetails = {
+  ground: 'Audited Financial Statement',
+  details: 'Audit due',
+  document: null,
+};
+
+describe('ExemptionRequestCardComponent', () => {
+  let fixture: ComponentFixture<ExemptionRequestCardComponent>;
+  let overlay: HTMLElement;
+
+  const create = (requests: ExemptionRequestDetails[], label?: string): HTMLButtonElement => {
+    fixture = TestBed.createComponent(ExemptionRequestCardComponent);
+    fixture.componentRef.setInput('ulbName', 'Pakyong');
+    fixture.componentRef.setInput('requests', requests);
+    fixture.componentRef.setInput('label', label);
+    fixture.detectChanges();
+    overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    return (fixture.nativeElement as HTMLElement).querySelector('button')!;
+  };
+  const card = () => overlay.querySelector<HTMLElement>('[role="dialog"]');
+  const open = (trigger: HTMLButtonElement) => {
+    trigger.focus();
+    trigger.click();
+    fixture.detectChanges();
+  };
+  const cellTexts = () => Array.from(card()!.querySelectorAll('dd')).map((dd) => dd.textContent?.trim());
+
+  afterEach(() => fixture.destroy());
+
+  it('opens the ground, details and a document link in a new tab from the info icon', () => {
+    const trigger = create([election]);
+    expect(trigger.querySelector('.bi-info-circle')).not.toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe("View the State's exemption request for Pakyong");
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(card()).toBeNull();
+
+    open(trigger);
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    // The module's font and colours, which a card outside its element would not inherit.
+    expect(card()!.closest('.xvifc-theme')).not.toBeNull();
+    const title = document.getElementById(card()!.getAttribute('aria-labelledby')!);
+    expect(title?.textContent?.trim()).toBe('Exemption request from the State');
+    expect(cellTexts()).toEqual([election.ground, election.details, 'SEC-notification.pdf (opens in a new tab)']);
+    const link = card()!.querySelector('a')!;
+    expect(link.href).toBe('https://signed/sec');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toBe('noopener noreferrer');
+  });
+
+  it('uses the given text as the trigger, and says so to a screen reader', () => {
+    const trigger = create([election], 'Exemption requested');
+
+    expect(trigger.textContent?.trim()).toBe('Exemption requested');
+    expect(trigger.querySelector('i')).toBeNull();
+    expect(trigger.getAttribute('aria-label')).toBe(
+      "Exemption requested: view the State's exemption request for Pakyong",
+    );
+  });
+
+  it('lists every request, one after the other, and says when one has no document', () => {
+    open(create([election, accounts]));
+
+    expect(card()!.querySelector('h3')?.textContent?.trim()).toBe('Exemption requests from the State');
+    expect(card()!.querySelectorAll('dl').length).toBe(2);
+    expect(cellTexts().slice(3)).toEqual(['Audited Financial Statement', 'Audit due', 'No document attached']);
+  });
+
+  it('keeps keyboard focus inside a card with no document, and closes from its Close button', async () => {
+    const trigger = create([accounts]);
+    open(trigger);
+    await fixture.whenStable();
+    const close = card()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+
+    // Tabbing past either end lands on the trap's anchors, which send focus back in.
+    const anchors = overlay.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor');
+    expect(anchors.length).toBe(2);
+    anchors.forEach((anchor) => {
+      anchor.focus();
+      expect(document.activeElement).toBe(close);
+    });
+
+    close.click();
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('closes on Esc and on an outside click, and gives focus back to the trigger', async () => {
+    const trigger = create([election]);
+
+    open(trigger);
+    await fixture.whenStable();
+    expect(card()!.contains(document.activeElement)).toBeTrue();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    open(trigger);
+    expect(card()).not.toBeNull();
+    overlay.querySelector<HTMLElement>('.cdk-overlay-backdrop')!.click();
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+});

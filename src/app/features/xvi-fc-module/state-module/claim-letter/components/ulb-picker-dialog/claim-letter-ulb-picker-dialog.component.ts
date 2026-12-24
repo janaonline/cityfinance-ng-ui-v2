@@ -18,7 +18,12 @@ import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { AmountDisplayModeService } from '../../../../../../core/services/amount-display-mode.service';
 import { CLAIM_LETTER_MAX_ULBS, ClaimLetterInstallment, ClaimLetterUlbOption } from '../../claim-letter.models';
 import { ClaimLetterService } from '../../claim-letter.service';
-import { formatClaimLetterBatchLabel, humanizeToken, inAnotherLetterText } from '../../claim-letter.utils';
+import {
+  buildExemptionBadges,
+  formatClaimLetterBatchLabel,
+  humanizeToken,
+  inAnotherLetterText,
+} from '../../claim-letter.utils';
 
 export type ClaimLetterEligibilityFilter = 'ALL' | 'ELIGIBLE' | 'INELIGIBLE' | 'IN_OTHER_BATCH';
 
@@ -166,6 +171,7 @@ export class ClaimLetterUlbPickerDialogComponent implements OnInit {
   readonly formatTotal = (value: number | null | undefined) => this.amountDisplay.format(value, 'auto');
   readonly formatAmountExact = (value: number | null | undefined) => this.amountDisplay.formatExact(value);
   readonly humanizeToken = humanizeToken;
+  readonly exemptionBadges = buildExemptionBadges;
 
   ngOnInit(): void {
     this.loadOptions();

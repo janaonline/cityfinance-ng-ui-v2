@@ -179,9 +179,10 @@ describe('formatUnderReviewSuffix', () => {
 });
 
 describe('buildExemptionBadges', () => {
-  it('makes one badge per status, under review first, naming the criteria', () =>
+  it('makes one badge per status, under review first and automatic last, naming the criteria', () =>
     expect(
       buildExemptionBadges([
+        { label: 'DUR', status: 'AUTOMATIC' },
         { label: 'Provisional Accounts', status: 'REJECTED' },
         { label: 'Audited Accounts', status: 'UNDER_REVIEW' },
         { label: 'Election Status', status: 'UNDER_REVIEW' },
@@ -191,13 +192,29 @@ describe('buildExemptionBadges', () => {
         status: 'UNDER_REVIEW',
         text: 'Exemption under review',
         tooltip: 'Exemption request under MoHUA review: Audited Accounts, Election Status',
+        cssClass: 'text-bg-warning',
       },
       {
         status: 'REJECTED',
         text: 'Exemption rejected by MoHUA',
         tooltip: 'Exemption request rejected by MoHUA: Provisional Accounts',
+        cssClass: 'text-bg-danger',
+      },
+      {
+        status: 'AUTOMATIC',
+        text: 'Auto Exempted',
+        tooltip: 'Automatically exempt as a new ULB: DUR',
+        cssClass: 'text-bg-info',
       },
     ]));
+
+  it('makes only "Auto Exempted" for a ULB with no request', () =>
+    expect(
+      buildExemptionBadges([
+        { label: 'AFS', status: 'AUTOMATIC' },
+        { label: 'DUR', status: 'AUTOMATIC' },
+      ]).map((badge) => [badge.text, badge.tooltip]),
+    ).toEqual([['Auto Exempted', 'Automatically exempt as a new ULB: AFS, DUR']]));
 
   it('makes none without notes', () => {
     expect(buildExemptionBadges(undefined)).toEqual([]);
