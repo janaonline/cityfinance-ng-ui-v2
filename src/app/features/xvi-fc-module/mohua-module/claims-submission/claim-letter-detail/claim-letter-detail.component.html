@@ -1,4 +1,11 @@
 <div class="cs-page">
+  <app-back-button
+    class="mb-3"
+    [parentLink]="eligibilityUrl ?? ['claims-submission', stateId]"
+    [relativeTo]="mohuaRoute"
+    [parentName]="parentName()"
+  />
+
   @if (loading()) {
     <app-mohua-page-loader label="Loading claim letter" />
   } @else if (error()) {
@@ -8,23 +15,6 @@
     </div>
   } @else {
     @if (letter(); as l) {
-      @if (eligibilityReturn.link; as eligibilityLink) {
-        <!-- A RouterLink would still navigate on click, so going back in history is a plain button. -->
-        @if (eligibilityReturn.viaHistory) {
-          <button type="button" class="cs-back cl-back-btn" (click)="backToEligibility()">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Claim Eligibility
-          </button>
-        } @else {
-          <a class="cs-back" [routerLink]="eligibilityLink">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Claim Eligibility
-          </a>
-        }
-      } @else {
-        <a class="cs-back" [routerLink]="['claims-submission', stateId]" [relativeTo]="mohuaRoute">
-          <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to {{ l.state.name }} Claim Letters
-        </a>
-      }
-
       <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
         <div>
           <h1 class="cs-title d-flex flex-wrap align-items-center gap-2">
@@ -384,7 +374,7 @@
           role="tabpanel"
           aria-labelledby="cl-tab-ulbs"
         >
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <div #ulbsTop class="d-flex flex-wrap align-items-center gap-2 mb-2">
             <span class="cs-icon" aria-hidden="true"><i class="bi bi-buildings"></i></span>
             <div class="flex-grow-1">
               <h2 id="cl-ulbs-heading" class="fs-6 fw-bold mb-0">ULBs in this claim letter</h2>
@@ -409,7 +399,7 @@
             }
           </div>
 
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <div class="cl-ulbs__bar d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
             <mat-form-field class="cs-search" appearance="outline" subscriptSizing="dynamic">
               <i class="bi bi-search" matPrefix aria-hidden="true"></i>
               <input
@@ -486,13 +476,13 @@
                   <tbody>
                     @for (row of u.items; track row.ulbId; let i = $index) {
                       <tr
-                        class="cs-row-in"
+                        [class.cs-row-in]="i < ulbsPerLoad"
                         [class.cl-row--returned]="isReturnedRow(row)"
                         [class.cs-edge--red]="isReturnedRow(row)"
                         [class.table-danger]="isReturnedRow(row)"
                         [style.--i]="i"
                       >
-                        <td class="text-body-secondary">{{ firstRowNumber() + i }}</td>
+                        <td class="text-body-secondary">{{ i + 1 }}</td>
                         <td class="fw-semibold">
                           <a
                             class="cl-ulb-link d-inline-flex align-items-center gap-2 text-reset text-decoration-none"
@@ -506,27 +496,32 @@
                         </td>
                         <td class="text-end fw-semibold">{{ formatCrore(row.installmentShare) }}</td>
                         <td>
-                          <!-- One line: the pill, then its info icon. -->
-                          <div class="d-flex flex-nowrap align-items-center gap-1">
-                            <span
-                              class="cs-badge"
-                              [class.cs-badge--good]="row.ulbStatus === 'ELIGIBLE'"
-                              [class.cs-badge--info]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
-                            >
-                              <i
-                                class="bi"
-                                [class.bi-check-circle-fill]="row.ulbStatus === 'ELIGIBLE'"
-                                [class.bi-shield-check]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
-                                aria-hidden="true"
-                              ></i>
-                              {{ row.ulbStatus === 'ELIGIBLE' ? 'Eligible' : 'Exemption sought' }}
-                            </span>
-                            @if (requestsByUlb().get(row.ulbId); as requests) {
-                              @if (requests.length) {
-                                <app-exemption-request-card [ulbName]="row.name" [requests]="requests" />
+                          @let viaRequest = row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION';
+                          <!-- A ULB can have both exemptions: one line each, the pill and then its info icon. -->
+                          @if (viaRequest) {
+                            <div class="d-flex flex-nowrap align-items-center gap-1">
+                              <span class="cs-badge cs-badge--info">
+                                <i class="bi bi-shield-check" aria-hidden="true"></i> Exemption sought
+                              </span>
+                              @if (requestsByUlb().get(row.ulbId); as requests) {
+                                @if (requests.length) {
+                                  <app-exemption-request-card [ulbName]="row.name" [requests]="requests" />
+                                }
                               }
-                            }
-                          </div>
+                            </div>
+                          }
+                          @if (row.autoExemption; as auto) {
+                            <div class="d-flex flex-nowrap align-items-center gap-1" [class.mt-1]="viaRequest">
+                              <span class="cs-badge cs-badge--info">
+                                <i class="bi bi-shield-check" aria-hidden="true"></i> Auto Exempted
+                              </span>
+                              <app-exemption-request-card [ulbName]="row.name" [autoExemption]="auto" />
+                            </div>
+                          } @else if (!viaRequest) {
+                            <span class="cs-badge cs-badge--good">
+                              <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Eligible
+                            </span>
+                          }
                         </td>
                         <td>
                           @if (isUnderSoReview()) {
@@ -603,33 +598,21 @@
                 </table>
               </div>
 
-              @if (u.pagination.totalPages > 1) {
-                <nav
-                  class="cl-pager d-flex align-items-center justify-content-end gap-2 mt-2 small"
-                  aria-label="ULB pages"
-                >
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    class="cs-view-btn"
-                    [disabled]="u.pagination.page <= 1"
-                    (click)="goToPage(u.pagination.page - 1)"
-                  >
-                    <i class="bi bi-chevron-left" aria-hidden="true"></i> Previous
-                  </button>
-                  <span class="text-body-secondary"
-                    >Page {{ u.pagination.page }} of {{ u.pagination.totalPages }} · {{ u.pagination.total }} ULBs</span
-                  >
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    class="cs-view-btn"
-                    [disabled]="u.pagination.page >= u.pagination.totalPages"
-                    (click)="goToPage(u.pagination.page + 1)"
-                  >
-                    Next <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                  </button>
-                </nav>
+              @if (u.items.length) {
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small text-body-secondary">
+                  <span role="status">Showing {{ u.items.length }} of {{ u.pagination.total }} ULBs</span>
+                  @if (ulbsLoading()) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  } @else if (moreUlbsFailed()) {
+                    <span class="text-danger" role="alert">Could not load more ULBs.</span>
+                    <button mat-stroked-button type="button" class="cs-view-btn" (click)="loadMoreUlbs()">
+                      Try again
+                    </button>
+                  }
+                </div>
+              }
+              @if (canLoadMoreUlbs()) {
+                <div (appNearEnd)="loadMoreUlbs()"></div>
               }
             } @else if (ulbsLoading()) {
               <app-mohua-page-loader label="Loading ULBs" />

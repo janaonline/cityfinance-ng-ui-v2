@@ -15,45 +15,27 @@ describe('readEligibilityReturn', () => {
     location = TestBed.inject(Location);
   });
 
-  const arriving = (trigger: 'imperative' | 'popstate', url: string, previousUrl: string | null): Navigation =>
-    ({
-      trigger,
+  const arrivingWith = (url: string): void => {
+    spyOn(router, 'getCurrentNavigation').and.returnValue({
       extras: { state: { ulbEligibilityUrl: url } },
-      previousNavigation: previousUrl ? { finalUrl: router.parseUrl(previousUrl) } : null,
-    }) as unknown as Navigation;
+    } as unknown as Navigation);
+  };
 
-  it('goes back in history when a click came straight from the eligibility page', () => {
-    spyOn(router, 'getCurrentNavigation').and.returnValue(arriving('imperative', ELIGIBILITY_URL, ELIGIBILITY_URL));
+  it('reads the URL a click on the eligibility page passed along, filters included', () => {
+    arrivingWith(ELIGIBILITY_URL);
 
-    const result = readEligibilityReturn(router, location);
-
-    expect(result.viaHistory).toBeTrue();
-    expect(router.serializeUrl(result.link!)).toBe(ELIGIBILITY_URL);
+    expect(router.serializeUrl(readEligibilityReturn(router, location)!)).toBe(ELIGIBILITY_URL);
   });
 
-  it('uses the stored link, not history, when the page was reached by Back or Forward', () => {
-    // On popstate the previous navigation is the page the user left, not the history entry before this one.
-    spyOn(router, 'getCurrentNavigation').and.returnValue(arriving('popstate', ELIGIBILITY_URL, ELIGIBILITY_URL));
+  it('reads it from the browser history after a refresh', () => {
+    spyOn(location, 'getState').and.returnValue({ ulbEligibilityUrl: ELIGIBILITY_URL });
 
-    const result = readEligibilityReturn(router, location);
-
-    expect(result.viaHistory).toBeFalse();
-    expect(router.serializeUrl(result.link!)).toBe(ELIGIBILITY_URL);
-  });
-
-  it('uses the stored link when the previous page was another eligibility view', () => {
-    spyOn(router, 'getCurrentNavigation').and.returnValue(
-      arriving('imperative', ELIGIBILITY_URL, ELIGIBILITY_URL.replace('batch=2', 'batch=3')),
-    );
-
-    expect(readEligibilityReturn(router, location).viaHistory).toBeFalse();
+    expect(router.serializeUrl(readEligibilityReturn(router, location)!)).toBe(ELIGIBILITY_URL);
   });
 
   it('ignores a URL that is not an in-app eligibility page', () => {
-    spyOn(router, 'getCurrentNavigation').and.returnValue(
-      arriving('imperative', 'https://example.com/ulb-eligibility', null),
-    );
+    arrivingWith('https://example.com/ulb-eligibility');
 
-    expect(readEligibilityReturn(router, location)).toEqual({ link: null, viaHistory: false });
+    expect(readEligibilityReturn(router, location)).toBeNull();
   });
 });

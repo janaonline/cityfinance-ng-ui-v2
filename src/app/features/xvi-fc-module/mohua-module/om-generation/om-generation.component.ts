@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatRupeesInCrore } from '../claims-submission/claims-submission.models';
+import { rememberPlace } from '../../shared/back-navigation/back-navigation.service';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
 import { findRouteParam } from '../route-params.util';
 import { OM_STATUS_LABEL, OmStageFilter, OmStates, isIssued, matchesOmSearch, omStage } from './om-generation.models';
@@ -15,6 +16,12 @@ import { OmGenerationService } from './om-generation.service';
 import { OmStepsComponent } from './om-steps/om-steps.component';
 
 const LOAD_ERROR = 'Could not load the approved claim letters. Please try again.';
+
+interface OmListPlace {
+  query: string;
+  stateFilter: string;
+  stageFilter: OmStageFilter;
+}
 
 /** Step 2: verified claim letters grouped by State; Generate OM opens one letter's OM on its own page. */
 @Component({
@@ -50,10 +57,16 @@ export class OmGenerationComponent implements OnInit {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
+  /** The filters as the user left them, when they come back. */
+  private readonly place: OmListPlace | null = rememberPlace<OmListPlace>('om-generation', {
+    name: () => 'Generate OM',
+    save: () => ({ query: this.query(), stateFilter: this.stateFilter(), stageFilter: this.stageFilter() }),
+  });
+
   /** Search (State, claim letter no., OM no.) and the State / OM status filters; all on the loaded list. */
-  readonly query = signal('');
-  readonly stateFilter = signal<string>('ALL');
-  readonly stageFilter = signal<OmStageFilter>('ALL');
+  readonly query = signal(this.place?.query ?? '');
+  readonly stateFilter = signal<string>(this.place?.stateFilter ?? 'ALL');
+  readonly stageFilter = signal<OmStageFilter>(this.place?.stageFilter ?? 'ALL');
   readonly stageOptions: readonly { value: OmStageFilter; label: string }[] = [
     { value: 'ALL', label: 'All' },
     { value: 'NOT_GENERATED', label: 'Not generated' },
