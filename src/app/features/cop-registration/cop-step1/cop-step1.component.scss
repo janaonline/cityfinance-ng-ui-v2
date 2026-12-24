@@ -1,0 +1,79 @@
+@use '../cop-shared';
+
+:host {
+  display: block;
+}
+
+h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--cop-ink);
+  outline: none;
+}
+
+// ─── OTP rows ───────────────────────────────────────────────────────────────
+
+.cop-otp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+
+  > button {
+    margin-top: 8px;
+    white-space: nowrap;
+  }
+}
+
+.cop-otp-input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.cop-otp-code {
+  flex: 0 1 170px;
+
+  input {
+    letter-spacing: 0.3em;
+  }
+}
+
+.cop-otp-box {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--cop-wash);
+  border-radius: 8px;
+}
+
+.cop-otp-info {
+  font-size: 0.8125rem;
+  color: var(--cop-ink-2);
+}
+
+.cop-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--cop-green-tint);
+  color: var(--cop-green);
+  font-size: 0.8125rem;
+  font-weight: 600;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.cop-otp-row > .cop-resend {
+  margin-top: 16px;
+}
+
+.cop-incomplete {
+  margin: 8px 0 16px;
+}

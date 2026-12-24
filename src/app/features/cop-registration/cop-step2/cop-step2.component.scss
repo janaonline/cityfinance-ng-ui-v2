@@ -1,0 +1,69 @@
+@use '../cop-shared';
+
+:host {
+  display: block;
+}
+
+h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--cop-ink);
+  outline: none;
+}
+
+.cop-who {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--cop-navy-tint);
+  font-size: 0.875rem;
+  color: var(--cop-ink-2);
+}
+
+.cop-add {
+  margin: 0 0 22px;
+}
+
+.cop-engage {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  ::ng-deep label {
+    line-height: 1.45;
+  }
+}
+
+.cop-file-input {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.cop-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--cop-line);
+  border-radius: 8px;
+  background: var(--cop-wash);
+  font-size: 0.875rem;
+
+  > mat-icon {
+    color: #c62828;
+  }
+}
+
+.cop-file-del {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 2px;
+  color: var(--cop-ink-2);
+  cursor: pointer;
+
+  &:hover {
+    color: #c62828;
+  }
+}

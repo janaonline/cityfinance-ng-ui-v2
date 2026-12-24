@@ -1,0 +1,364 @@
+@let opts = options();
+<h2 id="copStep1Title" tabindex="-1">Register</h2>
+<p class="cop-sub">Step 1 of 2. Fields marked <span class="cop-req">*</span> are required.</p>
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <!-- ── General Information ─────────────────────────────────────────────── -->
+  <h3 class="cop-sec">General Information</h3>
+
+  <div class="cop-field">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+      <mat-label>Full Name</mat-label>
+      <input matInput id="cop-name" formControlName="name" autocomplete="name" [maxlength]="limits.name.max" required />
+    </mat-form-field>
+    @if (errorFor('name'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </div>
+
+  <div class="row g-3">
+    <div class="col-md-6 cop-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+        <mat-label>Qualification</mat-label>
+        <mat-select id="cop-qualification" formControlName="qualification" required>
+          @for (q of opts.qualifications; track q) {
+            <mat-option [value]="q">{{ q }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (errorFor('qualification'); as msg) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      }
+    </div>
+
+    <!-- ICAI membership number: only for a Chartered Accountant -->
+    @if (form.controls.qualification.value === chartered) {
+      <div class="col-md-6 cop-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+          <mat-label>ICAI membership number</mat-label>
+          <input
+            matInput
+            id="cop-icai"
+            formControlName="icaiMembershipNo"
+            inputmode="numeric"
+            (input)="keepDigits('icaiMembershipNo', 6)"
+            autocomplete="off"
+            required
+          />
+          <mat-hint>6 digits.</mat-hint>
+        </mat-form-field>
+        @if (errorFor('icaiMembershipNo'); as msg) {
+          <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Follow-up question: highest education (+ institution) or last designation -->
+  @if (followUp()) {
+    <div class="cop-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+        <mat-label>{{ followUpLabel() }}</mat-label>
+        <input
+          matInput
+          id="cop-qualification-detail"
+          formControlName="qualificationDetail"
+          [maxlength]="limits.qualificationDetail.max"
+          autocomplete="off"
+          required
+        />
+      </mat-form-field>
+      @if (errorFor('qualificationDetail'); as msg) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      }
+    </div>
+    @if (followUp() === 'EDUCATION') {
+      <div class="cop-field">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+          <mat-label>Name of the awarding university/institution</mat-label>
+          <input
+            matInput
+            id="cop-institution"
+            formControlName="institution"
+            [maxlength]="limits.institution.max"
+            autocomplete="off"
+            required
+          />
+        </mat-form-field>
+        @if (errorFor('institution'); as msg) {
+          <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+        }
+      </div>
+    }
+  }
+
+  <div class="cop-field">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+      <mat-label>Firm or organisation (optional)</mat-label>
+      <input matInput id="cop-firm" formControlName="firm" autocomplete="organization" [maxlength]="limits.firm.max" />
+    </mat-form-field>
+    @if (errorFor('firm'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </div>
+
+  <div class="row g-3">
+    <div class="col-md-6 cop-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+        <mat-label>State</mat-label>
+        <mat-select id="cop-state" formControlName="stateId" required>
+          @for (s of opts.states; track s._id) {
+            <mat-option [value]="s._id">{{ s.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (errorFor('stateId'); as msg) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      }
+    </div>
+
+    <div class="col-md-6 cop-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+        <mat-label>City</mat-label>
+        <mat-select
+          id="cop-city"
+          formControlName="city"
+          [placeholder]="
+            !form.controls.stateId.value ? 'Choose a State first' : citiesLoading() ? 'Loading…' : 'Select'
+          "
+          required
+        >
+          @for (city of cities(); track city) {
+            <mat-option [value]="city">{{ city }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>If your city or town is not listed, choose the nearest one.</mat-hint>
+      </mat-form-field>
+      @if (errorFor('city'); as msg) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      }
+    </div>
+  </div>
+
+  <!-- ── Professional Background ─────────────────────────────────────────── -->
+  <h3 class="cop-sec">Professional Background</h3>
+
+  <fieldset class="cop-field cop-fieldset">
+    <legend class="cop-label">Areas of Expertise<span class="cop-req">*</span></legend>
+    <div class="cop-checks">
+      @for (area of opts.areas; track area) {
+        <mat-checkbox
+          color="primary"
+          [checked]="isExpertiseChecked(area)"
+          (change)="toggleExpertise(area, $event.checked)"
+          >{{ area }}</mat-checkbox
+        >
+      }
+      <mat-checkbox
+        color="primary"
+        [checked]="otherExpertiseTicked()"
+        (change)="toggleExpertise(opts.otherArea, $event.checked)"
+        >Other (Please specify)</mat-checkbox
+      >
+    </div>
+    @if (otherExpertiseTicked()) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100 mt-2">
+        <mat-label>Please specify</mat-label>
+        <input
+          matInput
+          id="cop-expertise-other"
+          formControlName="expertiseOther"
+          [maxlength]="limits.areasOther.max"
+          aria-label="Please specify the other area"
+          required
+        />
+      </mat-form-field>
+    }
+    @if (errorFor('expertise') || errorFor('expertiseOther'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </fieldset>
+
+  <div class="row g-3">
+    <div class="col-md-6 cop-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+        <mat-label>Total years of experience</mat-label>
+        <!-- A text box, not type="number" (which accepts "1.5" and "1e2"): onYearsInput keeps whole numbers only. -->
+        <input
+          matInput
+          id="cop-years"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          formControlName="yearsOfExperience"
+          (input)="onYearsInput('yearsOfExperience')"
+          required
+        />
+      </mat-form-field>
+      @if (errorFor('yearsOfExperience'); as msg) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      }
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-6 cop-field">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+        <mat-label>Years of experience of working with ULBs</mat-label>
+        <input
+          matInput
+          id="cop-ulb-years"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          formControlName="ulbYearsOfExperience"
+          (input)="onYearsInput('ulbYearsOfExperience')"
+          required
+        />
+      </mat-form-field>
+      @if (errorFor('ulbYearsOfExperience'); as msg) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      }
+    </div>
+  </div>
+
+  <!-- ── Contact Details ─────────────────────────────────────────────────── -->
+  <h3 class="cop-sec">Contact Details</h3>
+
+  @for (channel of contactChannels; track channel.key) {
+    @let state = otp[channel.key]();
+    <div class="cop-field">
+      <div class="cop-otp-row">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cop-otp-input">
+          <mat-label>{{ channel.label }}</mat-label>
+          <input
+            matInput
+            [id]="'cop-' + channel.key"
+            [type]="channel.type"
+            [attr.inputmode]="channel.inputmode"
+            [attr.autocomplete]="channel.autocomplete"
+            [formControlName]="channel.key"
+            [attr.maxlength]="channel.maxlength"
+            (input)="keepDigits(channel.key, channel.digitsOnly)"
+            (paste)="channel.key === 'mobile' && onMobilePaste($event)"
+            (keydown.enter)="$event.preventDefault(); state.status !== 'verified' && sendOtp(channel.key)"
+            required
+          />
+          <mat-hint>{{ channel.hint }}</mat-hint>
+        </mat-form-field>
+
+        @if (state.status === 'verified') {
+          <span class="cop-verified" role="status"><mat-icon>check_circle</mat-icon> Verified</span>
+        } @else if (state.status === 'idle' || state.status === 'sending') {
+          <button
+            mat-stroked-button
+            type="button"
+            class="cop-btn-outline"
+            [disabled]="state.status === 'sending'"
+            (click)="sendOtp(channel.key)"
+          >
+            {{ state.status === 'sending' ? 'Sending…' : 'Send OTP' }}
+          </button>
+        } @else {
+          <button mat-stroked-button type="button" class="cop-btn-outline" disabled>OTP sent</button>
+        }
+      </div>
+
+      @if (state.status === 'sent' || state.status === 'verifying' || (state.status === 'sending' && state.info)) {
+        <div class="cop-otp-box">
+          <p class="cop-otp-info mb-2">{{ state.info }}</p>
+          <div class="cop-otp-row">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cop-otp-code">
+              <mat-label>{{ otpLength }}-digit OTP</mat-label>
+              <input
+                matInput
+                [id]="'cop-' + channel.key + '-code'"
+                [formControl]="otpCode[channel.key]"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                [maxlength]="otpLength"
+                (keydown.enter)="$event.preventDefault(); verifyOtp(channel.key)"
+              />
+            </mat-form-field>
+            <button
+              mat-flat-button
+              type="button"
+              class="cop-btn-primary"
+              [disabled]="state.status !== 'sent'"
+              (click)="verifyOtp(channel.key)"
+            >
+              {{ state.status === 'verifying' ? 'Checking…' : 'Verify' }}
+            </button>
+            <button
+              type="button"
+              class="cop-link-btn cop-resend"
+              [disabled]="state.resendIn > 0 || state.status !== 'sent'"
+              (click)="sendOtp(channel.key)"
+            >
+              {{ state.resendIn > 0 ? 'Resend OTP in ' + state.resendIn + 's' : 'Resend OTP' }}
+            </button>
+          </div>
+          @if (state.otpError) {
+            <p class="cop-error small fw-semibold mt-2 mb-0" role="alert">{{ state.otpError }}</p>
+          }
+        </div>
+      }
+
+      @if (errorFor(channel.key); as msg) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      }
+    </div>
+  }
+
+  <div class="cop-field cop-consent">
+    <mat-checkbox color="primary" formControlName="displayConsent" id="cop-display-consent">{{
+      opts.consent.displayText
+    }}</mat-checkbox>
+    @if (errorFor('displayConsent'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </div>
+  <div class="cop-field cop-consent">
+    <mat-checkbox color="primary" formControlName="storeConsent" id="cop-store-consent">{{
+      opts.consent.storeText
+    }}</mat-checkbox>
+    @if (errorFor('storeConsent'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </div>
+
+  @if (incomplete()) {
+    <div class="cop-incomplete alert alert-warning small" role="alert">
+      <p class="mb-2">
+        <strong>You have already registered.</strong> One step is left: tell us about your work with ULBs. Use the link
+        we emailed you, or have it emailed again.
+      </p>
+      @if (resendMessage()) {
+        <p class="mb-0 fw-semibold" role="status">{{ resendMessage() }}</p>
+      } @else {
+        <button
+          mat-stroked-button
+          type="button"
+          class="cop-btn-outline"
+          [disabled]="resending()"
+          (click)="resendLink()"
+        >
+          {{ resending() ? 'Sending…' : 'Email me the link again' }}
+        </button>
+      }
+      @if (resendError()) {
+        <p class="cop-error fw-semibold mt-2 mb-0">{{ resendError() }}</p>
+      }
+    </div>
+  }
+
+  @if (attention()) {
+    <p class="cop-status cop-error small fw-semibold" role="alert">{{ attention() }}</p>
+  }
+  @if (formError()) {
+    <div class="cop-form-error alert alert-danger small mb-3" role="alert">{{ formError() }}</div>
+  }
+
+  <button mat-flat-button type="submit" class="cop-btn-primary cop-submit" [disabled]="submitting()">
+    {{ submitting() ? 'Registering…' : 'Register' }}
+  </button>
+</form>

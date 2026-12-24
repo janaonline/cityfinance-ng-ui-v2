@@ -1,0 +1,138 @@
+@let f = form();
+@let err = errors();
+<fieldset class="cop-wblock" [id]="idBase()">
+  <legend>
+    {{ title() }}
+    @if (required()) {
+      <span class="cop-req">*</span>
+    } @else {
+      (optional)
+    }
+  </legend>
+
+  @if (!required()) {
+    <button type="button" class="cop-remove" (click)="remove.emit()">
+      <mat-icon aria-hidden="true">close</mat-icon> Remove {{ title() }}
+    </button>
+  }
+
+  <!-- State(s) -->
+  @if (isOthers()) {
+    <div class="cop-field" [class.is-invalid]="!!err.stateIds">
+      <span class="cop-label" [id]="idBase() + '-st-label'">State(s)</span>
+      <p class="cop-hint" [id]="idBase() + '-st-hint'">Choose all states that apply.</p>
+      <app-cop-pick-list
+        noun="States"
+        [items]="stateItems()"
+        [selected]="f.controls.stateIds.value"
+        [invalid]="!!err.stateIds"
+        [labelledBy]="idBase() + '-st-label'"
+        [describedBy]="idBase() + '-st-hint'"
+        (selectedChange)="setList('stateIds', $event)"
+      />
+      @if (err.stateIds) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.stateIds }}</p>
+      }
+    </div>
+  } @else {
+    <div class="cop-field" [class.is-invalid]="!!err.stateIds">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="cop-state-select">
+        <mat-label>State</mat-label>
+        <mat-select
+          [id]="idBase() + '-st'"
+          [value]="f.controls.stateIds.value.length ? f.controls.stateIds.value[0] : ''"
+          (valueChange)="onSingleState($event)"
+          [required]="required()"
+        >
+          <mat-option value="">Select</mat-option>
+          @for (s of states(); track s._id) {
+            <mat-option [value]="s._id">{{ s.name }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Choose one.</mat-hint>
+      </mat-form-field>
+      @if (err.stateIds) {
+        <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.stateIds }}</p>
+      }
+    </div>
+  }
+
+  <!-- ULBs -->
+  <div class="cop-field" [class.is-invalid]="!!err.ulbIds">
+    <span class="cop-label" [id]="idBase() + '-ulb-label'"
+      >Name of ULB(s)
+      @if (required()) {
+        <span class="cop-req">*</span>
+      }
+    </span>
+    <p class="cop-hint" [id]="idBase() + '-ulb-hint'">Select all that apply.</p>
+    <app-cop-pick-list
+      noun="ULBs"
+      [items]="ulbs()"
+      [loading]="ulbsLoading()"
+      [selected]="f.controls.ulbIds.value"
+      [invalid]="!!err.ulbIds"
+      [labelledBy]="idBase() + '-ulb-label'"
+      [describedBy]="idBase() + '-ulb-hint'"
+      (selectedChange)="setList('ulbIds', $event)"
+    />
+    @if (ulbsError() || err.ulbIds) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ ulbsError() || err.ulbIds }}</p>
+    }
+  </div>
+
+  <!-- Areas of work -->
+  <div class="cop-field" [class.is-invalid]="!!err.areas || !!err.areasOther">
+    <span class="cop-label" [id]="idBase() + '-area-label'"
+      >Area(s) of work
+      @if (required()) {
+        <span class="cop-req">*</span>
+      }
+    </span>
+    <p class="cop-hint">Select all that apply.</p>
+    <div class="cop-checks" role="group" [attr.aria-labelledby]="idBase() + '-area-label'">
+      @for (area of areaOptions(); track area) {
+        <mat-checkbox color="primary" [checked]="isAreaChecked(area)" (change)="toggleArea(area, $event.checked)">{{
+          area
+        }}</mat-checkbox>
+      }
+      <mat-checkbox color="primary" [checked]="otherTicked()" (change)="toggleArea(otherArea(), $event.checked)"
+        >Other (Please specify)</mat-checkbox
+      >
+    </div>
+    @if (otherTicked()) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100 mt-2">
+        <mat-label>Please specify</mat-label>
+        <input
+          matInput
+          [id]="idBase() + '-area-other'"
+          [formControl]="f.controls.areasOther"
+          [maxlength]="limits.areasOther.max"
+          aria-label="Please specify the other area"
+        />
+      </mat-form-field>
+    }
+    @if (err.areas || err.areasOther) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.areas || err.areasOther }}</p>
+    }
+  </div>
+
+  <!-- Description -->
+  <div class="cop-field mb-0" [class.is-invalid]="!!err.description">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+      <mat-label>Brief description of your work with the ULBs</mat-label>
+      <textarea
+        matInput
+        rows="3"
+        [id]="idBase() + '-desc'"
+        [formControl]="f.controls.description"
+        [maxlength]="limits.workDescription.max"
+        [required]="required()"
+      ></textarea>
+      <mat-hint align="end">{{ descriptionLength() }} / {{ limits.workDescription.max }}</mat-hint>
+    </mat-form-field>
+    @if (err.description) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.description }}</p>
+    }
+  </div>
+</fieldset>
