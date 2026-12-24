@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { BehaviorSubject, switchMap } from 'rxjs';
 import { RichTextEditorComponent } from '../components/rich-text-editor.component';
 import { toFormError } from '../forum-errors';
 import { Loadable, toLoadable } from '../forum-loadable';
+import { TITLE_MAX, TITLE_TOO_LONG_MESSAGE } from '../forum.constants';
 import { ForumCategory } from '../forum.models';
 import { ForumService } from '../forum.service';
 
@@ -34,12 +35,18 @@ import { ForumService } from '../forum.service';
             [value]="title()"
             (input)="title.set($any($event.target).value)"
             minlength="5"
-            maxlength="140"
             required
             placeholder="Summarise the question or topic"
+            [attr.aria-invalid]="titleTooLong()"
+            aria-describedby="new-thread-title-count"
           />
+          <small id="new-thread-title-count" class="field-count" [class.over]="titleTooLong()"
+            >{{ titleLength() }} / {{ titleMax }}</small
+          >
         </label>
-        @if (errors()['title']) {
+        @if (titleTooLong()) {
+          <span class="field-error" role="alert">{{ titleTooLongMessage }}</span>
+        } @else if (errors()['title']) {
           <span class="field-error">{{ errors()['title'] }}</span>
         }
         <label
@@ -97,7 +104,11 @@ import { ForumService } from '../forum.service';
         @if (errors()['body']) {
           <span class="field-error">{{ errors()['body'] }}</span>
         }
-        <button class="btn btn-cfPrimary fw-bold" type="submit" [disabled]="pending()">
+        <button
+          class="btn btn-cfPrimary fw-bold"
+          type="submit"
+          [disabled]="pending() || titleTooLong()"
+        >
           {{ pending() ? 'Posting...' : 'Post discussion' }}
         </button>
       </form>
@@ -115,6 +126,11 @@ export class NewThreadComponent {
     { initialValue: { status: 'loading' } as Loadable<ForumCategory[]> },
   );
   protected readonly title = signal('');
+  protected readonly titleMax = TITLE_MAX;
+  protected readonly titleTooLongMessage = TITLE_TOO_LONG_MESSAGE;
+  // The trimmed length: the value that is validated and saved, so the counter and the limit agree.
+  protected readonly titleLength = computed(() => this.title().trim().length);
+  protected readonly titleTooLong = computed(() => this.titleLength() > TITLE_MAX);
   protected readonly categorySlug = signal('');
   protected readonly body = signal('');
   protected readonly pending = signal(false);
@@ -127,7 +143,7 @@ export class NewThreadComponent {
 
   protected submit(event: Event): void {
     event.preventDefault();
-    if (this.pending()) return;
+    if (this.pending() || this.titleTooLong()) return;
     this.pending.set(true);
     this.message.set('');
     this.errors.set({});

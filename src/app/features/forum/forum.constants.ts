@@ -52,5 +52,13 @@ export function reportReasonLabel(reason: ForumReportReason): string {
 }
 
 export const THREADS_PAGE_SIZE = 6;
+
+/**
+ * Thread title limit (matches the API). The title inputs deliberately have no `maxlength`: the
+ * browser would silently cut a longer (e.g. pasted) title mid-sentence. Instead the forms show a
+ * counter and refuse to submit while the title is too long.
+ */
+export const TITLE_MAX = 140;
+export const TITLE_TOO_LONG_MESSAGE = `Titles can be up to ${TITLE_MAX} characters — please shorten it.`;
 /** Comments nest to three levels: depth 0, 1 and 2. */
 export const MAX_COMMENT_DEPTH = 3;

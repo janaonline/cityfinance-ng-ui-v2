@@ -21,6 +21,7 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
           [maxLength]="10000"
           [rows]="parentId() ? 3 : 5"
           [disabled]="pending()"
+          variant="reply"
           placeholder="Write a thoughtful reply…"
           ariaLabel="Reply"
         />

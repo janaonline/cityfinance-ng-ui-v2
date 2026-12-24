@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   inject,
   input,
   output,
@@ -10,6 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { toFormError } from '../forum-errors';
+import { TITLE_MAX, TITLE_TOO_LONG_MESSAGE } from '../forum.constants';
 import { ForumThread } from '../forum.models';
 import { ForumService } from '../forum.service';
 import { RichTextEditorComponent } from './rich-text-editor.component';
@@ -42,11 +44,17 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
               (input)="title.set($any($event.target).value)"
               [disabled]="pending()"
               minlength="5"
-              maxlength="140"
               required
+              [attr.aria-invalid]="titleTooLong()"
+              aria-describedby="edit-thread-title-count"
             />
+            <small id="edit-thread-title-count" class="field-count" [class.over]="titleTooLong()"
+              >{{ titleLength() }} / {{ titleMax }}</small
+            >
           </label>
-          @if (titleError()) {
+          @if (titleTooLong()) {
+            <span class="field-error" role="alert">{{ titleTooLongMessage }}</span>
+          } @else if (titleError()) {
             <span class="field-error">{{ titleError() }}</span>
           }
           <div class="field">
@@ -63,7 +71,11 @@ import { RichTextEditorComponent } from './rich-text-editor.component';
           @if (bodyError()) {
             <span class="field-error">{{ bodyError() }}</span>
           }
-          <button class="btn btn-cfPrimary fw-bold" type="submit" [disabled]="pending()">
+          <button
+            class="btn btn-cfPrimary fw-bold"
+            type="submit"
+            [disabled]="pending() || titleTooLong()"
+          >
             {{ pending() ? 'Saving…' : 'Save changes' }}
           </button>
         </form>
@@ -86,6 +98,11 @@ export class ThreadActionsComponent {
   protected readonly titleError = signal('');
   protected readonly bodyError = signal('');
   protected readonly title = signal('');
+  protected readonly titleMax = TITLE_MAX;
+  protected readonly titleTooLongMessage = TITLE_TOO_LONG_MESSAGE;
+  // The trimmed length: the value that is validated and saved, so the counter and the limit agree.
+  protected readonly titleLength = computed(() => this.title().trim().length);
+  protected readonly titleTooLong = computed(() => this.titleLength() > TITLE_MAX);
   protected readonly body = signal('');
 
   protected toggleEdit(): void {
@@ -100,7 +117,7 @@ export class ThreadActionsComponent {
 
   protected save(event: Event): void {
     event.preventDefault();
-    if (this.pending()) return;
+    if (this.pending() || this.titleTooLong()) return;
     this.pending.set(true);
     this.error.set('');
     this.titleError.set('');

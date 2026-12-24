@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   input,
   model,
@@ -65,6 +66,16 @@ const TOOLS: EditorTool[] = [
   },
 ];
 
+/** The tools the lighter reply toolbar keeps (by title). */
+const REPLY_TOOL_TITLES = new Set([
+  'Bold',
+  'Italic',
+  'Bulleted list',
+  'Numbered list',
+  'Quote',
+  'Link',
+]);
+
 /** Markdown textarea with a formatting toolbar and a write / preview toggle. */
 @Component({
   selector: 'app-forum-rich-text-editor',
@@ -74,7 +85,7 @@ const TOOLS: EditorTool[] = [
   template: `
     <div class="editor">
       <div class="editor-toolbar" role="toolbar" aria-label="Formatting tools">
-        @for (tool of tools; track tool.title) {
+        @for (tool of tools(); track tool.title) {
           <button
             type="button"
             [title]="tool.title"
@@ -85,14 +96,16 @@ const TOOLS: EditorTool[] = [
             {{ tool.label }}
           </button>
         }
-        <button
-          class="preview-toggle"
-          type="button"
-          [disabled]="disabled()"
-          (click)="preview.set(!preview())"
-        >
-          {{ preview() ? 'Write' : 'Preview' }}
-        </button>
+        @if (variant() === 'full') {
+          <button
+            class="preview-toggle"
+            type="button"
+            [disabled]="disabled()"
+            (click)="preview.set(!preview())"
+          >
+            {{ preview() ? 'Write' : 'Preview' }}
+          </button>
+        }
       </div>
       @if (preview()) {
         <div class="editor-preview"><app-forum-markdown [source]="value()" /></div>
@@ -128,8 +141,15 @@ export class RichTextEditorComponent {
   readonly ariaLabel = input('Text');
   /** Locks the textarea and toolbar, e.g. while the parent form is submitting. */
   readonly disabled = input(false);
+  /**
+   * `full` (new discussion, edit post): every tool plus Preview. `reply`: a lighter toolbar for
+   * replies - Bold, Italic, Bullets, Numbered list, Quote, Link - and no headings, code or Preview.
+   */
+  readonly variant = input<'full' | 'reply'>('full');
 
-  protected readonly tools = TOOLS;
+  protected readonly tools = computed(() =>
+    this.variant() === 'reply' ? TOOLS.filter((t) => REPLY_TOOL_TITLES.has(t.title)) : TOOLS,
+  );
   protected readonly preview = signal(false);
   /** Set when a toolbar edit was refused (for example, it would exceed `maxLength`). */
   protected readonly toolError = signal('');
