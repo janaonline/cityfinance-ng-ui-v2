@@ -318,6 +318,56 @@ describe('UlbEligibilityComponent', () => {
     expect(card.textContent).toContain('spent');
   });
 
+  it('opens why a ULB is automatically exempt from its "Auto Exempted" cells only', () => {
+    const autoExemption = { constitutedOn: null, gazetteNumber: '462', forms: ['Audited', 'DUR'], document: null };
+    const columns = ['Audited', 'Elected body', 'DUR'].map((header) => ({
+      key: header,
+      label: header,
+      header,
+      kind: 'yesNo' as const,
+    }));
+    const cells = ['Auto Exempted', 'Exemption requested', 'Auto Exempted'];
+    const request = { ground: 'g', details: 'd', document: null };
+    service.getUlbEligibility.and.returnValue(
+      of(
+        page({
+          columns,
+          items: [
+            row({
+              cells,
+              amounts: [null, null, null],
+              requests: [null, request, null],
+              autoExemptCells: [true, false, true],
+              autoExemption,
+            }),
+            // An API without the fields.
+            row({ slNo: 2, ulbId: 'u2', name: 'Etah', cells, amounts: [null, null, null] }),
+          ],
+        }),
+      ),
+    );
+    const host = create();
+    const triggers = Array.from(host.querySelectorAll<HTMLElement>('tbody td.ue-cond')).map((cell) =>
+      cell.querySelector<HTMLButtonElement>('[data-cy="exemption-request-trigger"]'),
+    );
+    expect(triggers.map((t) => t?.textContent?.trim() ?? null)).toEqual([...cells, null, null, null]);
+
+    const titleFrom = (trigger: HTMLButtonElement) => {
+      trigger.click();
+      fixture.detectChanges();
+      const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+      const title = card.querySelector('h3')?.textContent?.trim();
+      card.querySelector<HTMLButtonElement>('[data-cy="exemption-request-close"]')!.click();
+      fixture.detectChanges();
+      return title;
+    };
+    expect(triggers.slice(0, 3).map((t) => titleFrom(t!))).toEqual([
+      'Auto exemption',
+      'Exemption request from the State',
+      'Auto exemption',
+    ]);
+  });
+
   it('filters by batch from the filter row under the headers, and goes back to page 1', () => {
     const host = create();
     const select = host.querySelector<HTMLSelectElement>('select[aria-label="Filter by batch"]')!;

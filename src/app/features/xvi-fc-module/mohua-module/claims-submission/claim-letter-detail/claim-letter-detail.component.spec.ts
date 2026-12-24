@@ -368,6 +368,45 @@ describe('ClaimLetterDetailComponent', () => {
     expect(trigger(host, 1)).toBeNull();
   });
 
+  it('shows an "Auto Exempted" pill with its own card, alone or under "Exemption sought"', () => {
+    const autoExemption = {
+      constitutedOn: '2025-12-13T00:00:00.000Z',
+      gazetteNumber: '462',
+      forms: ['Audited Financial Statements', 'DUR'],
+      document: { name: 'gazette.pdf', url: 'https://signed/g' },
+    };
+    const request = { ground: 'Provisional', details: 'd', document: null };
+    const [plain, exempt] = ulbs.items;
+    const items = [
+      plain,
+      { ...plain, ulbId: 'u3', name: 'Tarapur', autoExemption },
+      { ...exempt, exemptions: [{ formId: 31, exemptionId: 'e1', status: 5, request }], autoExemption },
+    ];
+    service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, items }));
+    const host = create();
+    const statusCells = Array.from(host.querySelectorAll('tbody tr')).map((tr) => tr.querySelectorAll('td')[3]);
+    const pills = (cell: Element) => Array.from(cell.querySelectorAll('.cs-badge')).map((p) => p.textContent?.trim());
+
+    expect(statusCells.map(pills)).toEqual([['Eligible'], ['Auto Exempted'], ['Exemption sought', 'Auto Exempted']]);
+
+    const triggers = Array.from(
+      statusCells[2].querySelectorAll<HTMLButtonElement>('[data-cy="exemption-request-trigger"]'),
+    );
+    const opened = triggers.map((trigger) => {
+      trigger.click();
+      fixture.detectChanges();
+      const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+      const shown = [card.querySelector('h3')?.textContent?.trim(), card.querySelector('dd')?.textContent?.trim()];
+      card.querySelector<HTMLButtonElement>('[data-cy="exemption-request-close"]')!.click();
+      fixture.detectChanges();
+      return shown;
+    });
+    expect(opened).toEqual([
+      ['Exemption request from the State', 'Provisional'],
+      ['Auto exemption', 'New ULB, constituted on 13 Dec 2025'],
+    ]);
+  });
+
   it('links each ULB to its page, remembering this claim letter so Back returns here', () => {
     const link = create().querySelector('tbody tr a.cl-ulb-link') as HTMLAnchorElement;
 

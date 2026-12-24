@@ -355,27 +355,32 @@
                       </td>
                       <td class="text-end fw-semibold">{{ formatCrore(row.installmentShare) }}</td>
                       <td>
-                        <!-- One line: the pill, then its info icon. -->
-                        <div class="d-flex flex-nowrap align-items-center gap-1">
-                          <span
-                            class="cs-badge"
-                            [class.cs-badge--good]="row.ulbStatus === 'ELIGIBLE'"
-                            [class.cs-badge--info]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
-                          >
-                            <i
-                              class="bi"
-                              [class.bi-check-circle-fill]="row.ulbStatus === 'ELIGIBLE'"
-                              [class.bi-shield-check]="row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION'"
-                              aria-hidden="true"
-                            ></i>
-                            {{ row.ulbStatus === 'ELIGIBLE' ? 'Eligible' : 'Exemption sought' }}
-                          </span>
-                          @if (requestsByUlb().get(row.ulbId); as requests) {
-                            @if (requests.length) {
-                              <app-exemption-request-card [ulbName]="row.name" [requests]="requests" />
+                        @let viaRequest = row.ulbStatus === 'ELIGIBLE_VIA_EXEMPTION';
+                        <!-- A ULB can have both exemptions: one line each, the pill and then its info icon. -->
+                        @if (viaRequest) {
+                          <div class="d-flex flex-nowrap align-items-center gap-1">
+                            <span class="cs-badge cs-badge--info">
+                              <i class="bi bi-shield-check" aria-hidden="true"></i> Exemption sought
+                            </span>
+                            @if (requestsByUlb().get(row.ulbId); as requests) {
+                              @if (requests.length) {
+                                <app-exemption-request-card [ulbName]="row.name" [requests]="requests" />
+                              }
                             }
-                          }
-                        </div>
+                          </div>
+                        }
+                        @if (row.autoExemption; as auto) {
+                          <div class="d-flex flex-nowrap align-items-center gap-1" [class.mt-1]="viaRequest">
+                            <span class="cs-badge cs-badge--info">
+                              <i class="bi bi-shield-check" aria-hidden="true"></i> Auto Exempted
+                            </span>
+                            <app-exemption-request-card [ulbName]="row.name" [autoExemption]="auto" />
+                          </div>
+                        } @else if (!viaRequest) {
+                          <span class="cs-badge cs-badge--good">
+                            <i class="bi bi-check-circle-fill" aria-hidden="true"></i> Eligible
+                          </span>
+                        }
                       </td>
                       <td>
                         @if (isUnderSoReview()) {

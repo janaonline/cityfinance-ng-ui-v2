@@ -184,6 +184,8 @@ export interface ClaimLetterUlbRow {
   soDecision: ClaimLetterSoDecision | null;
   /** The ULB's own discretionary exemptions the letter relied on; when any, the ULB is returned only through them. */
   exemptions: ClaimLetterUlbExemption[];
+  /** The forms the letter took as automatically exempt, and why. Missing from an API without it. */
+  autoExemption?: AutoExemptionDetails | null;
 }
 
 export interface ClaimLetterUlbExemption {
@@ -200,6 +202,17 @@ export interface ExemptionRequestDetails {
   ground: string;
   details: string;
   /** `url` is signed and lasts the session. */
+  document: { name: string; url: string } | null;
+}
+
+/** Why a new ULB is automatically exempt, as Portal Admin approved it. */
+export interface AutoExemptionDetails {
+  /** ISO date; null when not recorded, like the gazette number. */
+  constitutedOn: string | null;
+  gazetteNumber: string | null;
+  /** Names of the exempted forms. */
+  forms: string[];
+  /** The gazette notification. `url` is signed and lasts the session. */
   document: { name: string; url: string } | null;
 }
 
@@ -333,6 +346,9 @@ export interface UlbEligibilityRow {
   exemptionStatuses: number[];
   /** One per column: the State's request the cell's text opens, else null. Missing from an API without it. */
   requests?: (ExemptionRequestDetails | null)[];
+  /** One per column: true where the cell's text opens `autoExemption`. Both missing from an API without them. */
+  autoExemptCells?: boolean[];
+  autoExemption?: AutoExemptionDetails | null;
   batch: UlbEligibilityBatch | null;
 }
 

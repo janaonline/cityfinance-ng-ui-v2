@@ -1,6 +1,6 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ExemptionRequestDetails } from '../claims-submission.models';
+import { AutoExemptionDetails, ExemptionRequestDetails } from '../claims-submission.models';
 import { ExemptionRequestCardComponent } from './exemption-request-card.component';
 
 const election: ExemptionRequestDetails = {
@@ -12,6 +12,13 @@ const accounts: ExemptionRequestDetails = {
   ground: 'Audited Financial Statement',
   details: 'Audit due',
   document: null,
+};
+
+const newUlb: AutoExemptionDetails = {
+  constitutedOn: '2025-12-13T00:00:00.000Z',
+  gazetteNumber: '462',
+  forms: ['Audited Financial Statements', 'DUR'],
+  document: { name: 'Gaz. No. 462.pdf', url: 'https://signed/gazette' },
 };
 
 describe('ExemptionRequestCardComponent', () => {
@@ -26,6 +33,12 @@ describe('ExemptionRequestCardComponent', () => {
     fixture.detectChanges();
     overlay = TestBed.inject(OverlayContainer).getContainerElement();
     return (fixture.nativeElement as HTMLElement).querySelector('button')!;
+  };
+  const createAuto = (autoExemption: Partial<AutoExemptionDetails> = {}, label?: string): HTMLButtonElement => {
+    const trigger = create([], label);
+    fixture.componentRef.setInput('autoExemption', { ...newUlb, ...autoExemption });
+    fixture.detectChanges();
+    return trigger;
   };
   const card = () => overlay.querySelector<HTMLElement>('[role="dialog"]');
   const open = (trigger: HTMLButtonElement) => {
@@ -74,6 +87,40 @@ describe('ExemptionRequestCardComponent', () => {
     expect(card()!.querySelector('h3')?.textContent?.trim()).toBe('Exemption requests from the State');
     expect(card()!.querySelectorAll('dl').length).toBe(2);
     expect(cellTexts().slice(3)).toEqual(['Audited Financial Statement', 'Audit due', 'No document attached']);
+  });
+
+  it("opens a new ULB's automatic exemption: the reason, the forms and the gazette, view only", () => {
+    const trigger = createAuto();
+    expect(trigger.getAttribute('aria-label')).toBe('View why Pakyong is automatically exempt');
+    open(trigger);
+
+    expect(card()!.querySelector('h3')?.textContent?.trim()).toBe('Auto exemption');
+    expect(Array.from(card()!.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual([
+      'Reason',
+      'Exempt from',
+      'Gazette no.',
+      'Document',
+    ]);
+    expect(cellTexts()).toEqual([
+      'New ULB, constituted on 13 Dec 2025',
+      'Audited Financial Statements, DUR',
+      '462',
+      'Gaz. No. 462.pdf (opens in a new tab)',
+    ]);
+    const link = card()!.querySelector('a')!;
+    expect([link.href, link.target]).toEqual(['https://signed/gazette', '_blank']);
+    // Close is the only button: nothing here approves or removes the exemption.
+    expect(Array.from(card()!.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
+  });
+
+  it('says what is missing from an automatic exemption, and uses the given text as its trigger', () => {
+    const trigger = createAuto({ constitutedOn: null, gazetteNumber: null, document: null }, 'Auto Exempted');
+    expect(trigger.textContent?.trim()).toBe('Auto Exempted');
+    expect(trigger.getAttribute('aria-label')).toBe('Auto Exempted: view why Pakyong is automatically exempt');
+    open(trigger);
+
+    const [reason, , gazette, file] = cellTexts();
+    expect([reason, gazette, file]).toEqual(['New ULB', 'Not recorded', 'No document attached']);
   });
 
   it('keeps keyboard focus inside a card with no document, and closes from its Close button', async () => {

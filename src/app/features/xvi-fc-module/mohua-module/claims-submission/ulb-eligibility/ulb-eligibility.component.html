@@ -446,6 +446,12 @@
                         [ulbName]="row.name"
                         [requests]="[request]"
                       />
+                    } @else if (row.autoExemptCells?.[ci] && row.autoExemption) {
+                      <app-exemption-request-card
+                        [label]="conditionText(row, ci)"
+                        [ulbName]="row.name"
+                        [autoExemption]="row.autoExemption"
+                      />
                     } @else {
                       {{ conditionText(row, ci) }}
                     }
