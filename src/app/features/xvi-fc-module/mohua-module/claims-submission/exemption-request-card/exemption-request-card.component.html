@@ -39,9 +39,21 @@
     cdkTrapFocusAutoCapture
     data-cy="exemption-request-card"
   >
-    <h3 class="erc-title" [id]="titleId" tabindex="-1" cdkFocusInitial>
-      Exemption {{ requests().length > 1 ? 'requests' : 'request' }} from the State
-    </h3>
+    <div class="erc-head">
+      <h3 class="erc-title" [id]="titleId" tabindex="-1" cdkFocusInitial>
+        Exemption {{ requests().length > 1 ? 'requests' : 'request' }} from the State
+      </h3>
+      <!-- Always here: without a document link, the focus trap has nothing else to hold on to. -->
+      <button
+        type="button"
+        class="erc-icon erc-close"
+        aria-label="Close"
+        data-cy="exemption-request-close"
+        (click)="open.set(false)"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
     @for (request of requests(); track $index) {
       <dl class="erc-request">
         <dt>Ground</dt>
