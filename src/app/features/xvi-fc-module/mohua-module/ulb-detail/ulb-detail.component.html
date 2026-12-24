@@ -108,6 +108,18 @@
                     <span class="k">City</span><span class="v">{{ account.bankDetails.city }}</span>
                   </div>
                   <div>
+                    <span class="k">Address</span>
+                    <span class="v" [class.text-muted]="!account.bankDetails.address">{{ account.bankDetails.address || 'Not provided' }}</span>
+                  </div>
+                  <div>
+                    <span class="k">State</span>
+                    <span class="v" [class.text-muted]="!account.bankDetails.state">{{ account.bankDetails.state || 'Not provided' }}</span>
+                  </div>
+                  <div>
+                    <span class="k">MICR</span>
+                    <span class="v" [class.text-muted]="!account.bankDetails.micr">{{ account.bankDetails.micr || 'Not provided' }}</span>
+                  </div>
+                  <div>
                     <span class="k">Proof</span>
                     <span class="v">{{ account.proofFile.originalName }}</span>
                     @if (account.proofFile.fileUrl) {

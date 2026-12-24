@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { catchError, debounceTime, distinctUntilChanged, firstValueFrom, forkJoin, of, switchMap, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, firstValueFrom, forkJoin, of, skip, startWith, switchMap, tap, timer } from 'rxjs';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { XVIFC_LS_KEYS } from '../../../shared/years-selection/years-selection.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -478,7 +478,6 @@ export class XviFcBankAccountComponent {
           // forever regardless of what's actually uploaded.
           this.form = this.dynamicFormService.toFormGroup(fields.filter((field) => field.key !== BESPOKE_PROOF_FIELD_KEY));
           this.manualBankEntry.set(record?.ifscVerified === false);
-          this.watchIfscLookup();
 
           if (record) {
             this.existingRecord.set(record);
@@ -503,6 +502,8 @@ export class XviFcBankAccountComponent {
               { emitEvent: false },
             );
           }
+          // After the saved IFSC is in place, so re-entering the same code keeps the saved bank details.
+          this.watchIfscLookup();
           this.syncFormControlsState();
         },
         error: (error) => {
@@ -561,20 +562,24 @@ export class XviFcBankAccountComponent {
   /**
    * Looks up each valid IFSC the ULB types. Found: fills the bank details (read-only). Not in the bank
    * list (404): clears them and opens them for typing. Any change to the IFSC clears the old details first,
-   * so they can never belong to a different code.
+   * so they can never belong to a different code. Starts from the current (saved) IFSC, so setting the same
+   * code again (e.g. trim on blur) changes nothing. Each change cancels the previous wait and lookup, so a
+   * slow answer for an older code never lands beside a newer one.
    */
   private watchIfscLookup(): void {
     const control = this.form.controls['ifscCode'];
     if (!control) return;
     control.valueChanges
       .pipe(
-        debounceTime(IFSC_LOOKUP_DEBOUNCE_MS),
+        startWith(control.value as string | null),
         distinctUntilChanged(),
+        skip(1),
         tap(() => this.setBankDetails(null, false)),
         switchMap((value: string | null) => {
           if (!value || !control.valid) return of(null);
-          this.isIfscLookupLoading.set(true);
-          return this.bankAccountService.lookupIfsc(value).pipe(
+          return timer(IFSC_LOOKUP_DEBOUNCE_MS).pipe(
+            tap(() => this.isIfscLookupLoading.set(true)),
+            switchMap(() => this.bankAccountService.lookupIfsc(value)),
             tap((res) => this.setBankDetails(res.bankDetails, false)),
             catchError((error: unknown) => {
               if (error instanceof HttpErrorResponse && error.status === 404) {
