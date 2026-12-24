@@ -7,6 +7,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
+import { fakePlaces } from '../../../shared/back-navigation/back-navigation.testing';
 import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
@@ -128,16 +129,40 @@ describe('ClaimLetterDetailComponent', () => {
     }).compileComponents();
   });
 
-  it("goes Back to the State's claim letters by default", () => {
-    const host = create();
-    expect(host.querySelector('.cs-back')?.textContent).toContain('Claim Letters');
+  const backLink = (host: HTMLElement) => host.querySelector('a[data-cy="back-button"]') as HTMLAnchorElement;
+
+  it("links Back to the State's claim letters when opened directly", () => {
+    const link = backLink(create());
+    expect(link.textContent?.trim()).toBe(`Back to ${detail.state.name} Claim Letters`);
+    expect(link.getAttribute('href')).toBe('/claims-submission/s1');
   });
 
-  it('goes Back to the ULB Eligibility page, filters included, when opened from it', () => {
+  it('comes back to the page and search of the ULB list, and gives its number as its name', () => {
+    const places = fakePlaces();
+    service.getClaimLetterUlbs.and.callFake((_id, query) =>
+      of({ ...ulbs, pagination: { ...ulbs.pagination, page: query.page ?? 1, totalPages: 3 } }),
+    );
+    create();
+    fixture.componentInstance.search.set('agra');
+    fixture.componentInstance.goToPage(2);
+    expect(places.leave()).toBe(detail.number);
+    fixture.destroy();
+    service.getClaimLetterUlbs.calls.reset();
+
+    const host = create();
+    expect(service.getClaimLetterUlbs).toHaveBeenCalledOnceWith(
+      'c3',
+      jasmine.objectContaining({ search: 'agra', page: 2 }),
+    );
+    expect(fixture.componentInstance.page()).toBe(2);
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('agra');
+  });
+
+  it('links Back to the ULB Eligibility page, filters included, when opened from it and refreshed', () => {
     const url = '/xvifc/y1/claims-submission/s1/ulb-eligibility?batch=2';
     spyOn(TestBed.inject(Location), 'getState').and.returnValue({ ulbEligibilityUrl: url });
     const host = create();
-    const back = host.querySelector('a.cs-back') as HTMLAnchorElement;
+    const back = backLink(host);
     expect(back.textContent).toContain('Back to Claim Eligibility');
     expect(back.getAttribute('href')).toBe(url);
   });

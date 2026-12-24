@@ -1,7 +1,11 @@
 <div class="cs-page">
-  <a class="cs-back" [routerLink]="['om-generation']" [relativeTo]="mohuaRoute">
-    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Generate OM
-  </a>
+  <app-back-button
+    class="mb-3"
+    [parentLink]="['om-generation']"
+    [relativeTo]="mohuaRoute"
+    parentName="Generate OM"
+    [canLeave]="canGoBack"
+  />
 
   <app-om-steps [current]="issued() ? 3 : 2" />
 

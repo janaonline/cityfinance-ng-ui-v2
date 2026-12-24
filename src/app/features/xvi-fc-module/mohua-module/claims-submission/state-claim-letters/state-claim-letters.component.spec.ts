@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { fakePlaces } from '../../../shared/back-navigation/back-navigation.testing';
 import { StateClaimLetters } from '../claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission.service';
 import { StateClaimLettersComponent } from './state-claim-letters.component';
@@ -176,8 +177,16 @@ describe('StateClaimLettersComponent', () => {
     expect(cards[0].querySelector('a')?.getAttribute('aria-label')).toBe('View claim letter AP-CL-003');
   });
 
+  it("is the State's Claim Letters to a letter opened from it", () => {
+    const places = fakePlaces();
+    create();
+    expect(places.leave()).toBe('Andhra Pradesh Claim Letters');
+  });
+
   it('has a Back to Claim Letters link', () => {
-    expect(create().querySelector('.cs-back')?.textContent).toContain('Back to Claim Letters');
+    const link = create().querySelector('a[data-cy="back-button"]');
+    expect(link?.textContent).toContain('Back to Claim Letters');
+    expect(link?.getAttribute('href')).toBe('/claims-submission');
   });
 
   it('says so when the state has no claim letters yet', () => {

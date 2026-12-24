@@ -269,6 +269,11 @@ export function claimStatusLabel(status: number, label: string): string {
   return label;
 }
 
+/** A State's claim letters page, as "Back to ..." names it. */
+export function claimLettersPageName(stateName: string | undefined): string {
+  return stateName ? `${stateName} Claim Letters` : 'Claim Letters';
+}
+
 /** Badge colour for a claim letter's status: returned red, approved (5 or 7) green, otherwise amber (under review). */
 export function claimStatusBadgeClass(status: number): string {
   if (CLAIM_LETTER_APPROVED_STATUSES.includes(status) || status === CLAIM_LETTER_VERIFIED_STATUS)

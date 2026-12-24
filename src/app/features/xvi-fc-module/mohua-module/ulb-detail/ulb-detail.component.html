@@ -1,36 +1,22 @@
 <div class="ud-page">
-  <nav class="ud-crumb" aria-label="Breadcrumb" appReveal>
-    <a [routerLink]="['overview']" [relativeTo]="mohuaRoute"
-      ><i class="bi bi-grid" aria-hidden="true"></i> All States</a
-    >
-    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    <a [routerLink]="['review-state-submissions', stateId()]" [relativeTo]="mohuaRoute">{{ stateName() || 'State' }}</a>
-    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    @if (eligibilityReturn.link; as eligibilityLink) {
-      <!-- A RouterLink would still navigate on click, so going back in history is a plain button. -->
-      @if (eligibilityReturn.viaHistory) {
-        <button type="button" class="ud-crumb__back" (click)="backToEligibility()">Claim Eligibility</button>
-      } @else {
-        <a [routerLink]="eligibilityLink">Claim Eligibility</a>
-      }
-      <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    } @else if (claimLetterId) {
-      <a [routerLink]="['claims-submission', stateId(), 'letter', claimLetterId]" [relativeTo]="mohuaRoute"
-        >Claim letter</a
-      >
-      <i class="bi bi-chevron-right" aria-hidden="true"></i>
-    }
-    <span aria-current="page">{{ ulbName() || 'ULB' }}</span>
-  </nav>
+  <app-back-button [parentLink]="parentPage().link" [relativeTo]="mohuaRoute" [parentName]="parentPage().name" />
 
   @if (forms()) {
     <mat-card appearance="outlined" class="ud-head" appReveal [revealDelay]="60">
       <h1 class="ud-title">{{ ulbName() || 'ULB' }}</h1>
-      @if (ulbCode()) {
+      @if (stateName() || ulbCode()) {
         <div class="ud-meta">
-          <span
-            >Census code <b>{{ ulbCode() }}</b></span
-          >
+          @if (stateName()) {
+            <span data-cy="ulb-detail-state">{{ stateName() }}</span>
+          }
+          @if (stateName() && ulbCode()) {
+            <span aria-hidden="true">·</span>
+          }
+          @if (ulbCode()) {
+            <span
+              >Census code <b>{{ ulbCode() }}</b></span
+            >
+          }
         </div>
       }
     </mat-card>
@@ -209,26 +195,6 @@
     <div class="ud-message" role="alert">
       <p>{{ error() }}</p>
       <button mat-stroked-button type="button" (click)="load()">Try again</button>
-      @if (eligibilityReturn.link; as eligibilityLink) {
-        @if (eligibilityReturn.viaHistory) {
-          <button type="button" class="ud-link ud-crumb__back" (click)="backToEligibility()">
-            Back to Claim Eligibility
-          </button>
-        } @else {
-          <a class="ud-link" [routerLink]="eligibilityLink">Back to Claim Eligibility</a>
-        }
-      } @else if (claimLetterId) {
-        <a
-          class="ud-link"
-          [routerLink]="['claims-submission', stateId(), 'letter', claimLetterId]"
-          [relativeTo]="mohuaRoute"
-          >Back to the claim letter</a
-        >
-      } @else {
-        <a class="ud-link" [routerLink]="['review-state-submissions', stateId()]" [relativeTo]="mohuaRoute"
-          >Back to {{ stateName() || 'the state' }}</a
-        >
-      }
     </div>
   }
 </div>

@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { fakePlaces } from '../../../shared/back-navigation/back-navigation.testing';
 import { ClaimLettersStates, UlbEligibility, UlbEligibilityRow } from '../claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission.service';
 import { UlbEligibilityComponent } from './ulb-eligibility.component';
@@ -212,7 +212,7 @@ describe('UlbEligibilityComponent', () => {
     expect(text(host.querySelector('tfoot'))).toContain('Total (3 ULBs)');
   });
 
-  it("links the ULB to its forms page and hands it this page's URL for its breadcrumb", () => {
+  it("links the ULB to its forms page and hands it this page's URL for its Back link", () => {
     const host = create();
     const link = host.querySelector('.ue-name a') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toContain('review-state-submissions/s1/ulb/u1');
@@ -499,27 +499,17 @@ describe('UlbEligibilityComponent', () => {
     });
   });
 
-  it("goes Back to the State's letters when the page was opened directly", () => {
-    const host = create();
-    const back = spyOn(TestBed.inject(Location), 'back');
-    const link = host.querySelector('a.cs-back') as HTMLAnchorElement;
+  it("links Back to the State's letters when the page was opened directly", () => {
+    const link = create().querySelector('a[data-cy="back-button"]') as HTMLAnchorElement;
+    expect(link.textContent?.trim()).toBe(`Back to ${page().stateName} Claim Letters`);
     expect(link.getAttribute('href')).toContain('claims-submission/s1');
-    spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
-    link.click();
-    expect(back).not.toHaveBeenCalled();
   });
 
-  it('goes Back in history when the user came from another page of the app', () => {
-    spyOn(TestBed.inject(Router), 'getCurrentNavigation').and.returnValue({
-      previousNavigation: {},
-    } as unknown as Navigation);
-    const host = create();
-    const back = spyOn(TestBed.inject(Location), 'back');
-    const navigateByUrl = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
-    expect(host.querySelector('a.cs-back')).toBeNull();
-    (host.querySelector('button.cs-back') as HTMLButtonElement).click();
-    expect(back).toHaveBeenCalled();
-    expect(navigateByUrl).not.toHaveBeenCalled();
+  it('is "Claim Eligibility" to the pages opened from it; its filters are in the URL already', () => {
+    const places = fakePlaces();
+    create();
+    expect(places.leave()).toBe('Claim Eligibility');
+    expect(places.saved.get('ulb-eligibility')).toBeNull();
   });
 
   it('sends a filter change to the URL and goes back to page 1', () => {
@@ -1006,6 +996,33 @@ describe('UlbEligibilityComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('comes back with its filters and page for the same State, and does not name the page', fakeAsync(() => {
+      const places = fakePlaces();
+      createEmbedded();
+      fixture.componentInstance.setFilter('batch', '3');
+      fixture.componentInstance.onTextFilter('name', 'agra');
+      tick(300);
+      fixture.componentInstance.goToPage(2);
+      expect(places.leave()).toBeNull();
+      fixture.destroy();
+      service.getUlbEligibility.calls.reset();
+
+      createEmbedded();
+      tick(300);
+      expect(service.getUlbEligibility).toHaveBeenCalledOnceWith(
+        's2',
+        'y1',
+        jasmine.objectContaining({ batch: '3', name: 'agra', page: 2 }),
+      );
+      expect(fixture.componentInstance.nameText()).toBe('agra');
+
+      // Another State starts fresh.
+      fixture.componentRef.setInput('hostStateId', 's3');
+      fixture.detectChanges();
+      tick(600);
+      expect(lastQuery()).toEqual(jasmine.objectContaining({ batch: undefined, name: undefined, page: 1 }));
+    }));
+
     it('hands a State picked in its menu to the host instead of navigating', () => {
       createEmbedded();
       const picked: string[] = [];
@@ -1098,7 +1115,7 @@ describe('UlbEligibilityComponent', () => {
     it('has a section heading and Open full page, with the filters, instead of Back', () => {
       const host = createEmbedded();
       expect(host.querySelector('h1')).toBeNull();
-      expect(host.querySelector('.cs-back')).toBeNull();
+      expect(host.querySelector('[data-cy="back-button"]')).toBeNull();
       expect(text(host.querySelector('h2'))).toContain('Claim eligibility');
 
       fixture.componentInstance.setFilter('batch', '3');

@@ -2,6 +2,7 @@ import { ComponentFixture, DeferBlockBehavior, DeferBlockState, fakeAsync, TestB
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
+import { fakePlaces } from '../../shared/back-navigation/back-navigation.testing';
 import { AuthPermissionService } from '../../../../core/auth/auth-permission.service';
 import { StateClaimLetters } from '../claims-submission/claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
@@ -101,8 +102,9 @@ describe('StateDetailComponent', () => {
   let isPmuUser: boolean;
   let ulbsService: { getUlbs: jasmine.Spy };
   let navigate: jasmine.Spy;
+  let fake: ReturnType<typeof fakePlaces>;
 
-  const create = (query: Record<string, string> = {}) => {
+  const create = (query: Record<string, string> = {}, places?: Map<string, unknown>) => {
     const paramMap = convertToParamMap({ stateId: 'state-1', yearId: 'year-1' });
     const queryParamMap = convertToParamMap(query);
     TestBed.configureTestingModule({
@@ -123,6 +125,8 @@ describe('StateDetailComponent', () => {
       ],
     });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    fake = fakePlaces();
+    places?.forEach((place, key) => fake.saved.set(key, place));
     const fixture = TestBed.createComponent(StateDetailComponent);
     fixture.detectChanges();
     return fixture;
@@ -212,6 +216,36 @@ describe('StateDetailComponent', () => {
     expect(ulbsService.getUlbs).toHaveBeenCalledTimes(1);
     expect(host.querySelector('.sd-eligibility')).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("comes back to the page, search and sort of ULB-wise Progress, under the State's name", () => {
+    const left = openProgress(create()).componentInstance;
+    left.onSort({ active: 'allocation', direction: 'desc' });
+    left.searchTerm.set('aga');
+    ulbsService.getUlbs.and.returnValue(of({ ...ulbs, pagination: { ...ulbs.pagination, page: 3 } }));
+    left.onPage({ pageIndex: 2, pageSize: 15, length: 60 });
+    expect(fake.leave()).toBe('Tripura');
+    const saved = fake.saved;
+    TestBed.resetTestingModule();
+    ulbsService.getUlbs.calls.reset();
+
+    const fixture = create({ ulbView: 'progress' }, saved);
+    expect(ulbsService.getUlbs).toHaveBeenCalledOnceWith('state-1', 'year-1', {
+      page: 3,
+      limit: 15,
+      search: 'aga',
+      sortBy: 'allocation',
+      sortDir: 'desc',
+    });
+    expect(fixture.nativeElement.querySelector('input[type="search"]').value).toBe('aga');
+  });
+
+  it('links Back to the Overview when opened directly, with no breadcrumb', () => {
+    const host = create().nativeElement as HTMLElement;
+    const link = host.querySelector('a[data-cy="back-button"]');
+    expect(link?.textContent?.trim()).toBe('Back to Overview');
+    expect(link?.getAttribute('href')).toBe('/overview');
+    expect(host.querySelector('nav[aria-label="Breadcrumb"]')).toBeNull();
   });
 
   it('keeps the view in the URL, replacing the entry, so Back from a ULB returns to it', () => {

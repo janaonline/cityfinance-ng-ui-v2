@@ -13,6 +13,8 @@ import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
+import { BackButtonComponent } from '../../../shared/back-navigation/back-button.component';
+import { rememberPlace } from '../../../shared/back-navigation/back-navigation.service';
 import { readEligibilityReturn } from '../../eligibility-return.util';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
@@ -28,6 +30,7 @@ import {
   ClaimLetterUlbs,
   ExemptionRequestDetails,
   claimStatusBadgeClass,
+  claimLettersPageName,
   claimStatusLabel,
   formatReceivedOn,
   formatRupeesInCrore,
@@ -88,6 +91,11 @@ interface ClaimLetterStat {
 /** The State's five condition forms: counted on the State Forms bar, named on hover. */
 const STATE_FORMS = ['SFC Status', 'Elected Body', 'ULB-wise Allocation', 'FC Unspent', 'GTC'];
 
+interface UlbListPlace {
+  search: string;
+  page: number;
+}
+
 /** One claim letter, read-only: the State-signed document, headline figures and the ULBs it covers. */
 @Component({
   selector: 'app-mohua-claim-letter-detail',
@@ -95,6 +103,7 @@ const STATE_FORMS = ['SFC Status', 'Elected Body', 'ULB-wise Allocation', 'FC Un
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    BackButtonComponent,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
@@ -128,8 +137,16 @@ export class ClaimLetterDetailComponent implements OnInit {
 
   /** Parent (MoHUA module) route — links are built from it, so they never depend on how many URL segments this route has. */
   readonly mohuaRoute = this.route.parent;
-  /** Set when the letter was opened from the ULB Eligibility page: Back then returns there, filters included. */
-  readonly eligibilityReturn = readEligibilityReturn(this.router, this.location);
+  /** Set when the letter was opened from the ULB Eligibility page: its Back link after a refresh, filters included. */
+  readonly eligibilityUrl = readEligibilityReturn(this.router, this.location);
+  readonly parentName = computed(() =>
+    this.eligibilityUrl ? 'Claim Eligibility' : claimLettersPageName(this.letter()?.state.name),
+  );
+  /** Where the user left the ULB list, when they come back to it. */
+  private readonly place: UlbListPlace | null = rememberPlace<UlbListPlace>('claim-letter', {
+    name: () => this.letter()?.number,
+    save: () => ({ search: this.search(), page: this.page() }),
+  });
   readonly installment = CLAIMS_INSTALLMENT;
   readonly formatCrore = formatRupeesInCrore;
   readonly formatDate = formatReceivedOn;
@@ -195,8 +212,8 @@ export class ClaimLetterDetailComponent implements OnInit {
   readonly ulbs = signal<ClaimLetterUlbs | null>(null);
   readonly ulbsLoading = signal(false);
   readonly ulbsError = signal<string | null>(null);
-  readonly search = signal('');
-  readonly page = signal(1);
+  readonly search = signal(this.place?.search ?? '');
+  readonly page = signal(this.place?.page ?? 1);
 
   /** Only MoHUA acts, and only on a letter still under SO review; returned and acknowledged ones are read-only. */
   /** The SO's marks show to everyone who can open the page while the letter is under SO review; PMU reads them. */
@@ -236,10 +253,6 @@ export class ClaimLetterDetailComponent implements OnInit {
   );
 
   readonly firstRowNumber = computed(() => ((this.ulbs()?.pagination.page ?? 1) - 1) * ULBS_PAGE_SIZE + 1);
-
-  backToEligibility(): void {
-    this.location.back();
-  }
 
   ngOnInit(): void {
     this.search$

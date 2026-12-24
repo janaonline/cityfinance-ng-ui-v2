@@ -1,13 +1,13 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Params } from '@angular/router';
 import { FormGroup } from '@angular/forms';
 import { Subject, filter } from 'rxjs';
 import { DynamicFormComponent } from '../../../../shared/dynamic-form/dynamic-form.component';
 import { DynamicFormService } from '../../../../shared/dynamic-form/dynamic-form.service';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { ReviewAcknowledgmentComponent } from '../../shared/review-acknowledgment/review-acknowledgment.component';
-import { XvifcBreadcrumbComponent, XvifcBreadcrumbLink } from '../../shared/breadcrumb/breadcrumb.component';
+import { BackButtonComponent } from '../../shared/back-navigation/back-button.component';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { LoaderComponent } from '../../../../shared/components/loader/loader.component';
 import { PreLoaderComponent } from '../../../../shared/components/pre-loader/pre-loader.component';
@@ -44,7 +44,7 @@ import {
   imports: [
     DynamicFormComponent,
     ReviewAcknowledgmentComponent,
-    XvifcBreadcrumbComponent,
+    BackButtonComponent,
     LoaderComponent,
     PreLoaderComponent,
     AmountDisplayToggleComponent,
@@ -79,23 +79,16 @@ export class PmuFormReviewDetailComponent {
 
   readonly formOption = pmuFormOption(this.form);
 
-  readonly breadcrumbLinks = computed<XvifcBreadcrumbLink[]>(() => {
-    const yearId = this.moduleService.yearId();
-    if (this.viewOnly) {
-      return [
-        { label: 'All States', routerLink: ['/xvifc', yearId, 'overview'] },
-        { label: this.stateName(), routerLink: ['/xvifc', yearId, 'review-state-submissions', this.stateId] },
-        { label: this.formOption.label },
-      ];
-    }
-    return [
-      {
-        label: 'Review State Submissions',
-        routerLink: ['/xvifc', yearId, 'review-state-submissions'],
-        queryParams: { ...this.route.snapshot.queryParams, form: this.form },
-      },
-      { label: this.formOption.label },
-    ];
+  /** Where Back leads when the page before this one is not known (opened from a link, or refreshed). */
+  readonly parentPage = computed<{ link: string[]; name: string; query?: Params }>(() => {
+    const list = ['/xvifc', this.moduleService.yearId() ?? '', 'review-state-submissions'];
+    return this.viewOnly
+      ? { link: [...list, this.stateId], name: this.review()?.stateName ?? 'State' }
+      : {
+          link: list,
+          name: 'Review State Submissions',
+          query: { ...this.route.snapshot.queryParams, form: this.form },
+        };
   });
 
   readonly review = signal<PmuFormReviewData | null>(null);

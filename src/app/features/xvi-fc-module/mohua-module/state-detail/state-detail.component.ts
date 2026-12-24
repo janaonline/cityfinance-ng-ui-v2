@@ -38,6 +38,8 @@ import {
 } from '../claims-submission/claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
 import { UlbEligibilityComponent } from '../claims-submission/ulb-eligibility/ulb-eligibility.component';
+import { BackButtonComponent } from '../../shared/back-navigation/back-button.component';
+import { rememberPlace } from '../../shared/back-navigation/back-navigation.service';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { formatCrore, StateStatus } from '../overview/overview.models';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
@@ -106,11 +108,19 @@ const ULB_FORM_ICON: Record<string, string> = {
   DUR: 'bi-file-earmark-bar-graph',
 };
 
+interface UlbProgressPlace {
+  search: string;
+  page: number;
+  sortActive: UlbSortField;
+  sortDirection: 'asc' | 'desc';
+}
+
 @Component({
   selector: 'app-mohua-state-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackButtonComponent,
     MatButtonModule,
     MatButtonToggleModule,
     MatCardModule,
@@ -268,10 +278,20 @@ export class StateDetailComponent {
   readonly ulbsError = signal<string | null>(null);
   readonly exporting = signal(false);
 
-  readonly searchTerm = signal('');
-  readonly page = signal(1);
-  readonly sortActive = signal<UlbSortField>('ulbName');
-  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  /** ULB-wise Progress as the user left it, when they come back. */
+  private readonly place: UlbProgressPlace | null = rememberPlace<UlbProgressPlace>('state-detail', {
+    name: () => this.stateName(),
+    save: () => ({
+      search: this.searchTerm(),
+      page: this.page(),
+      sortActive: this.sortActive(),
+      sortDirection: this.sortDirection(),
+    }),
+  });
+  readonly searchTerm = signal(this.place?.search ?? '');
+  readonly page = signal(this.place?.page ?? 1);
+  readonly sortActive = signal<UlbSortField>(this.place?.sortActive ?? 'ulbName');
+  readonly sortDirection = signal<'asc' | 'desc'>(this.place?.sortDirection ?? 'asc');
 
   readonly pageSize = PAGE_SIZE;
   readonly ulbColumns = ULB_COLUMNS;
