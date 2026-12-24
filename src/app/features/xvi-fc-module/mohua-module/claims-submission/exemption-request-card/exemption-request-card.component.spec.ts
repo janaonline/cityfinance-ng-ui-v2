@@ -76,6 +76,26 @@ describe('ExemptionRequestCardComponent', () => {
     expect(cellTexts().slice(3)).toEqual(['Audited Financial Statement', 'Audit due', 'No document attached']);
   });
 
+  it('keeps keyboard focus inside a card with no document, and closes from its Close button', async () => {
+    const trigger = create([accounts]);
+    open(trigger);
+    await fixture.whenStable();
+    const close = card()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+
+    // Tabbing past either end lands on the trap's anchors, which send focus back in.
+    const anchors = overlay.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor');
+    expect(anchors.length).toBe(2);
+    anchors.forEach((anchor) => {
+      anchor.focus();
+      expect(document.activeElement).toBe(close);
+    });
+
+    close.click();
+    fixture.detectChanges();
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('closes on Esc and on an outside click, and gives focus back to the trigger', async () => {
     const trigger = create([election]);
 
