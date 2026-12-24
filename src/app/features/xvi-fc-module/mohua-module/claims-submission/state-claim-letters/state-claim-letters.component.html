@@ -1,7 +1,10 @@
 <div class="cs-page">
-  <a class="cs-back" [routerLink]="['claims-submission']" [relativeTo]="mohuaRoute">
-    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Claim Letters
-  </a>
+  <app-back-button
+    class="mb-3"
+    [parentLink]="['claims-submission']"
+    [relativeTo]="mohuaRoute"
+    parentName="Claim Letters"
+  />
 
   @if (loading()) {
     <app-mohua-page-loader label="Loading claim letters" />

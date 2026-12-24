@@ -5,7 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, UrlTree } from '@angular/router';
+import { BackButtonComponent } from '../../shared/back-navigation/back-button.component';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { SlbReviewComponent } from '../../state-module/ulb-submissions/slb-review/slb-review.component';
 import { ReviewFormId, SYSTEM_CHECKS_CONTENT } from '../../state-module/ulb-submissions/ulb-submissions.models';
@@ -80,13 +81,13 @@ function approvalOf(
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackButtonComponent,
     DatePipe,
     MatButtonModule,
     MatCardModule,
     MatChipsModule,
     MatExpansionModule,
     MohuaPageLoaderComponent,
-    RouterLink,
     RevealDirective,
     SlbReviewComponent,
   ],
@@ -110,14 +111,26 @@ export class UlbDetailComponent {
   /** The ULB's database id — what every per-ULB form GET takes. */
   readonly ulbId = computed(() => this.params().get('ulbId') ?? '');
 
-  /** Set when the ULB was opened from a claim letter: the breadcrumb and back link then lead back to that letter. */
+  /** Set when the ULB was opened from a claim letter: its Back link in a new tab or after a refresh. */
   readonly claimLetterId = this.route.snapshot.queryParamMap?.get('claimLetter') ?? '';
 
-  /** Set when the ULB was opened from the ULB Eligibility page: the breadcrumb then returns there, filters included. */
-  readonly eligibilityReturn = readEligibilityReturn(this.router, this.location);
+  /** Set when the ULB was opened from the ULB Eligibility page: its Back link after a refresh, filters included. */
+  private readonly eligibilityUrl = readEligibilityReturn(this.router, this.location);
 
-  /** Loaded from the State detail API; the breadcrumb falls back to a generic label until it arrives. */
+  /** Loaded from the State detail API. */
   readonly stateName = signal('');
+
+  /** Where Back leads when the page before this one is not known. */
+  readonly parentPage = computed<{ link: UrlTree | string[]; name: string; query?: Params }>(() => {
+    if (this.eligibilityUrl) return { link: this.eligibilityUrl, name: 'Claim Eligibility' };
+    return this.claimLetterId
+      ? {
+          link: ['claims-submission', this.stateId(), 'letter', this.claimLetterId],
+          query: { tab: 'ulbs' },
+          name: 'Claim Letter',
+        }
+      : { link: ['review-state-submissions', this.stateId()], name: this.stateName() || 'State' };
+  });
   readonly forms = signal<UlbFormsData | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -337,10 +350,6 @@ export class UlbDetailComponent {
     this.load();
     this.loadStateName();
     this.loadUlbName();
-  }
-
-  backToEligibility(): void {
-    this.location.back();
   }
 
   load(): void {
