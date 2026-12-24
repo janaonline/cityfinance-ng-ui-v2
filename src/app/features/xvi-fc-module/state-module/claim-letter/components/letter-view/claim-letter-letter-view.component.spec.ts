@@ -117,6 +117,47 @@ describe('ClaimLetterLetterViewComponent', () => {
     expect(el.textContent).not.toContain('dated');
   });
 
+  it('draws two blank dropdowns inside one sentence (row A a) and saves each on change', () => {
+    const el = render({ eligible: 1, ineligible: 0 });
+    const doc = documentWith({ eligible: 1, ineligible: 0 });
+    doc.letter.compliance[0].status = [
+      {
+        runs: [
+          { text: 'a) GTC of the ' },
+          { text: '<1st/2nd>', placeholder: true, field: 'gtcInstallment' },
+          { text: ' installment of FY ' },
+          { text: '<YYYY-YY>', placeholder: true, field: 'gtcYear' },
+          { text: ' submitted by the State.' },
+        ],
+      },
+    ];
+    const controls = { gtcInstallment: new FormControl(''), gtcYear: new FormControl('') };
+    const select = { formFieldType: 'select', required: true };
+    const committed: string[] = [];
+    fixture.componentInstance.fieldCommitted.subscribe((key) => committed.push(key));
+    fixture.componentRef.setInput('document', doc);
+    fixture.componentRef.setInput('editor', {
+      controls,
+      fields: {
+        gtcInstallment: { ...select, key: 'gtcInstallment', label: 'Installment', options: ['1st', '2nd'] },
+        gtcYear: { ...select, key: 'gtcYear', label: 'Financial year', options: ['2022-23', '2025-26'] },
+      },
+    });
+    fixture.detectChanges();
+
+    const boxes = Array.from(el.querySelectorAll<HTMLSelectElement>('.cl-compliance select'));
+    expect(boxes.map((box) => [box.value, box.multiple])).toEqual([
+      ['', false],
+      ['', false],
+    ]);
+    expect(Array.from(boxes[0].options).map((o) => o.value)).toEqual(['', '1st', '2nd']);
+
+    boxes[1].value = '2022-23';
+    boxes[1].dispatchEvent(new Event('change'));
+    expect(controls.gtcYear.value).toBe('2022-23');
+    expect(committed).toEqual(['gtcYear']);
+  });
+
   it('draws an inline box for each slot that has an editor control, and keeps the rest as text', () => {
     const el = render({ eligible: 1, ineligible: 0 });
     const committed: string[] = [];
