@@ -1,6 +1,16 @@
 import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -9,12 +19,23 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  Subject,
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  forkJoin,
+  map,
+  switchMap,
+} from 'rxjs';
 import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { BackButtonComponent } from '../../../shared/back-navigation/back-button.component';
 import { rememberPlace } from '../../../shared/back-navigation/back-navigation.service';
+import { NearEndDirective } from '../../../shared/near-end/near-end.directive';
 import { readEligibilityReturn } from '../../eligibility-return.util';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
@@ -71,7 +92,9 @@ const RETURN_ERROR = 'Could not return the claim letter. Please try again.';
 const DECIDE_ERROR = 'Could not save the decision for this ULB. Please try again.';
 const LOAD_ERROR = 'Could not load this claim letter. Please try again.';
 const ULBS_LOAD_ERROR = 'Could not load the ULBs. Please try again.';
-const ULBS_PAGE_SIZE = 20;
+const ULBS_PER_LOAD = 50;
+/** The most the API gives per request. A multiple of `ULBS_PER_LOAD`, so loading can go on from there. */
+const ULBS_PER_REQUEST_MAX = 100;
 const SEARCH_DEBOUNCE_MS = 300;
 
 /**
@@ -93,8 +116,12 @@ const STATE_FORMS = ['SFC Status', 'Elected Body', 'ULB-wise Allocation', 'FC Un
 
 interface UlbListPlace {
   search: string;
-  page: number;
+  /** How many ULBs were loaded: the list opens with as many, so the one the user left is there. */
+  rows: number;
 }
+
+/** The list from its start with this many ULBs, or the ones after those shown. */
+type UlbRequest = { rows: number } | 'next';
 
 /** One claim letter, read-only: the State-signed document, headline figures and the ULBs it covers. */
 @Component({
@@ -104,6 +131,7 @@ interface UlbListPlace {
   imports: [
     RouterLink,
     BackButtonComponent,
+    NearEndDirective,
     MatButtonModule,
     MatCardModule,
     MatFormFieldModule,
@@ -134,6 +162,9 @@ export class ClaimLetterDetailComponent implements OnInit {
   /** The OM page is a MoHUA route (any MoHUA user may read it); PMU sees only the letter's OM status. */
   readonly canOpenOm = this.isMohua;
   private readonly search$ = new Subject<string>();
+  /** Every load of the ULB list; a newer one cancels the one before. */
+  private readonly ulbRequest$ = new Subject<UlbRequest>();
+  private readonly ulbsTop = viewChild<ElementRef<HTMLElement>>('ulbsTop');
 
   /** Parent (MoHUA module) route — links are built from it, so they never depend on how many URL segments this route has. */
   readonly mohuaRoute = this.route.parent;
@@ -145,7 +176,7 @@ export class ClaimLetterDetailComponent implements OnInit {
   /** Where the user left the ULB list, when they come back to it. */
   private readonly place: UlbListPlace | null = rememberPlace<UlbListPlace>('claim-letter', {
     name: () => this.letter()?.number,
-    save: () => ({ search: this.search(), page: this.page() }),
+    save: () => ({ search: this.search(), rows: this.ulbRows() }),
   });
   readonly installment = CLAIMS_INSTALLMENT;
   readonly formatCrore = formatRupeesInCrore;
@@ -212,8 +243,14 @@ export class ClaimLetterDetailComponent implements OnInit {
   readonly ulbs = signal<ClaimLetterUlbs | null>(null);
   readonly ulbsLoading = signal(false);
   readonly ulbsError = signal<string | null>(null);
+  /** The next ULBs could not be loaded; the ones shown stay. */
+  readonly moreUlbsFailed = signal(false);
   readonly search = signal(this.place?.search ?? '');
-  readonly page = signal(this.place?.page ?? 1);
+  readonly ulbsPerLoad = ULBS_PER_LOAD;
+  readonly canLoadMoreUlbs = computed(() => {
+    const ulbs = this.ulbs();
+    return !!ulbs && ulbs.items.length < ulbs.pagination.total && !this.ulbsLoading() && !this.moreUlbsFailed();
+  });
 
   /** Only MoHUA acts, and only on a letter still under SO review; returned and acknowledged ones are read-only. */
   /** The SO's marks show to everyone who can open the page while the letter is under SO review; PMU reads them. */
@@ -237,7 +274,7 @@ export class ClaimLetterDetailComponent implements OnInit {
   /** The ULB whose mark is being saved; its icons show a spinner meanwhile. */
   readonly decidingUlbId = signal<string | null>(null);
 
-  /** ULBs marked for return across all pages: Approve is blocked while any is. */
+  /** ULBs marked for return in the whole letter, loaded here or not: Approve is blocked while any is. */
   readonly returnedUlbCount = computed(() => this.letter()?.returnedUlbCount ?? 0);
   readonly busy = computed(() => this.approving() || this.returning() || this.decidingUlbId() !== null);
 
@@ -252,21 +289,30 @@ export class ClaimLetterDetailComponent implements OnInit {
       ),
   );
 
-  readonly firstRowNumber = computed(() => ((this.ulbs()?.pagination.page ?? 1) - 1) * ULBS_PAGE_SIZE + 1);
-
   ngOnInit(): void {
     this.search$
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((term) => {
         this.search.set(term);
-        this.page.set(1);
-        this.loadUlbs();
+        // The search box stays in view far down the list, but new results start at its top.
+        this.ulbsTop()?.nativeElement.scrollIntoView({ block: 'nearest' });
+        this.ulbRequest$.next({ rows: ULBS_PER_LOAD });
+      });
+    this.ulbRequest$
+      .pipe(
+        switchMap((request) => this.requestUlbs(request)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((ulbs) => {
+        this.ulbs.set(ulbs);
+        this.ulbsLoading.set(false);
       });
     this.load();
   }
 
   load(): void {
-    this.loading.set(true);
+    // A letter already shown stays while it is loaded again (after a conflict), and with it the user's place in the list.
+    this.loading.set(!this.letter() || !!this.error());
     this.error.set(null);
     this.service
       .getClaimLetter(this.claimLetterId)
@@ -427,7 +473,7 @@ export class ClaimLetterDetailComponent implements OnInit {
       });
   }
 
-  /** Puts the saved mark on its row and keeps the letter's all-pages counts in step, without reloading. The row count
+  /** Puts the saved mark on its row and keeps the whole letter's counts in step, without reloading. The row count
    *  drives the return dialog's warning about the State's other letters, so it follows marking, editing and clearing. */
   private applyDecision(row: ClaimLetterUlbRow, soDecision: ClaimLetterSoDecision | null): void {
     const ulbs = this.ulbs();
@@ -477,27 +523,55 @@ export class ClaimLetterDetailComponent implements OnInit {
     this.search$.next(term.trim());
   }
 
-  goToPage(page: number): void {
-    this.page.set(page);
-    this.loadUlbs();
+  /** Loads the list again from its start, with as many ULBs as it shows now, so the user keeps their place in it. */
+  loadUlbs(): void {
+    this.ulbRequest$.next({ rows: Math.max(this.ulbRows(), ULBS_PER_LOAD) });
   }
 
-  loadUlbs(): void {
+  /** Adds the next ULBs below the ones shown. */
+  loadMoreUlbs(): void {
+    this.ulbRequest$.next('next');
+  }
+
+  private ulbRows(): number {
+    return this.ulbs()?.items.length ?? this.place?.rows ?? 0;
+  }
+
+  private requestUlbs(request: UlbRequest): Observable<ClaimLetterUlbs> {
+    const isNext = request === 'next';
     this.ulbsLoading.set(true);
     this.ulbsError.set(null);
-    this.service
-      .getClaimLetterUlbs(this.claimLetterId, { search: this.search(), page: this.page(), limit: ULBS_PAGE_SIZE })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (ulbs) => {
-          this.ulbs.set(ulbs);
-          this.page.set(ulbs.pagination.page);
-          this.ulbsLoading.set(false);
-        },
-        error: () => {
-          this.ulbsError.set(ULBS_LOAD_ERROR);
-          this.ulbsLoading.set(false);
-        },
-      });
+    this.moreUlbsFailed.set(false);
+    return (isNext ? this.nextUlbs() : this.firstUlbs(request.rows)).pipe(
+      catchError(() => {
+        if (isNext) this.moreUlbsFailed.set(true);
+        else this.ulbsError.set(ULBS_LOAD_ERROR);
+        this.ulbsLoading.set(false);
+        return EMPTY;
+      }),
+    );
+  }
+
+  private firstUlbs(rows: number): Observable<ClaimLetterUlbs> {
+    const limit = rows > ULBS_PER_LOAD ? ULBS_PER_REQUEST_MAX : ULBS_PER_LOAD;
+    const pages = Array.from({ length: Math.ceil(rows / limit) }, (_, i) => this.ulbPage(i + 1, limit));
+    return forkJoin(pages).pipe(
+      map((loaded) => ({
+        ...loaded[0],
+        // Past the end the API gives its last page again. That happens when `rows` is from an older, longer search.
+        items: loaded.filter((page, i) => page.pagination.page === i + 1).flatMap((page) => page.items),
+      })),
+    );
+  }
+
+  private nextUlbs(): Observable<ClaimLetterUlbs> {
+    // Added to the list as it is when they arrive: a ULB may have been marked meanwhile.
+    return this.ulbPage(this.ulbRows() / ULBS_PER_LOAD + 1, ULBS_PER_LOAD).pipe(
+      map((page) => ({ ...page, items: [...(this.ulbs()?.items ?? []), ...page.items] })),
+    );
+  }
+
+  private ulbPage(page: number, limit: number): Observable<ClaimLetterUlbs> {
+    return this.service.getClaimLetterUlbs(this.claimLetterId, { search: this.search(), page, limit });
   }
 }

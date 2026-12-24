@@ -219,7 +219,7 @@
 
       <!-- The ULBs in this letter. -->
       <mat-card appearance="outlined" class="cs-panel cl-ulbs" aria-labelledby="cl-ulbs-heading">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <div #ulbsTop class="d-flex flex-wrap align-items-center gap-2 mb-2">
           <span class="cs-icon" aria-hidden="true"><i class="bi bi-buildings"></i></span>
           <div class="flex-grow-1">
             <h2 id="cl-ulbs-heading" class="fs-6 fw-bold mb-0">ULBs in this claim letter</h2>
@@ -244,7 +244,7 @@
           }
         </div>
 
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <div class="cl-ulbs__bar d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
           <mat-form-field class="cs-search" appearance="outline" subscriptSizing="dynamic">
             <i class="bi bi-search" matPrefix aria-hidden="true"></i>
             <input
@@ -325,13 +325,13 @@
                 <tbody>
                   @for (row of u.items; track row.ulbId; let i = $index) {
                     <tr
-                      class="cs-row-in"
+                      [class.cs-row-in]="i < ulbsPerLoad"
                       [class.cl-row--returned]="isReturnedRow(row)"
                       [class.cs-edge--red]="isReturnedRow(row)"
                       [class.table-danger]="isReturnedRow(row)"
                       [style.--i]="i"
                     >
-                      <td class="text-body-secondary">{{ firstRowNumber() + i }}</td>
+                      <td class="text-body-secondary">{{ i + 1 }}</td>
                       <td class="fw-semibold">
                         <a
                           class="cl-ulb-link d-inline-flex align-items-center gap-2 text-reset text-decoration-none"
@@ -447,33 +447,21 @@
               </table>
             </div>
 
-            @if (u.pagination.totalPages > 1) {
-              <nav
-                class="cl-pager d-flex align-items-center justify-content-end gap-2 mt-2 small"
-                aria-label="ULB pages"
-              >
-                <button
-                  mat-stroked-button
-                  type="button"
-                  class="cs-view-btn"
-                  [disabled]="u.pagination.page <= 1"
-                  (click)="goToPage(u.pagination.page - 1)"
-                >
-                  <i class="bi bi-chevron-left" aria-hidden="true"></i> Previous
-                </button>
-                <span class="text-body-secondary"
-                  >Page {{ u.pagination.page }} of {{ u.pagination.totalPages }} · {{ u.pagination.total }} ULBs</span
-                >
-                <button
-                  mat-stroked-button
-                  type="button"
-                  class="cs-view-btn"
-                  [disabled]="u.pagination.page >= u.pagination.totalPages"
-                  (click)="goToPage(u.pagination.page + 1)"
-                >
-                  Next <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                </button>
-              </nav>
+            @if (u.items.length) {
+              <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small text-body-secondary">
+                <span role="status">Showing {{ u.items.length }} of {{ u.pagination.total }} ULBs</span>
+                @if (ulbsLoading()) {
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                } @else if (moreUlbsFailed()) {
+                  <span class="text-danger" role="alert">Could not load more ULBs.</span>
+                  <button mat-stroked-button type="button" class="cs-view-btn" (click)="loadMoreUlbs()">
+                    Try again
+                  </button>
+                }
+              </div>
+            }
+            @if (canLoadMoreUlbs()) {
+              <div (appNearEnd)="loadMoreUlbs()"></div>
             }
           } @else if (ulbsLoading()) {
             <app-mohua-page-loader label="Loading ULBs" />

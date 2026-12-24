@@ -23,6 +23,29 @@
   white-space: pre-line;
 }
 
+// Keeps the bar's z-index inside the card, so the side menu still opens over it on a small screen.
+.cl-ulbs {
+  isolation: isolate;
+}
+
+// Stays at the top of the page's scrolling pane while the list passes under it, so it needs the pane's own background.
+.cl-ulbs__bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: var(--color-primary-accent);
+}
+
+// A link or button reached with the keyboard scrolls clear of the bar, which wraps to two lines on a small screen.
+// ng-deep: the exemption card's button is in a component of its own.
+.cl-ulbs tbody ::ng-deep :is(a, button) {
+  scroll-margin-top: 64px;
+
+  @media (max-width: 767.98px) {
+    scroll-margin-top: 104px;
+  }
+}
+
 .cl-ulb-link:hover span:last-child {
   text-decoration: underline;
 }
