@@ -51,8 +51,22 @@ $muted: #5b6b73;
   font-size: 0.8rem;
 }
 
+.erc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.erc-close {
+  flex-shrink: 0;
+  margin-right: -6px;
+  color: $muted;
+}
+
 .erc-title {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.05em;
