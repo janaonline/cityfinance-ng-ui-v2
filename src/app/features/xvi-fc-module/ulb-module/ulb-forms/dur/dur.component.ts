@@ -177,6 +177,14 @@ const MANUAL_REVIEW_SUPPORT_EMAIL = '16fc.grant@cityfinance.in';
 const MAX_PASSED_REPLACEMENTS = 0;
 /** Returned by the State (4), MoHUA (6) or the SO (16): a passed file from before the return is replaceable freely. */
 const DUR_RETURNED_STATUS_IDS = new Set([4, 6, 16]);
+
+type DurDecision = { status: 'APPROVED' | 'RETURNED'; note: string | null };
+
+/** DUR is decided as a whole. Only a State return marks stateDecision RETURNED; a MoHUA or SO return
+ *  leaves it APPROVED, so the form's status decides whether its documents count as returned. */
+export function durEffectiveDecision(statusId: number, stateDecision: DurDecision | null): DurDecision | null {
+  return DUR_RETURNED_STATUS_IDS.has(statusId) ? { status: 'RETURNED', note: null } : stateDecision;
+}
 const PROCESSING_POLL_TIMEOUT_MS = 20 * 60 * 1000;
 
 function unwrap<T>(response: unknown): T {
@@ -231,6 +239,7 @@ export class DurComponent implements OnInit, OnDestroy {
   readonly currentFormStatusLabel = signal<string>('Not Started');
   readonly stateDecision = signal<{ status: 'APPROVED' | 'RETURNED'; note: string | null } | null>(null);
   readonly mohuaDecision = signal<{ status: 'APPROVED' | 'RETURNED'; note: string | null } | null>(null);
+  readonly effectiveDecision = computed(() => durEffectiveDecision(this.currentFormStatusId(), this.stateDecision()));
   readonly ulbDetails = signal<UlbDetails | null>(this.loadUlbDetails());
 
   readonly actionGates = signal<readonly ActionGate[]>([]);
@@ -325,10 +334,10 @@ export class DurComponent implements OnInit, OnDestroy {
     return docs.some((d) => d.status === 'processing' && !this.isProcessingTimedOut(d));
   }
 
-  /** True for a passed document sitting on a form STATE has returned — the same condition that
+  /** True for a passed document sitting on a returned form — the same condition that
    *  makes resolveDocumentActions() offer "Re-upload" instead of "Delete" (see toRuntimeState). */
   needsReupload(doc: DurDocument): boolean {
-    return doc.status === 'passed' && this.stateDecision()?.status === 'RETURNED';
+    return doc.status === 'passed' && this.effectiveDecision()?.status === 'RETURNED';
   }
 
   toRuntimeState(doc: DurDocument): DocumentRuntimeState {
@@ -349,7 +358,7 @@ export class DurComponent implements OnInit, OnDestroy {
       // onto every document here is what makes the shared resolveDocumentActions() offer
       // "Re-upload" on a RETURNED form instead of "Delete" (its per-document-undecided fallback —
       // onDocAction() treats that "Delete" the same as "Re-upload" since DUR always needs a file).
-      latestDecision: this.stateDecision(),
+      latestDecision: this.effectiveDecision(),
       isStale: false,
       manualReviewReturned: doc.manualReviewDecision?.status === 'RETURNED',
       isAwaitingManualReview: this.isAwaitingManualReview(doc),
