@@ -68,7 +68,8 @@ export class PropertyTaxReportComponent implements OnInit {
   /** The filters the table and the download currently use. */
   readonly applied = signal<PropertyTaxReportFilters>(NO_FILTERS);
   readonly summary = signal<PropertyTaxSummary | null>(null);
-  readonly loading = signal(false);
+  /** True from the start: the first load (filter options, then the report) can take a few seconds. */
+  readonly loading = signal(true);
   readonly error = signal('');
   readonly ulbs = signal<Record<string, StateUlbs>>({});
   readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -139,6 +140,7 @@ export class PropertyTaxReportComponent implements OnInit {
     const user = this.authService.getCurrentUserSnapshot();
     const role = reportRole(user);
     if (!role || !isReportAvailable(user)) {
+      this.loading.set(false);
       this.blockedMessage.set(
         role === 'STATE'
           ? 'The Property Tax report is not available for your state yet.'
@@ -153,6 +155,7 @@ export class PropertyTaxReportComponent implements OnInit {
       this.options.set(await firstValueFrom(this.reports.getFilterOptions()));
     } catch (error) {
       console.error('Property Tax report filter options could not be loaded:', error);
+      this.loading.set(false);
       this.blockedMessage.set('The report could not be loaded. Please refresh the page or try again later.');
       return;
     }

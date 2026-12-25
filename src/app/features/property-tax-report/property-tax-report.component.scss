@@ -129,6 +129,11 @@
   }
 }
 
+.ptr-download-status {
+  font-size: 12px;
+  color: var(--ptr-muted);
+}
+
 .ptr-crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -174,6 +179,76 @@
 .ptr-status {
   padding: 24px 0;
   color: var(--ptr-muted);
+
+  &--loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 48px 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ptr-blue);
+  }
+}
+
+.ptr-spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: middle;
+  animation: ptr-spin 0.8s linear infinite;
+
+  &--small {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+    margin-right: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 2.4s;
+  }
+}
+
+@keyframes ptr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Table, with a loader over it while a new run loads (the old figures stay underneath, dimmed). */
+.ptr-results {
+  position: relative;
+}
+
+.ptr-updating {
+  position: absolute;
+  inset: 0;
+  z-index: 5; // above the sticky header and columns
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 96px;
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 8px;
+  cursor: progress;
+
+  &__box {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 22px;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 4px 16px rgba(16, 40, 80, 0.15);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ptr-blue);
+  }
 }
 
 /* Table */
