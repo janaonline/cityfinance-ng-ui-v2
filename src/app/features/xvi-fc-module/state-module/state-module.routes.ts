@@ -18,6 +18,11 @@ export const ACTIVE_STATE_CHILD_ROUTES: Routes = [
     loadComponent: () => import('../../dalgo/dalgo.component').then((m) => m.DalgoComponent),
   },
   {
+    path: 'report',
+    loadComponent: () =>
+      import('../../property-tax-report/property-tax-report.component').then((m) => m.PropertyTaxReportComponent),
+  },
+  {
     path: 'dashboard',
     loadComponent: () => import('./state-dashboard/state-dashboard.component').then((m) => m.StateDashboardComponent),
   },

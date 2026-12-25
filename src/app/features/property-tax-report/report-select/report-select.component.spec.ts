@@ -1,15 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { DalgoSelectComponent } from './dalgo-select.component';
+import { ReportSelectComponent } from './report-select.component';
 
-describe('DalgoSelectComponent', () => {
-  let fixture: ComponentFixture<DalgoSelectComponent>;
-  let component: DalgoSelectComponent;
+describe('ReportSelectComponent', () => {
+  let fixture: ComponentFixture<ReportSelectComponent>;
+  let component: ReportSelectComponent;
   let emitted: string[][];
 
   function create(inputs: { options?: string[]; multiple?: boolean; value?: string[]; disabled?: boolean }): void {
-    TestBed.configureTestingModule({ imports: [DalgoSelectComponent] });
-    fixture = TestBed.createComponent(DalgoSelectComponent);
+    TestBed.configureTestingModule({ imports: [ReportSelectComponent] });
+    fixture = TestBed.createComponent(ReportSelectComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('options', inputs.options ?? ['Andhra Pradesh', 'Kerala', 'Telangana']);
     fixture.componentRef.setInput('multiple', inputs.multiple ?? false);
@@ -22,14 +22,22 @@ describe('DalgoSelectComponent', () => {
 
   const triggerText = () => (fixture.nativeElement.querySelector('.ds-trigger') as HTMLElement).textContent!.trim();
 
-  it('shows "N options" when nothing is picked, like Dalgo', () => {
+  it('shows the placeholder text when nothing is picked, else "N options"', () => {
     create({});
     expect(triggerText()).toBe('3 options');
+
+    fixture.componentRef.setInput('placeholderText', 'All States');
+    fixture.detectChanges();
+    expect(triggerText()).toBe('All States');
   });
 
-  it('shows a "+ N ..." tag for a multi-select with picks, and the value for a single select', () => {
+  it('shows the pick, or how many are picked, for a multi-select, and the value for a single select', () => {
     create({ multiple: true, value: ['Kerala', 'Telangana'] });
-    expect(triggerText()).toBe('+ 2 ...');
+    expect(triggerText()).toBe('2 selected');
+
+    fixture.componentRef.setInput('value', ['Kerala']);
+    fixture.detectChanges();
+    expect(triggerText()).toBe('Kerala');
 
     fixture.componentRef.setInput('multiple', false);
     fixture.componentRef.setInput('value', ['Kerala']);

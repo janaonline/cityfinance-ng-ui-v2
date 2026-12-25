@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Login_Logout } from '../../core/util/logout.util';
 import { SideBarModel } from '../../shared/components/side-menu';
 import { filterDataHubItem } from '../dalgo/dalgo-menu.util';
+import { addReportItem } from '../property-tax-report/property-tax-report.access';
 import { XviFcSideMenuApiService } from './xvi-fc-side-menu.service';
 import { ROLES, Roles, XVIFC_LANDING_ROUTE, XvifcYearId } from './xvi-fc-side-menu.config';
 
@@ -202,10 +203,8 @@ export class XvifcModuleService {
     this.isSideMenuLoading.set(true);
 
     try {
-      const menu = filterDataHubItem(
-        await this.buildSideMenuItems(context),
-        this.authService.getCurrentUserSnapshot(),
-      );
+      const user = this.authService.getCurrentUserSnapshot();
+      const menu = addReportItem(filterDataHubItem(await this.buildSideMenuItems(context), user), user);
       this.sideMenuModel.set({
         ...menu,
         bottomModel: [
