@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/services/auth.service';
 import { PropertyTaxReportComponent } from './property-tax-report.component';
@@ -87,6 +87,54 @@ describe('PropertyTaxReportComponent', () => {
         },
       ],
     });
+  });
+
+  it('shows a loading message from the first moment, before the filter options arrive', () => {
+    const pending = new Subject<typeof OPTIONS>();
+    reports.getFilterOptions.and.returnValue(pending);
+    fixture = TestBed.createComponent(PropertyTaxReportComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    expect(component.loading()).toBeTrue();
+    expect(text()).toContain('Loading the report…');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.ptr-spinner')).not.toBeNull();
+  });
+
+  it('shows an "Updating the report…" loader over the table while a filtered run loads', async () => {
+    await create();
+    const pending = new Subject<PropertyTaxSummary>();
+    reports.getSummary.and.returnValue(pending);
+    component.setStates(['Kerala']);
+    const running = component.run();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.ptr-updating')?.textContent).toContain('Updating the report…');
+    expect(root.querySelector('.ptr-table')).not.toBeNull(); // the old figures stay underneath
+    pending.next(KERALA);
+    pending.complete();
+    await running;
+    fixture.detectChanges();
+    expect(root.querySelector('.ptr-updating')).toBeNull();
+  });
+
+  it('shows a spinner and a note on Download Report while the Excel is prepared', async () => {
+    await create();
+    let finish!: () => void;
+    reports.download.and.returnValue(new Promise<void>((resolve) => (finish = resolve)));
+    const downloading = component.download();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const button = root.querySelector<HTMLButtonElement>('.ptr-btn--download')!;
+    expect(button.disabled).toBeTrue();
+    expect(button.querySelector('.ptr-spinner')).not.toBeNull();
+    expect(button.textContent).toContain('Preparing report…');
+    expect(root.querySelector('.ptr-download-status')?.textContent).toContain('Building the Excel');
+    finish();
+    await downloading;
+    fixture.detectChanges();
+    expect(button.querySelector('.ptr-spinner')).toBeNull();
+    expect(button.textContent!.trim()).toBe('Download Report');
+    expect(root.querySelector('.ptr-download-status')).toBeNull();
   });
 
   it('shows every state with an All India total for MoHUA', async () => {
