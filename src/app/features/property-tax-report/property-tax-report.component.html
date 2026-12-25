@@ -70,11 +70,11 @@
       <div class="ptr-head__actions">
         <button
           type="button"
-          class="ptr-btn ptr-btn--download"
+          class="ptr-btn ptr-btn--primary ptr-btn--download"
           [disabled]="downloading() || loading() || !summary()"
           (click)="download()"
         >
-          {{ downloading() ? 'Preparing Excel…' : 'Download Excel' }}
+          {{ downloading() ? 'Preparing report…' : 'Download Report' }}
         </button>
         @if (downloadError()) {
           <span class="ptr-error" role="alert">{{ downloadError() }}</span>
