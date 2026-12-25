@@ -52,8 +52,12 @@
 
     <h2 class="om-title">{{ c.title }}</h2>
 
-    <ng-container *ngTemplateOutlet="paragraphTpl; context: { $implicit: c.subject, extraClass: 'om-justify' }"></ng-container>
-    <ng-container *ngTemplateOutlet="paragraphTpl; context: { $implicit: c.intro, extraClass: 'om-justify' }"></ng-container>
+    <ng-container
+      *ngTemplateOutlet="paragraphTpl; context: { $implicit: c.subject, extraClass: 'om-justify' }"
+    ></ng-container>
+    <ng-container
+      *ngTemplateOutlet="paragraphTpl; context: { $implicit: c.intro, extraClass: 'om-justify' }"
+    ></ng-container>
 
     <div class="table-responsive">
       <table class="om-table om-compliance">
@@ -120,7 +124,9 @@
 
     <div class="om-addressee">
       @for (paragraph of c.addressee; track $index) {
-        <ng-container *ngTemplateOutlet="paragraphTpl; context: { $implicit: paragraph, extraClass: 'om-tight' }"></ng-container>
+        <ng-container
+          *ngTemplateOutlet="paragraphTpl; context: { $implicit: paragraph, extraClass: 'om-tight' }"
+        ></ng-container>
       }
     </div>
   </section>

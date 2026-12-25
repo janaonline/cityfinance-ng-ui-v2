@@ -1,164 +1,275 @@
+@use '../../../styles/cf-theme' as cf;
+
+// Card accents on the sign-in page's palette: navy and orange for platform modules, teal for
+// Finance Commission ones.
 $accent-colors: (
-  'green': #1f6b3f,
-  'blue': #2554c7,
-  'orange': #c2571c,
-  'gray': #4b5563,
-  'indigo': #372f8f,
+  'teal': cf.$fc-teal,
+  'green': #1b6b3a,
+  'blue': cf.$navy,
+  'orange': cf.$orange,
+  'purple': #4f46a5,
+  'gray': #8a97a8,
 );
 
 .landing {
-  padding: 24px;
-  background: #eef1ee;
   min-height: 100%;
+  background: cf.$wash;
+  color: cf.$ink;
+  font-family: cf.$sans;
+  -webkit-font-smoothing: antialiased;
 }
 
-.role-card {
+// ─── Greeting band (same navy as the sign-in hero) ──────────────────────────
+
+.landing__greeting {
+  @include cf.hero-band;
+
+  padding: 48px 16px 56px;
+}
+
+.landing__greeting-in {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.landing__title {
+  margin: 0 0 10px;
+  font-family: cf.$serif;
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: #fff;
+  text-wrap: balance;
+}
+
+.landing__subtitle {
+  margin: 0;
+  max-width: 56ch;
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: #cfdcec;
+}
+
+.landing__role {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+// ─── Module buckets ──────────────────────────────────────────────────────────
+
+.landing__column {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 48px 16px 72px;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  border-top: 4px solid transparent !important;
-  border-radius: 12px !important;
-  padding: 20px;
+  gap: 48px;
+}
+
+.bucket__title {
+  margin: 0 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: cf.$navy;
+}
+
+.bucket__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+
+  @media (max-width: 960px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 600px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 28px 24px 22px;
+  background: #fff;
+  border: 1px solid cf.$line;
+  border-top: 3px solid transparent;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(15, 27, 45, 0.06),
+    0 8px 24px -12px rgba(15, 27, 45, 0.12);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
 
   @each $name, $color in $accent-colors {
     &--#{$name} {
-      border-top-color: $color !important;
+      border-top-color: $color;
 
-      .role-card__icon {
+      .card__icon {
         background: rgba($color, 0.12);
         color: $color;
-      }
-
-      .role-card__cta {
-        background-color: $color !important;
-        color: #fff !important;
       }
     }
   }
 }
 
-.example-header-image {
-  background-image: url('https://material.angular.dev/assets/img/examples/shiba1.jpg');
-  background-size: cover;
+a.card {
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    box-shadow:
+      0 1px 2px rgba(15, 27, 45, 0.06),
+      0 16px 32px -14px rgba(7, 82, 150, 0.35);
+    transform: translateY(-2px);
+
+    .card__arrow {
+      color: cf.$navy;
+      transform: translateX(2px);
+    }
+  }
+
+  &:focus-visible {
+    @include cf.focus-ring;
+  }
 }
 
-.role-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
+.card--wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 20px;
+
+  .card__text {
+    flex: 1;
+  }
+
+  .card__footer {
+    margin-top: 0;
+    gap: 16px;
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.card--comingSoon {
+  background: #fafbfd;
+  border-style: dashed;
+  border-top-style: solid;
+  box-shadow: none;
+
+  .card__icon {
+    background: cf.$wash;
+    color: #a3aebc;
+  }
+
+  .card__title,
+  .card__description {
+    color: #8a97a8;
+  }
+}
+
+.card__icon {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
 }
 
-.role-card__title {
-  margin: 0 0 2px !important;
-  font-size: 16px !important;
-  font-weight: 700 !important;
-  color: #1f2422;
-}
-
-.role-card__subtitle {
-  margin: 0 0 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #8a9089;
-  text-transform: uppercase;
-}
-
-.role-card__description {
-  margin: 0 !important;
-  padding: 0 !important;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #6b7169;
+.card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
   flex: 1;
 }
 
-.role-card__actions {
-  padding: 16px 0 0 !important;
-  min-height: 0 !important;
+.card__title {
+  font-size: 18px;
+  font-weight: 700;
+  color: cf.$ink;
 }
 
-.role-card__cta,
-.community-card__signin {
-  font-size: 13px;
-  font-weight: 600;
+.card__description {
+  font-size: 14px;
+  line-height: 1.6;
+  color: cf.$muted;
 }
 
-.community-card {
-  display: flex !important;
-  flex-direction: row !important;
-  flex-wrap: wrap;
+.card__note {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  border-top: 4px solid transparent !important;
-  border-radius: 12px !important;
-  padding: 20px 24px;
+  gap: 6px;
+  font-size: 13px;
+  color: cf.$muted;
 
-  @each $name, $color in $accent-colors {
-    &--#{$name} {
-      border-top-color: $color !important;
-
-      .community-card__icon {
-        background: rgba($color, 0.12);
-        color: $color;
-      }
-
-      .community-card__signin {
-        background-color: $color !important;
-        color: #fff !important;
-      }
-    }
+  .mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
   }
 }
 
-.community-card__info {
+.card__footer {
+  margin-top: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 220px;
+  justify-content: space-between;
 }
 
-.community-card__icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.community-card__title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: #1f2422;
-}
-
-.community-card__subtitle {
-  margin: 0;
+.card__status {
   font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #8a9089;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  border-radius: 4px;
+  padding: 4px 8px;
+
+  &--live {
+    color: #1b6b3a;
+    background: #e5f1e8;
+  }
+
+  &--readonly,
+  &--pendingReview {
+    color: #b85a0b;
+    background: cf.$orange-bg;
+  }
+
+  &--comingSoon {
+    color: #6b7a8c;
+    background: cf.$wash;
+  }
 }
 
-.community-card__description {
-  flex: 1 1 320px;
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: #6b7169;
-}
-
-.community-card__actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+.card__arrow {
+  color: cf.$muted;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  transition:
+    transform 0.15s ease,
+    color 0.15s ease;
 }

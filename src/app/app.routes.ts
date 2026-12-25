@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, xvifcAuthGuard, xvifcEligibilityGuard } from './core/guards/auth.guard';
+import { municipalDataHubGuard } from './core/guards/municipal-data-hub.guard';
 import { MaintenanceGuard } from './core/guards/maintenance/maintenance.guard';
 import { ErrorComponent } from './features/error/error.component';
 import { MaintenanceComponent } from './features/maintenance/maintenance.component';
@@ -17,6 +18,18 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    // Standalone page (no XVI-FC side-menu shell). Uses xvifcAuthGuard (not the generic
+    // authGuard) so an unauthenticated visit lands on the explicit /auth/login/16thFC form
+    // instead of the generic /auth/login page, which defaults to the unrelated "15thFC"
+    // login type and can bounce off-app on redirect.
+    path: 'xv-fc-review',
+    loadComponent: () =>
+      import('./features/xv-fc-review/xv-fc-data-review.component').then(
+        (m) => m.XvFcDataReviewComponent,
+      ),
+    canActivate: [xvifcAuthGuard],
+  },
+  {
     path: 'admin',
     loadChildren: () => import('./admin/admin.routes').then((mod) => mod.ADMIN_ROUTES),
     canActivate: [authGuard],
@@ -27,9 +40,19 @@ export const routes: Routes = [
   //   loadComponent: () => import('./auth/login/login.component').then((m) => m.LoginComponent),
   // },
   {
+    // TS-1262: the unified post-login home page (module cards) — public front-door content for
+    // logged-out visitors is a separate ticket.
     path: '',
     pathMatch: 'full',
-    loadComponent: () => import('./features/landing/landing.component').then((m) => m.LandingComponent),
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/landing/landing.component').then((m) => m.LandingComponent),
+  },
+  {
+    path: 'municipal-data-hub',
+    canActivate: [authGuard, municipalDataHubGuard],
+    loadComponent: () =>
+      import('./features/municipal-data-hub/municipal-data-hub.component').then((m) => m.MunicipalDataHubComponent),
   },
   // {
   //     path: '',
@@ -51,21 +74,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/dalgo/public/dalgo-public.component').then((m) => m.DalgoPublicComponent),
   },
   {
-    path: 'afs-dashboard',
-    loadComponent: () => import('./admin/afs-dashboard/afs-dashboard.component').then((m) => m.AfsDashboardComponent),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'afs-digitization-v3',
+    // Public (no login) Community of Practitioners registration, e.g. /fc/cop-registration.
+    path: 'cop-registration',
     loadComponent: () =>
-      import('./admin/afs-digitization-v3/afs-digitization-v3.component').then((m) => m.AfsDigitizationV3Component),
-    canActivate: [authGuard],
-  },
-  {
-    path: 'afs-old-dashboard',
-    loadComponent: () =>
-      import('./admin/afs-dashboard/old-dashboard/old-dashboard.component').then((m) => m.OldDashboardComponent),
-    canActivate: [authGuard],
+      import('./features/cop-registration/cop-registration.component').then((m) => m.CopRegistrationComponent),
   },
   {
     path: 'ocr',
@@ -75,6 +87,11 @@ export const routes: Routes = [
   {
     path: 'events-dashboard',
     loadComponent: () => import('./admin/events/events.component').then((m) => m.EventsComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'forum',
+    loadChildren: () => import('./features/forum/forum.routes').then((m) => m.FORUM_ROUTES),
     canActivate: [authGuard],
   },
   {

@@ -1,16 +1,17 @@
 import { Location } from '@angular/common';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { MatTooltip } from '@angular/material/tooltip';
-import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
+import { fakePlaces } from '../../../shared/back-navigation/back-navigation.testing';
 import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
-import { ClaimLetterDetail, ClaimLetterUlbs } from '../claims-submission.models';
+import { MohuaStateDetailService } from '../../state-detail/mohua-state-detail.service';
+import { StateDetailData } from '../../state-detail/state-detail.models';
+import { ClaimLetterDetail, ClaimLetterSoDecision, ClaimLetterUlbs } from '../claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission.service';
 import { ClaimLetterDetailComponent } from './claim-letter-detail.component';
 
@@ -79,6 +80,9 @@ describe('ClaimLetterDetailComponent', () => {
   let isMohuaUser: boolean;
   /** MoHUA admin and reviewer may approve / return; a MoHUA viewer may not. */
   let canApprove: boolean;
+  /** The `?tab=` the page opens with; most tests look at the ULB table, so they open ULB Review. */
+  let queryTab: string | null;
+  let stateDetail: jasmine.SpyObj<MohuaStateDetailService>;
 
   const create = (): HTMLElement => {
     fixture = TestBed.createComponent(ClaimLetterDetailComponent);
@@ -92,7 +96,50 @@ describe('ClaimLetterDetailComponent', () => {
       'getClaimLetterUlbs',
       'approveClaimLetter',
       'decideUlb',
+      'decideStateForm',
     ]);
+    stateDetail = jasmine.createSpyObj<MohuaStateDetailService>('MohuaStateDetailService', ['getDetail']);
+    stateDetail.getDetail.and.returnValue(
+      of({
+        forms: [
+          {
+            key: 'SFC_STATUS',
+            label: 'SFC',
+            statusCode: 15,
+            canView: true,
+            statusLabel: 'Approved by PMU',
+            completed: true,
+            approved: true,
+          },
+          {
+            key: 'ELECTED_BODIES',
+            label: 'EB',
+            statusCode: 13,
+            canView: true,
+            statusLabel: 'Under Review by PMU',
+            completed: true,
+          },
+          {
+            key: 'DEVOLUTION',
+            label: 'DF',
+            statusCode: 15,
+            canView: false,
+            statusLabel: 'Approved by PMU',
+            completed: true,
+          },
+          {
+            key: 'FC_UNSPENT',
+            label: 'FCU',
+            statusCode: 15,
+            canView: true,
+            statusLabel: 'Approved by PMU',
+            completed: true,
+          },
+          { key: 'GTC', label: 'GTC', statusCode: 15, canView: true, statusLabel: 'Approved by PMU', completed: true },
+        ],
+      } as unknown as StateDetailData),
+    );
+    queryTab = 'ulbs';
     service.getClaimLetter.and.returnValue(of(detail));
     service.getClaimLetterUlbs.and.returnValue(of(ulbs));
     isMohuaUser = true;
@@ -103,6 +150,7 @@ describe('ClaimLetterDetailComponent', () => {
         provideRouter([]),
         provideNoopAnimations(),
         { provide: ClaimsSubmissionService, useValue: service },
+        { provide: MohuaStateDetailService, useValue: stateDetail },
         {
           provide: AuthPermissionService,
           useValue: {
@@ -120,6 +168,9 @@ describe('ClaimLetterDetailComponent', () => {
                 ['stateId', 's1'],
                 ['claimLetterId', 'c3'],
               ]),
+              get queryParamMap() {
+                return new Map(queryTab ? [['tab', queryTab]] : []);
+              },
             },
             parent: null,
           },
@@ -128,16 +179,19 @@ describe('ClaimLetterDetailComponent', () => {
     }).compileComponents();
   });
 
-  it("goes Back to the State's claim letters by default", () => {
-    const host = create();
-    expect(host.querySelector('.cs-back')?.textContent).toContain('Claim Letters');
+  const backLink = (host: HTMLElement) => host.querySelector('a[data-cy="back-button"]') as HTMLAnchorElement;
+
+  it("links Back to the State's claim letters when opened directly", () => {
+    const link = backLink(create());
+    expect(link.textContent?.trim()).toBe(`Back to ${detail.state.name} Claim Letters`);
+    expect(link.getAttribute('href')).toBe('/claims-submission/s1');
   });
 
-  it('goes Back to the ULB Eligibility page, filters included, when opened from it', () => {
+  it('links Back to the ULB Eligibility page, filters included, when opened from it and refreshed', () => {
     const url = '/xvifc/y1/claims-submission/s1/ulb-eligibility?batch=2';
     spyOn(TestBed.inject(Location), 'getState').and.returnValue({ ulbEligibilityUrl: url });
     const host = create();
-    const back = host.querySelector('a.cs-back') as HTMLAnchorElement;
+    const back = backLink(host);
     expect(back.textContent).toContain('Back to Claim Eligibility');
     expect(back.getAttribute('href')).toBe(url);
   });
@@ -157,6 +211,17 @@ describe('ClaimLetterDetailComponent', () => {
     isMohuaUser = false;
     host = create();
     expect(link().getAttribute('href')).toBe('/claims-submission/s1/ulb-eligibility?batch=3');
+  });
+
+  it('shows "OM generated" and View OM instead of Generate OM once the letter has an OM', () => {
+    service.getClaimLetter.and.returnValue(
+      of({ ...detail, status: 5, statusLabel: 'Verified', om: { status: 'GENERATED', refNo: 'OM/TR/2026-27/1' } }),
+    );
+    const host = create();
+
+    expect(host.querySelector('.cl-om-btn')).toBeNull();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM generated');
+    expect(host.textContent).toContain('View OM');
   });
 
   it('opens the whole State from a returned letter, whose ULBs are in no batch there', () => {
@@ -189,6 +254,23 @@ describe('ClaimLetterDetailComponent', () => {
     expect(host.querySelector('.cl-actions')).toBeNull();
   });
 
+  it('shows the OM status to a MoHUA viewer (with View OM) and to PMU (status only)', () => {
+    const withOm = { ...detail, status: 5, statusLabel: 'Verified', om: { status: 'SIGNED_UPLOADED', refNo: 'OM/1' } };
+    canApprove = false;
+    service.getClaimLetter.and.returnValue(of(withOm as typeof detail));
+    let host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).not.toBeNull();
+
+    fixture.destroy();
+    isMohuaUser = false;
+    host = create();
+    expect(host.querySelector('[data-cy="claim-letter-om-status"]')?.textContent).toContain('OM issued');
+    // The OM page is a MoHUA route, so PMU gets no link to it.
+    expect(host.querySelector('[data-cy="claim-letter-view-om"]')).toBeNull();
+    expect(host.querySelector('.cl-om-btn')).toBeNull();
+  });
+
   it('shows a MoHUA viewer no Generate OM on a verified letter', () => {
     canApprove = false;
     service.getClaimLetter.and.returnValue(of({ ...detail, status: 5, statusLabel: 'Under Review by MoHUA' }));
@@ -198,38 +280,23 @@ describe('ClaimLetterDetailComponent', () => {
     expect(host.querySelector('.cl-om-btn')).toBeNull();
   });
 
-  it('shows the title with the letter status and the two review bars', () => {
+  it('shows the title with the letter status', () => {
     const host = create();
 
     expect(service.getClaimLetter).toHaveBeenCalledWith('c3');
     const title = host.querySelector('h1');
     expect(title?.textContent).toContain('AP-CL-003 — Andhra Pradesh');
     expect(title?.querySelector('.cs-badge')).not.toBeNull();
-    const titles = Array.from(host.querySelectorAll('.cl-review__title')).map((t) => t.textContent?.trim());
-    expect(titles).toEqual(['Claim Letter', 'State Forms']);
-    // The letter bar shows when it was signed and the file; the signer is on hover, and it no longer repeats
-    // the ULB count or the amount.
-    const letterMeta = host.querySelector('.cl-review__row--letter .cl-review__meta') as HTMLElement;
-    expect(letterMeta.textContent).toContain('Received');
-    expect(letterMeta.textContent).not.toContain('Signed');
-    expect(letterMeta.textContent).toContain('AP-CL-003.pdf');
-    expect(letterMeta.textContent).not.toContain('₹');
-    const tooltip = (selector: string) => fixture.debugElement.query(By.css(selector)).injector.get(MatTooltip).message;
-    // The forms bar counts the five State forms (named on hover) and says they are read-only.
-    const formsMeta = host.querySelector('.cl-review__row--forms .cl-review__meta') as HTMLElement;
-    expect(formsMeta.textContent).toContain('5 conditions');
-    expect(formsMeta.textContent).toContain('Read-only');
-    expect(tooltip('.cl-review__forms')).toBe('SFC Status, Elected Body, ULB-wise Allocation, FC Unspent, GTC');
   });
 
-  it('shows the four headline cards above the review bars, Grant Released last', () => {
+  it('shows the four headline cards above the tabs, Grant Released last', () => {
     const host = create();
 
     const labels = Array.from(host.querySelectorAll('.cl-stats .cl-stat__label')).map((l) => l.textContent?.trim());
     expect(labels).toEqual(['Amount Claimed', 'Claims Submitted', 'Exemption Requested', 'Grant Released']);
     const stats = host.querySelector('.cl-stats') as HTMLElement;
-    const review = host.querySelector('.cl-review') as HTMLElement;
-    expect(stats.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const tabs = host.querySelector('.cl-tabs') as HTMLElement;
+    expect(stats.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Figures come from the letter (they count up on screen, so they are read from the model, not the DOM).
     expect(fixture.componentInstance.stats().map((s) => [s.amount, s.ulbs])).toEqual([
@@ -262,30 +329,193 @@ describe('ClaimLetterDetailComponent', () => {
     expect(exemption.querySelector('.cl-stat__note')?.textContent).toContain('No exemption requests');
   });
 
-  it('offers the signed Claim Letter in a new tab and the read-only State Forms', () => {
-    const host = create();
+  describe('Claim Letter and State Forms tab', () => {
+    const card = (host: HTMLElement, name: string) =>
+      Array.from(host.querySelectorAll<HTMLElement>('.cl-form')).find((c) =>
+        c.querySelector('.cl-form__name')?.textContent?.includes(name),
+      ) as HTMLElement;
+    const button = (root: HTMLElement, text: string) =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+        b.textContent?.includes(text),
+      ) as HTMLButtonElement;
+    const withStateForms = (
+      soDecisions: { sfc?: 'APPROVED' | 'RETURNED' | null; gtc?: 'APPROVED' | 'RETURNED' | null } = {},
+    ): ClaimLetterDetail => ({
+      ...detail,
+      stateForms: [
+        {
+          formId: 22,
+          name: 'SFC Status',
+          returnable: true,
+          lockReason: null,
+          acceptedWithLetter: null,
+          soDecision: soDecisions.sfc ?? null,
+        },
+        {
+          formId: 35,
+          name: 'Grant Transfer Certificate',
+          returnable: true,
+          lockReason: null,
+          acceptedWithLetter: null,
+          soDecision: soDecisions.gtc ?? null,
+        },
+      ],
+    });
 
-    const letter = host.querySelector('.cl-review__row--letter .cl-review__letter') as HTMLAnchorElement;
-    expect(letter.textContent).toContain('View letter');
-    expect(letter.getAttribute('href')).toBe('https://signed/file');
-    expect(letter.getAttribute('target')).toBe('_blank');
-    expect(letter.querySelector('i.bi-eye')).not.toBeNull();
+    beforeEach(() => {
+      queryTab = null;
+    });
 
-    const forms = host.querySelector('.cl-review__row--forms .cl-review__forms-link') as HTMLAnchorElement;
-    expect(forms.textContent).toContain('View forms');
-    expect(forms.getAttribute('href')).toContain('review-state-submissions/s1');
-    expect(forms.getAttribute('aria-label')).toBe('View State forms (read-only)');
-    expect(forms.querySelector('i.bi-eye')).not.toBeNull();
-  });
+    it('opens on this tab by default and switches to ULB Review, recording it in the URL', () => {
+      const host = create();
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
-  it('has no Claim Letter button when the State attached no signed letter, but State Forms stays', () => {
-    service.getClaimLetter.and.returnValue(of({ ...detail, signedClaimFile: null }));
+      expect(host.querySelector('#cl-panel-letter')).not.toBeNull();
+      expect(host.querySelector('tbody tr')).toBeNull();
 
-    const host = create();
+      button(host.querySelector('.cl-tabs') as HTMLElement, 'ULB Review').click();
+      fixture.detectChanges();
 
-    expect(host.querySelector('.cl-review__row--letter')?.textContent).toContain('No signed claim letter attached');
-    expect(host.querySelector('.cl-review__letter')).toBeNull();
-    expect(host.querySelector('.cl-review__forms-link')).not.toBeNull();
+      expect(host.querySelectorAll('tbody tr').length).toBe(2);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        jasmine.objectContaining({ queryParams: { tab: 'ulbs' }, replaceUrl: true }),
+      );
+    });
+
+    it('offers the signed letter in a new tab, with Approve and Return for the SO', () => {
+      const host = create();
+
+      const letter = host.querySelector('.cl-letter') as HTMLElement;
+      expect(letter.textContent).toContain('AP-CL-003.pdf');
+      expect(letter.textContent).toContain('Received');
+      const pdf = Array.from(letter.querySelectorAll('a')).find((a) => a.textContent?.includes('View PDF'));
+      expect(pdf?.getAttribute('href')).toBe('https://signed/file');
+      expect(pdf?.getAttribute('target')).toBe('_blank');
+      expect(button(letter, 'Approve')).toBeDefined();
+      expect(button(letter, 'Return')).toBeDefined();
+    });
+
+    it('says when the State attached no signed letter, with no View PDF', () => {
+      service.getClaimLetter.and.returnValue(of({ ...detail, signedClaimFile: null }));
+
+      const letter = create().querySelector('.cl-letter') as HTMLElement;
+
+      expect(letter.textContent).toContain('No signed claim letter attached');
+      expect(letter.textContent).not.toContain('View PDF');
+    });
+
+    it('shows five cards with their status; SFC and GTC get Return and Approve, the rest send the SO to ULB Review', () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      const host = create();
+
+      expect(stateDetail.getDetail).toHaveBeenCalledWith('s1', 'y1');
+      expect(Array.from(host.querySelectorAll('.cl-form__name')).map((n) => n.textContent?.trim())).toEqual([
+        'SFC Status',
+        'Elected Bodies',
+        'ULB-wise Grant Allocation',
+        'FC Unspent Disclosure',
+        'Grant Transfer Certificate',
+      ]);
+      const sfc = card(host, 'SFC Status');
+      expect(sfc.textContent).toContain('Approved by PMU');
+      expect(button(sfc, 'Return')).toBeDefined();
+      expect(button(sfc, 'Approve')).toBeDefined();
+      expect(sfc.querySelector('a')?.getAttribute('href')).toContain('review-state-submissions/s1/sfc-status');
+
+      const elected = card(host, 'Elected Bodies');
+      expect(elected.textContent).toContain('Returned for each ULB');
+      button(elected, 'Return ULBs').click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.tab()).toBe('ulbs');
+    });
+
+    it('has no View on a card MoHUA may not open yet', () => {
+      const allocation = card(create(), 'ULB-wise Grant Allocation');
+
+      expect(allocation.querySelector('a')).toBeNull();
+    });
+
+    it("marks SFC returned from its card, then blocks the letter's Approve until it is undone", () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      service.decideStateForm.and.returnValue(of('RETURNED'));
+      const host = create();
+
+      button(card(host, 'SFC Status'), 'Return').click();
+      fixture.detectChanges();
+
+      expect(service.decideStateForm).toHaveBeenCalledWith('c3', 22, 'RETURNED');
+      const sfc = card(host, 'SFC Status');
+      expect(sfc.textContent).toContain('Marked for return');
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve').disabled).toBeTrue();
+      expect(fixture.componentInstance.approveBlockedReason()).toContain('State form is marked returned');
+
+      service.decideStateForm.and.returnValue(of(null));
+      button(sfc, 'Undo').click();
+      fixture.detectChanges();
+
+      expect(service.decideStateForm).toHaveBeenCalledWith('c3', 22, 'PENDING');
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve').disabled).toBeFalse();
+    });
+
+    it('shows an approved mark and keeps Approve on the letter open', () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms({ gtc: 'APPROVED' })));
+      const host = create();
+
+      expect(card(host, 'Grant Transfer Certificate').textContent).toContain('Approved by SO');
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve').disabled).toBeFalse();
+    });
+
+    it('shows why a settled form cannot be decided, with no buttons', () => {
+      service.getClaimLetter.and.returnValue(
+        of({
+          ...detail,
+          stateForms: [
+            {
+              formId: 22,
+              name: 'SFC Status',
+              returnable: false,
+              lockReason: 'ACCEPTED',
+              acceptedWithLetter: 'Claim Letter 1',
+            },
+          ],
+        }),
+      );
+      const sfc = card(create(), 'SFC Status');
+
+      expect(sfc.textContent).toContain('Accepted');
+      expect(button(sfc, 'Approve')).toBeUndefined();
+      expect(button(sfc, 'Return')).toBeUndefined();
+    });
+
+    it('shows the save error and reloads the letter on a conflict', () => {
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      service.decideStateForm.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { message: 'Moved on' } })),
+      );
+      const snackbar = spyOn(TestBed.inject(UtilityService), 'triggerSnackbar');
+      const host = create();
+
+      button(card(host, 'Grant Transfer Certificate'), 'Approve').click();
+
+      expect(snackbar).toHaveBeenCalledWith('Moved on', 'snackbar-danger');
+      expect(service.getClaimLetter).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives PMU and a closed letter only View on the cards', () => {
+      isMohuaUser = false;
+      service.getClaimLetter.and.returnValue(of(withStateForms()));
+      let host = create();
+      expect(button(card(host, 'SFC Status'), 'Approve')).toBeUndefined();
+      expect(button(host.querySelector('.cl-letter') as HTMLElement, 'Approve')).toBeUndefined();
+
+      fixture.destroy();
+      isMohuaUser = true;
+      service.getClaimLetter.and.returnValue(of({ ...detail, status: 5, statusLabel: 'Under Review by MoHUA' }));
+      host = create();
+      expect(button(card(host, 'SFC Status'), 'Approve')).toBeUndefined();
+      expect(button(card(host, 'Elected Bodies'), 'Return ULBs')).toBeUndefined();
+    });
   });
 
   it('lists the ULBs with their share in crore and an eligibility badge, numbered from 1', () => {
@@ -298,6 +528,85 @@ describe('ClaimLetterDetailComponent', () => {
     expect(rows[0].querySelector('.cs-badge--bad')).toBeNull();
     expect(rows[1].textContent).toContain('Exemption sought');
     expect(rows[0].querySelectorAll('td')[0].textContent?.trim()).toBe('1');
+  });
+
+  it("opens the State's exemption request beside the pill, before and after MoHUA decides it, and only there", () => {
+    const request = (ground: string) => ({
+      ground,
+      details: 'd',
+      document: { name: 'a.pdf', url: 'https://signed/a' },
+    });
+    const [eligible, exempt] = ulbs.items;
+    const trigger = (host: HTMLElement, row: number) =>
+      host.querySelectorAll('tbody tr')[row].querySelector<HTMLButtonElement>('[data-cy="exemption-request-trigger"]');
+
+    for (const status of [5, 6, 7]) {
+      const exemptions = [
+        { formId: 23, exemptionId: 'e1', status, request: request('Election') },
+        { formId: 31, exemptionId: 'e1', status, request: request('Provisional') },
+      ];
+      service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, items: [eligible, { ...exempt, exemptions }] }));
+      const host = create();
+      expect(trigger(host, 0)).toBeNull();
+      expect(trigger(host, 1)?.getAttribute('aria-label')).toContain('Vizianagaram');
+      // Pill and icon on one line.
+      const line = trigger(host, 1)!.closest('.flex-nowrap')!;
+      expect(line.querySelector('.cs-badge')?.textContent).toContain('Exemption sought');
+      trigger(host, 1)!.click();
+      fixture.detectChanges();
+      const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+      expect(Array.from(card.querySelectorAll('dl dd:first-of-type')).map((dd) => dd.textContent?.trim())).toEqual([
+        'Election',
+        'Provisional',
+      ]);
+      fixture.destroy();
+    }
+
+    // An older API sends no request: the pill stays on its own.
+    const old = [{ formId: 23, exemptionId: 'e1', status: 5 }];
+    service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, items: [eligible, { ...exempt, exemptions: old }] }));
+    const host = create();
+    expect(host.textContent).toContain('Exemption sought');
+    expect(trigger(host, 1)).toBeNull();
+  });
+
+  it('shows an "Auto Exempted" pill with its own card, alone or under "Exemption sought"', () => {
+    const autoExemption = {
+      constitutedOn: '2025-12-13T00:00:00.000Z',
+      gazetteNumber: '462',
+      forms: ['Audited Financial Statements', 'DUR'],
+      document: { name: 'gazette.pdf', url: 'https://signed/g' },
+    };
+    const request = { ground: 'Provisional', details: 'd', document: null };
+    const [plain, exempt] = ulbs.items;
+    const items = [
+      plain,
+      { ...plain, ulbId: 'u3', name: 'Tarapur', autoExemption },
+      { ...exempt, exemptions: [{ formId: 31, exemptionId: 'e1', status: 5, request }], autoExemption },
+    ];
+    service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, items }));
+    const host = create();
+    const statusCells = Array.from(host.querySelectorAll('tbody tr')).map((tr) => tr.querySelectorAll('td')[3]);
+    const pills = (cell: Element) => Array.from(cell.querySelectorAll('.cs-badge')).map((p) => p.textContent?.trim());
+
+    expect(statusCells.map(pills)).toEqual([['Eligible'], ['Auto Exempted'], ['Exemption sought', 'Auto Exempted']]);
+
+    const triggers = Array.from(
+      statusCells[2].querySelectorAll<HTMLButtonElement>('[data-cy="exemption-request-trigger"]'),
+    );
+    const opened = triggers.map((trigger) => {
+      trigger.click();
+      fixture.detectChanges();
+      const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+      const shown = [card.querySelector('h3')?.textContent?.trim(), card.querySelector('dd')?.textContent?.trim()];
+      card.querySelector<HTMLButtonElement>('[data-cy="exemption-request-close"]')!.click();
+      fixture.detectChanges();
+      return shown;
+    });
+    expect(opened).toEqual([
+      ['Exemption request from the State', 'Provisional'],
+      ['Auto exemption', 'New ULB, constituted on 13 Dec 2025'],
+    ]);
   });
 
   it('links each ULB to its page, remembering this claim letter so Back returns here', () => {
@@ -676,31 +985,205 @@ describe('ClaimLetterDetailComponent', () => {
     expect(host.querySelector('tbody tr a.cl-ulb-link')).not.toBeNull();
   });
 
-  it('searches the ULBs after a short pause, from page 1', fakeAsync(() => {
-    const host = create();
-    service.getClaimLetterUlbs.calls.reset();
+  describe('ULB list of a long letter', () => {
+    const all = Array.from({ length: 230 }, (_, i) => ({ ...ulbs.items[0], ulbId: `u${i + 1}`, name: `ULB ${i + 1}` }));
+    type Query = { search?: string; page?: number; limit?: number };
+    /** As the API answers: searched, sorted by name, one page; past the end, the last page. */
+    const answer = ({ search = '', page: asked = 1, limit = 20 }: Query): ClaimLetterUlbs => {
+      const found = all.filter((ulb) => ulb.name.includes(search));
+      const totalPages = Math.max(1, Math.ceil(found.length / limit));
+      const page = Math.min(asked, totalPages);
+      return {
+        items: found.slice((page - 1) * limit, page * limit),
+        pagination: { page, limit, total: found.length, totalPages },
+      };
+    };
+    const rows = (host: HTMLElement) => Array.from(host.querySelectorAll('tbody tr'));
+    const shown = (host: HTMLElement) => host.querySelector('.cl-ulbs [role="status"]')?.textContent;
+    const more = () => {
+      fixture.componentInstance.loadMoreUlbs();
+      fixture.detectChanges();
+    };
+    const type = (host: HTMLElement, term: string) => {
+      const input = host.querySelector('input[type="search"]') as HTMLInputElement;
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+    };
 
-    const input = host.querySelector('input[type="search"]') as HTMLInputElement;
-    input.value = 'Vizia';
-    input.dispatchEvent(new Event('input'));
-    tick(299);
-    expect(service.getClaimLetterUlbs).not.toHaveBeenCalled();
-    tick(1);
+    beforeEach(() => service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query))));
 
-    expect(service.getClaimLetterUlbs).toHaveBeenCalledOnceWith('c3', { search: 'Vizia', page: 1, limit: 20 });
-  }));
+    it('adds the next ULBs below, numbered on, up to the last one, with no page buttons', () => {
+      const host = create();
+      expect(service.getClaimLetterUlbs).toHaveBeenCalledOnceWith('c3', { search: '', page: 1, limit: 50 });
+      expect(shown(host)).toBe('Showing 50 of 230 ULBs');
+      expect(host.querySelector('nav')).toBeNull();
 
-  it('pages through the ULBs', () => {
-    service.getClaimLetterUlbs.and.returnValue(
-      of({ ...ulbs, pagination: { page: 1, limit: 20, total: 45, totalPages: 3 } }),
-    );
-    const host = create();
-    service.getClaimLetterUlbs.calls.reset();
+      more();
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({ search: '', page: 2, limit: 50 });
+      expect(rows(host).length).toBe(100);
+      expect(rows(host)[50].querySelector('td')?.textContent).toBe('51');
+      expect(rows(host)[50].textContent).toContain('ULB 51');
 
-    const next = Array.from(host.querySelectorAll('.cl-pager button')).find((b) => b.textContent?.includes('Next'));
-    (next as HTMLButtonElement).click();
+      more();
+      more();
+      expect(fixture.componentInstance.canLoadMoreUlbs()).toBeTrue();
+      more();
+      expect(shown(host)).toBe('Showing 230 of 230 ULBs');
+      expect(new Set(rows(host).map((row) => row.textContent)).size).toBe(230);
+      expect(fixture.componentInstance.canLoadMoreUlbs()).toBeFalse();
+    });
 
-    expect(service.getClaimLetterUlbs).toHaveBeenCalledWith('c3', { search: '', page: 2, limit: 20 });
+    it('searches all the ULBs after a short pause, from the first match', fakeAsync(() => {
+      const host = create();
+      more();
+      service.getClaimLetterUlbs.calls.reset();
+
+      type(host, 'ULB 22');
+      tick(299);
+      expect(service.getClaimLetterUlbs).not.toHaveBeenCalled();
+      tick(1);
+      fixture.detectChanges();
+
+      expect(service.getClaimLetterUlbs).toHaveBeenCalledOnceWith('c3', { search: 'ULB 22', page: 1, limit: 50 });
+      // Only 22 of these were loaded before.
+      expect(rows(host).length).toBe(11);
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+    }));
+
+    it('ignores a late answer to an older search, and to a load of more that a search overtook', fakeAsync(() => {
+      const answers: Subject<ClaimLetterUlbs>[] = [];
+      const host = create();
+      service.getClaimLetterUlbs.and.callFake(() => {
+        answers.push(new Subject<ClaimLetterUlbs>());
+        return answers[answers.length - 1];
+      });
+      more();
+      type(host, 'ULB 1');
+      tick(300);
+      type(host, 'ULB 22');
+      tick(300);
+
+      answers[2].next(answer({ search: 'ULB 22', limit: 50 }));
+      answers[2].complete();
+      answers[1].next(answer({ search: 'ULB 1', limit: 50 }));
+      answers[1].complete();
+      answers[0].next(answer({ page: 2, limit: 50 }));
+      answers[0].complete();
+      fixture.detectChanges();
+
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+      expect(fixture.componentInstance.ulbsLoading()).toBeFalse();
+    }));
+
+    it('keeps the ULBs shown when loading more fails, does not retry by itself, and goes on from Try again', () => {
+      const host = create();
+      service.getClaimLetterUlbs.and.returnValue(throwError(() => new Error('boom')));
+      more();
+      expect(rows(host).length).toBe(50);
+      expect(host.querySelector('.cl-ulbs [role="alert"]')?.textContent).toContain('Could not load more ULBs');
+      expect(fixture.componentInstance.canLoadMoreUlbs()).toBeFalse();
+
+      service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query)));
+      const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('.cl-ulbs button')).find((b) =>
+        b.textContent?.includes('Try again'),
+      );
+      retry!.click();
+      fixture.detectChanges();
+      expect(rows(host).length).toBe(100);
+      expect(host.querySelector('.cl-ulbs [role="alert"]')).toBeNull();
+    });
+
+    it('lists each match once when a failed search is tried again far down the list', fakeAsync(() => {
+      const host = create();
+      more();
+      more();
+      more();
+      service.getClaimLetterUlbs.and.returnValue(throwError(() => new Error('boom')));
+      type(host, 'ULB 22');
+      tick(300);
+      fixture.detectChanges();
+      expect(host.querySelector('.cl-ulbs [role="alert"]')?.textContent).toContain('Could not load the ULBs');
+
+      service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query)));
+      (host.querySelector('.cl-ulbs [role="alert"] button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(rows(host).length).toBe(11);
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+    }));
+
+    it('lists each match once on coming back from a ULB opened before the search was answered', fakeAsync(() => {
+      const places = fakePlaces();
+      const left = create();
+      more();
+      more();
+      more();
+      service.getClaimLetterUlbs.and.returnValue(NEVER);
+      type(left, 'ULB 22');
+      tick(300);
+      places.leave();
+      fixture.destroy();
+
+      service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query)));
+      const host = create();
+      expect(rows(host).length).toBe(11);
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+    }));
+
+    it('keeps a return mark made while more ULBs were on their way', () => {
+      const host = create();
+      const next = new Subject<ClaimLetterUlbs>();
+      service.getClaimLetterUlbs.and.returnValue(next);
+      more();
+      const decision = { status: 'RETURNED', ulbFormIds: [33], rowFormIds: [], remark: 'x' };
+      service.decideUlb.and.returnValue(of(decision as unknown as ClaimLetterSoDecision));
+      fixture.componentInstance.clearDecision(fixture.componentInstance.ulbs()!.items[4]);
+
+      next.next(answer({ page: 2, limit: 50 }));
+      next.complete();
+      fixture.detectChanges();
+      expect(rows(host).length).toBe(100);
+      expect(rows(host)[4].classList).toContain('cl-row--returned');
+    });
+
+    it('loads as many ULBs again when the list is reloaded (after Approve or Return)', () => {
+      const host = create();
+      more();
+      more();
+      service.getClaimLetterUlbs.calls.reset();
+
+      fixture.componentInstance.loadUlbs();
+      fixture.detectChanges();
+      expect(service.getClaimLetterUlbs.calls.allArgs().map(([, query]) => query)).toEqual([
+        { search: '', page: 1, limit: 100 },
+        { search: '', page: 2, limit: 100 },
+      ]);
+      expect(rows(host).length).toBe(200);
+
+      more();
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({ search: '', page: 5, limit: 50 });
+      expect(rows(host)[200].textContent).toContain('ULB 201');
+    });
+
+    it('comes back to its search and as many ULBs, and gives its number as its name', fakeAsync(() => {
+      const places = fakePlaces();
+      const left = create();
+      type(left, 'ULB 1');
+      tick(300);
+      more();
+      more();
+      expect(fixture.componentInstance.ulbs()!.items.length).toBe(111);
+      expect(places.leave()).toBe(detail.number);
+      fixture.destroy();
+      service.getClaimLetterUlbs.calls.reset();
+
+      const host = create();
+      expect(service.getClaimLetterUlbs.calls.allArgs().map(([, query]) => query)).toEqual([
+        { search: 'ULB 1', page: 1, limit: 100 },
+        { search: 'ULB 1', page: 2, limit: 100 },
+      ]);
+      expect(rows(host).length).toBe(111);
+      expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('ULB 1');
+    }));
   });
 
   it('shows an error with a retry when the letter cannot be loaded', () => {

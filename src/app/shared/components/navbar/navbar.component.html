@@ -10,7 +10,8 @@
       <i class="fs-4 bi bi-list"></i>
     </button>
 
-    <!-- CF logo -->
+    <!-- CF logo — kept at its original /home destination for everyone. The "back to the home
+         page" need is covered by a separate dedicated action item, not by repurposing this. -->
     <a href="/home" class="">
       <span class="fw-bold fs-3 text-shadow-custom text-info">city</span>
       <span class="fw-bold fs-3 text-shadow-custom text-cfSecondary">finance</span>
@@ -157,38 +158,10 @@
         @if (!isAuthResolved) {
           <button class="btn btn-cfPrimary fw-bold" type="button" disabled>Checking session...</button>
         }
-        @if (isAuthResolved && !isLoggedIn) {
-          <button class="btn btn-cfPrimary fw-bold" [matMenuTriggerFor]="loginMenu">
-            Login <i class="bi bi-caret-down-fill"></i>
-          </button>
-          <mat-menu #loginMenu="matMenu">
-            @for (routePage of routePages; track routePage) {
-                <button
-                  mat-menu-item
-                  class="border-bottom"
-                  [class.login-menu-item--new]="routePage.isNew"
-                  [routerLink]="['auth/login', routePage.type]"
-                >
-                  <i class="bi bi-box-arrow-in-right" style="margin-right: 8px"></i>
-                  <span [class.login-menu-label--new]="routePage.isNew">{{ routePage.label }}</span>
-                  @if (routePage.isNew) {
-                    <span class="login-menu-new-badge">NEW</span>
-                  }
-                </button>
-            }
-            <!-- <button mat-menu-item class="border-bottom" (click)="loginLogout('16thFC')">
-              <i class="bi bi-box-arrow-in-right"></i> XVI FC Grant
-            </button>
-            <button mat-menu-item class="border-bottom" (click)="loginLogout('15thFC')">
-              <i class="bi bi-box-arrow-in-right"></i> XV FC Grant
-            </button>
-            <button mat-menu-item class="border-bottom" (click)="loginLogout('XVIFC')">
-              <i class="bi bi-box-arrow-in-right"></i> XVI FC Data Collection
-            </button>
-            <button mat-menu-item (click)="loginLogout('ranking')">
-              <i class="bi bi-box-arrow-in-right"></i> Rankings 2022
-            </button> -->
-          </mat-menu>
+        <!-- TS-1262: one unified sign-in page, no more per-portal menu. Not on that page itself,
+             which has its own Sign in button. -->
+        @if (isAuthResolved && !isLoggedIn && !isOnLoginPage) {
+          <a class="btn btn-cfPrimary fw-bold" routerLink="/auth/login"> Sign In </a>
         }
         @if (isAuthResolved && isLoggedIn) {
           <button class="btn btn-sm btn-cfPrimary fw-bold" [matMenuTriggerFor]="logoutMenu">
@@ -200,13 +173,13 @@
               <i class="bi bi-person-circle fs-4 text-dark"></i>
             </div>
             <div class="text-center my-1 p-1 border-bottom">
-              {{ user?.name }}
+              {{ menuUserName }}
               <div class="text-secondary my-1 p-1 custom-font-size-6">
                 {{ user?.email }}
               </div>
             </div>
 
-            <button mat-menu-item class="text-center" (click)="loginLogout('logout')">Logout</button>
+            <button mat-menu-item class="text-center" (click)="logout()">Logout</button>
           </mat-menu>
         }
       </div>

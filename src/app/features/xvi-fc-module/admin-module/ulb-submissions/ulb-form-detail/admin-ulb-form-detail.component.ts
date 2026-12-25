@@ -37,9 +37,16 @@ export function historyTitle(entry: AdminFormHistoryEntry): string {
     return resubmit ? `Resubmitted by ${by}` : `Submitted by ${by}`;
   }
   if (entry.actorStage === 'ADMIN')
-    return entry.action === 'RETURNED' ? 'Returned by Portal Admin' : 'Portal Admin action';
+    return entry.action === 'RETURNED'
+      ? `Returned by Portal Admin${entry.batchId ? ' (bulk)' : ''}`
+      : 'Portal Admin action';
   if (entry.actorStage === 'MOHUA')
     return entry.action === 'APPROVED' ? 'Approved on claim letter' : 'Returned on claim letter';
+  if (entry.actorStage === 'PMU') {
+    if (entry.action === 'APPROVED') return 'Approved by PMU';
+    if (entry.action === 'RETURNED') return 'Returned by PMU';
+    return 'PMU undid its decision';
+  }
   return entry.action;
 }
 

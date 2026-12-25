@@ -1,0 +1,119 @@
+@let opts = options();
+<h2 id="copStep2Title" tabindex="-1">Complete your profile</h2>
+<p class="cop-sub">
+  Step 2 of 2. MoHUA reviews your profile only after you complete this step. Fields marked
+  <span class="cop-req">*</span> are required.
+</p>
+@if (holder(); as who) {
+  <p class="cop-who">Registered as {{ who.name }} ({{ who.email }}).</p>
+}
+
+<form (submit)="$event.preventDefault(); submit()" novalidate>
+  <h3 class="cop-sec">Professional Background</h3>
+  <p class="cop-label mb-0">Details of Work with ULBs<span class="cop-req">*</span></p>
+  <p class="cop-hint">Fill in State 1. More States are optional.</p>
+
+  @for (def of blockDefs; track def.slot) {
+    @if (isOpen(def.slot)) {
+      <app-cop-work-block
+        [slot]="def.slot"
+        [title]="def.title"
+        [required]="def.slot === 'STATE_1'"
+        [form]="blocks[def.slot]"
+        [states]="workStates()"
+        [areaOptions]="opts.areas"
+        [otherArea]="opts.otherArea"
+        [errors]="blockErrors(def.slot)"
+        (remove)="removeBlock(def.slot)"
+      />
+    }
+  }
+  @if (nextBlock(); as next) {
+    <button mat-stroked-button type="button" class="cop-btn-outline cop-add" (click)="addBlock()">
+      <mat-icon>add</mat-icon> Add {{ next.title }}
+    </button>
+  }
+
+  <fieldset class="cop-field cop-fieldset">
+    <legend class="cop-label">Preference for nature of engagement (optional)</legend>
+    <mat-radio-group class="cop-engage" [formControl]="engagement" aria-label="Preference for nature of engagement">
+      @for (e of opts.engagements; track e) {
+        <mat-radio-button color="primary" [value]="e">
+          <b>{{ e }}:</b> {{ engagementHints[e] }}
+        </mat-radio-button>
+      }
+    </mat-radio-group>
+    @if (engagement.value) {
+      <button type="button" class="cop-link-btn" (click)="clearEngagement()">Clear selection</button>
+    }
+  </fieldset>
+
+  <h3 class="cop-sec">Contact Details</h3>
+
+  <div class="cop-field">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+      <mat-label>LinkedIn page (optional)</mat-label>
+      <input
+        matInput
+        id="cop-linkedin"
+        type="url"
+        [formControl]="linkedin"
+        placeholder="https://www.linkedin.com/in/your-name"
+        [maxlength]="limits.linkedin.max"
+        autocomplete="url"
+      />
+    </mat-form-field>
+    @if (errorFor('linkedin'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </div>
+
+  <div class="cop-field">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
+      <mat-label>Anything else that you would like to know or share (optional)</mat-label>
+      <textarea matInput id="cop-note" rows="3" [formControl]="note" [maxlength]="limits.note.max"></textarea>
+    </mat-form-field>
+    @if (errorFor('note'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </div>
+
+  <div class="cop-field">
+    <label class="cop-label" for="cop-cv"
+      >If you wish to share your CV, organization/firm profile, or any relevant documents, please upload the PDF here.
+      (optional)</label
+    >
+    @if (cv(); as file) {
+      <div class="cop-file">
+        <mat-icon aria-hidden="true">picture_as_pdf</mat-icon>
+        <span>{{ cvLabel(file) }}</span>
+        <button type="button" class="cop-file-del" aria-label="Remove file" (click)="removeCv()">
+          <mat-icon aria-hidden="true">delete</mat-icon>
+        </button>
+      </div>
+    } @else {
+      <input
+        id="cop-cv"
+        class="cop-file-input"
+        type="file"
+        accept="application/pdf,.pdf"
+        (change)="onCvChange($event)"
+      />
+    }
+    <p class="cop-hint mt-1">PDF only, up to 5 MB.</p>
+    @if (errorFor('cv'); as msg) {
+      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+    }
+  </div>
+
+  @if (attention()) {
+    <p class="cop-status cop-error small fw-semibold" role="alert">{{ attention() }}</p>
+  }
+  @if (formError()) {
+    <div class="cop-form-error alert alert-danger small mb-3" role="alert">{{ formError() }}</div>
+  }
+
+  <button mat-flat-button type="submit" class="cop-btn-primary cop-submit" [disabled]="submitting()">
+    {{ submitting() ? 'Submitting…' : 'Submit profile' }}
+  </button>
+</form>

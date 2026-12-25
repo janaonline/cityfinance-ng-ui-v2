@@ -1,4 +1,15 @@
-export type OtpPurpose = 'login' | 'forgot-password';
+/**
+ * `mobile-verify` / `email-verify` check that a person owns a contact that need not belong to any account
+ * (e.g. the public CoP registration form). They issue no tokens; verify with `verifyContactOtp`.
+ */
+export type OtpPurpose = 'login' | 'forgot-password' | 'mobile-verify' | 'email-verify';
+export type ContactVerifyPurpose = Extract<OtpPurpose, 'mobile-verify' | 'email-verify'>;
+
+/** A passed contact-verify OTP: a one-time token the form that needed the check must send with its submit. */
+export interface ContactVerifyResponse {
+  success: true;
+  verificationToken: string;
+}
 
 export interface SendOtpPayload {
   identifier: string;

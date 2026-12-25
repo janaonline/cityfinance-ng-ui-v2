@@ -1,16 +1,18 @@
 <div class="cs-page" [class.ue-embedded]="embedded()">
   @if (embedded()) {
     <!-- A section of the host page: its own heading, no Back, and a way to the full page. -->
-    <div class="ue-embed-head">
-      <div>
-        <h2 class="ue-embed-title">
-          Claim eligibility
-          @if (data(); as d) {
-            <span class="cs-year">{{ d.designYearLabel }} · {{ installmentLabel() }}</span>
-          }
-        </h2>
-        <p class="ue-embed-sub">Every ULB of the State selected above.</p>
-      </div>
+    <div class="ue-embed-head" [class.ue-embed-head--bare]="!showHeading()">
+      @if (showHeading()) {
+        <div>
+          <h2 class="ue-embed-title">
+            Claim eligibility
+            @if (data(); as d) {
+              <span class="cs-year">{{ d.designYearLabel }} · {{ installmentLabel() }}</span>
+            }
+          </h2>
+          <p class="ue-embed-sub">Every ULB of the State selected above.</p>
+        </div>
+      }
       @if (stateId()) {
         <a
           mat-stroked-button
@@ -24,15 +26,13 @@
         </a>
       }
     </div>
-  } @else if (cameFromApp) {
-    <!-- A RouterLink would still navigate on click, so going back in history is a plain button. -->
-    <button type="button" class="cs-back ue-back" (click)="goBack()">
-      <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
-    </button>
   } @else {
-    <a class="cs-back" [routerLink]="['claims-submission', stateId()]" [relativeTo]="mohuaRoute">
-      <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
-    </a>
+    <app-back-button
+      class="mb-3"
+      [parentLink]="['claims-submission', stateId()]"
+      [relativeTo]="mohuaRoute"
+      [parentName]="parentName()"
+    />
   }
 
   @if (data(); as d) {
@@ -89,24 +89,26 @@
 
     <section class="ue-bar" aria-label="Filters">
       <div class="ue-bar__row">
-        <button mat-stroked-button type="button" class="ue-pill" [matMenuTriggerFor]="stateMenu">
-          <i class="bi bi-geo-alt" aria-hidden="true"></i> State: <strong>{{ d.stateName }}</strong>
-          <i class="bi bi-chevron-down" aria-hidden="true"></i>
-        </button>
-        <mat-form-field class="cs-search ue-search" appearance="outline" subscriptSizing="dynamic">
-          <i class="bi bi-search" matPrefix aria-hidden="true"></i>
-          <input
-            matInput
-            type="search"
-            placeholder="Search ULB name or code"
-            aria-label="Search ULBs"
-            maxlength="100"
-            [value]="searchText()"
-            (input)="onSearch($any($event.target).value)"
-          />
-        </mat-form-field>
+        @if (canSwitchState()) {
+          <button mat-stroked-button type="button" class="ue-pill" [matMenuTriggerFor]="stateMenu">
+            <i class="bi bi-geo-alt" aria-hidden="true"></i> State: <strong>{{ d.stateName }}</strong>
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          </button>
+        } @else {
+          <!-- A disabled button gets no hover, so the tooltip sits on the wrapper. -->
+          <span matTooltip="This page is about one State">
+            <button mat-stroked-button type="button" class="ue-pill" disabled>
+              <i class="bi bi-geo-alt" aria-hidden="true"></i> State: <strong>{{ d.stateName }}</strong>
+              <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
+          </span>
+        }
+        <app-amount-display-toggle class="ms-auto" />
+      </div>
+
+      <div class="ue-bar__row">
         <mat-button-toggle-group
-          class="cs-toggle ms-auto"
+          class="cs-toggle"
           aria-label="Eligibility"
           hideSingleSelectionIndicator
           [value]="filters().eligibility ?? 'ALL'"
@@ -123,7 +125,7 @@
           >
           <mat-button-toggle
             value="EXEMPTION"
-            matTooltip="ULBs with an exemption request (requested, approved or returned), counted here only"
+            matTooltip="ULBs with an exemption (requested, approved, returned or automatic), counted here only"
             ><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Exemption
             <span class="badge rounded-pill cs-tint ms-1 ue-count">{{
               d.counts.buckets.exemption
@@ -136,9 +138,6 @@
             }}</span></mat-button-toggle
           >
         </mat-button-toggle-group>
-      </div>
-
-      <div class="ue-bar__row">
         @if (filters().eligibility === 'EXEMPTION') {
           <button
             mat-stroked-button
@@ -151,15 +150,6 @@
             <i class="bi bi-chevron-down" aria-hidden="true"></i>
           </button>
         }
-        <button
-          mat-stroked-button
-          type="button"
-          class="ue-pill"
-          [class.ue-pill--on]="filters().batch"
-          [matMenuTriggerFor]="batchMenu"
-        >
-          Batch: <strong>{{ batchLabel() }}</strong> <i class="bi bi-chevron-down" aria-hidden="true"></i>
-        </button>
         <!-- Letter status filter hidden 2026-12-03; restore it with its menu below and readFilters' letterStatus.
         <button
           mat-stroked-button
@@ -172,26 +162,11 @@
           <i class="bi bi-chevron-down" aria-hidden="true"></i>
         </button>
         -->
-        <button
-          mat-stroked-button
-          type="button"
-          class="ue-pill"
-          [class.ue-pill--on]="filters().condition"
-          [matMenuTriggerFor]="conditionMenu"
-        >
-          @if (conditionLabel(); as label) {
-            Failed condition: <strong>{{ label }}</strong>
-          } @else {
-            Failed condition
-          }
-          <i class="bi bi-chevron-down" aria-hidden="true"></i>
-        </button>
         @if (hasFilters()) {
-          <button mat-button type="button" class="ue-reset" (click)="resetFilters()">
-            <i class="bi bi-x-lg" aria-hidden="true"></i> Reset
+          <button mat-button type="button" class="ue-reset ms-auto" (click)="resetFilters()">
+            <i class="bi bi-x-lg" aria-hidden="true"></i> Clear all filters
           </button>
         }
-        <app-amount-display-toggle class="ms-auto" />
       </div>
     </section>
 
@@ -202,29 +177,6 @@
             <span class="ue-opt">
               <span>{{ s.name }}</span>
               @if (s.stateId === pickedStateId()) {
-                <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
-              }
-            </span>
-          </button>
-        }
-      </div>
-    </mat-menu>
-    <mat-menu #batchMenu="matMenu">
-      <div class="ue-menu-list">
-        <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('batch', null)">
-          <span class="ue-opt">
-            <span>All</span><span class="ue-opt__count">{{ d.counts.total }}</span>
-            @if (!filters().batch) {
-              <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
-            }
-          </span>
-        </button>
-        @for (o of batchOptions(); track o.value) {
-          <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('batch', o.value)">
-            <span class="ue-opt">
-              <span>{{ o.label }}</span
-              ><span class="ue-opt__count">{{ o.count }}</span>
-              @if (filters().batch === o.value) {
                 <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
               }
             </span>
@@ -280,28 +232,6 @@
       </div>
     </mat-menu>
     -->
-    <mat-menu #conditionMenu="matMenu">
-      <div class="ue-menu-list">
-        <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('condition', null)">
-          <span class="ue-opt">
-            <span>All ULBs</span>
-            @if (!filters().condition) {
-              <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
-            }
-          </span>
-        </button>
-        @for (c of d.conditions; track c.key) {
-          <button mat-menu-item type="button" class="ue-menu-item" (click)="setFilter('condition', c.key)">
-            <span class="ue-opt">
-              <span>{{ c.label }}</span>
-              @if (filters().condition === c.key) {
-                <i class="bi bi-check2 ue-opt__tick" aria-label="Selected"></i>
-              }
-            </span>
-          </button>
-        }
-      </div>
-    </mat-menu>
 
     <mat-card appearance="outlined" class="cs-panel mt-3">
       @if (error()) {
@@ -325,17 +255,102 @@
             }}
           </caption>
           <thead>
-            <tr>
+            <tr class="ue-head-row">
               <th scope="col" class="ue-sticky ue-sticky--sl">S.No</th>
-              <th scope="col" class="ue-sticky ue-sticky--ulb">ULB</th>
-              <th scope="col">Code</th>
+              <th scope="col" class="ue-sticky ue-sticky--ulb" [attr.aria-sort]="ariaSort('name')">
+                <button type="button" class="ue-sort" (click)="sort('name')">
+                  ULB <i class="bi {{ sortIcon('name') }}" aria-hidden="true"></i>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="ariaSort('code')">
+                <button type="button" class="ue-sort" (click)="sort('code')">
+                  Code <i class="bi {{ sortIcon('code') }}" aria-hidden="true"></i>
+                </button>
+              </th>
               <th scope="col">Eligibility</th>
-              <th scope="col">Batch</th>
+              <th scope="col" [attr.aria-sort]="ariaSort('batch')">
+                <button type="button" class="ue-sort" (click)="sort('batch')">
+                  Batch <i class="bi {{ sortIcon('batch') }}" aria-hidden="true"></i>
+                </button>
+              </th>
               @for (c of d.columns; track c.key) {
                 <th scope="col">{{ c.header }}</th>
               }
-              <th scope="col">Tied grant</th>
-              <th scope="col">Untied grant</th>
+              <th scope="col" [attr.aria-sort]="ariaSort('tied')">
+                <button type="button" class="ue-sort" (click)="sort('tied')">
+                  Tied grant <i class="bi {{ sortIcon('tied') }}" aria-hidden="true"></i>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="ariaSort('untied')">
+                <button type="button" class="ue-sort" (click)="sort('untied')">
+                  Untied grant <i class="bi {{ sortIcon('untied') }}" aria-hidden="true"></i>
+                </button>
+              </th>
+            </tr>
+            <!-- One filter per column under its header, all applied together; the toggle above filters Eligibility. -->
+            <tr class="ue-filter-row" data-cy="ulb-eligibility-filter-row">
+              <td class="ue-sticky ue-sticky--sl"><span class="visually-hidden">Column filters</span></td>
+              <td class="ue-sticky ue-sticky--ulb">
+                <input
+                  type="search"
+                  class="form-control form-control-sm ue-filter"
+                  [class.ue-filter--on]="filters().name"
+                  placeholder="Filter"
+                  aria-label="Filter by ULB name"
+                  maxlength="100"
+                  [value]="nameText()"
+                  (input)="onTextFilter('name', $any($event.target).value)"
+                />
+              </td>
+              <td>
+                <input
+                  type="search"
+                  class="form-control form-control-sm ue-filter"
+                  [class.ue-filter--on]="filters().code"
+                  placeholder="Filter"
+                  aria-label="Filter by code"
+                  maxlength="100"
+                  [value]="codeText()"
+                  (input)="onTextFilter('code', $any($event.target).value)"
+                />
+              </td>
+              <td></td>
+              <td>
+                <select
+                  class="form-select form-select-sm ue-filter"
+                  [class.ue-filter--on]="filters().batch"
+                  aria-label="Filter by batch"
+                  (change)="setFilter('batch', $any($event.target).value)"
+                >
+                  <option value="" [selected]="!filters().batch">All</option>
+                  @for (o of batchOptions(); track o.value) {
+                    <option [value]="o.value" [selected]="filters().batch === o.value">
+                      {{ o.label }} ({{ o.count }})
+                    </option>
+                  }
+                </select>
+              </td>
+              @for (c of d.columns; track c.key) {
+                <td>
+                  @if (c.kind !== 'amount') {
+                    <select
+                      class="form-select form-select-sm ue-filter"
+                      [class.ue-filter--on]="filters().cells[c.key]"
+                      [attr.aria-label]="'Filter by ' + c.header"
+                      (change)="setCellFilter(c.key, $any($event.target).value)"
+                    >
+                      <option value="" [selected]="!filters().cells[c.key]">All</option>
+                      @for (o of cellChoices().get(c.key) ?? []; track o.value) {
+                        <option [value]="o.value" [selected]="filters().cells[c.key] === o.value">
+                          {{ o.value }} ({{ o.count }})
+                        </option>
+                      }
+                    </select>
+                  }
+                </td>
+              }
+              <td></td>
+              <td></td>
             </tr>
           </thead>
           <tbody>
@@ -351,20 +366,14 @@
                     >{{ row.name }}</a
                   >
                 </td>
-                <td
-                  class="ue-code"
-                  [matTooltip]="row.censusCode ? 'Census code' : 'SB code'"
-                  [matTooltipDisabled]="!row.censusCode && !row.sbCode"
-                >
-                  {{ row.censusCode || row.sbCode || '-' }}
-                </td>
+                <td class="ue-code">{{ row.censusCode || row.sbCode || '-' }}</td>
                 <td>
                   @let badge = eligibilityBadge(row);
                   <span
                     class="cs-badge"
                     [class.cs-badge--good]="badge === 'ELIGIBLE'"
                     [class.cs-badge--review]="badge === 'UNDER_REVIEW'"
-                    [class.cs-badge--info]="badge === 'EXEMPTED'"
+                    [class.cs-badge--info]="badge === 'EXEMPTED' || badge === 'AUTO_EXEMPTED'"
                     [class.cs-badge--bad]="badge === 'INELIGIBLE'"
                     [matTooltip]="failedText(row)"
                     [matTooltipDisabled]="row.eligible"
@@ -373,13 +382,13 @@
                       class="bi"
                       [class.bi-check-circle-fill]="badge === 'ELIGIBLE'"
                       [class.bi-hourglass-split]="badge === 'UNDER_REVIEW'"
-                      [class.bi-shield-check]="badge === 'EXEMPTED'"
+                      [class.bi-shield-check]="badge === 'EXEMPTED' || badge === 'AUTO_EXEMPTED'"
                       [class.bi-x-circle-fill]="badge === 'INELIGIBLE'"
                       aria-hidden="true"
                     ></i>
                     {{ badgeLabels[badge] }}
                   </span>
-                  <!-- A request on an eligible ULB is always its pill; an Ineligible one still says why it is in
+                  <!-- An exemption on an eligible ULB is always its pill; an Ineligible one still says why it is in
                        the Exemption bucket. -->
                   @if (badge === 'INELIGIBLE') {
                     @if (exemptionText(row); as exemption) {
@@ -429,7 +438,21 @@
                     [matTooltip]="exactAmount(row.amounts?.[ci] ?? null)"
                     [matTooltipDisabled]="!row.amounts?.[ci]"
                   >
-                    {{ conditionText(row, ci) }}
+                    @if (row.requests?.[ci]; as request) {
+                      <app-exemption-request-card
+                        [label]="conditionText(row, ci)"
+                        [ulbName]="row.name"
+                        [requests]="[request]"
+                      />
+                    } @else if (row.autoExemptCells?.[ci] && row.autoExemption) {
+                      <app-exemption-request-card
+                        [label]="conditionText(row, ci)"
+                        [ulbName]="row.name"
+                        [autoExemption]="row.autoExemption"
+                      />
+                    } @else {
+                      {{ conditionText(row, ci) }}
+                    }
                   </td>
                 }
                 <td class="ue-amt" [matTooltip]="exactAmount(row.tied)" [matTooltipDisabled]="row.tied === null">
@@ -443,15 +466,13 @@
               <tr>
                 <td [attr.colspan]="d.columns.length + 7" class="text-center text-body-secondary py-4">
                   <i class="bi bi-search" aria-hidden="true"></i>
-                  @if (filters().search) {
-                    No ULB matches '{{ filters().search }}'.
+                  No ULB matches these filters.
+                  @if (filters().name || filters().code) {
                     @if (cutoffYear(); as year) {
                       <div class="small mt-1">
                         Cantonment Boards and ULBs formed after 31 March {{ year }} are not part of XVI FC.
                       </div>
                     }
-                  } @else {
-                    No ULB matches these filters.
                   }
                 </td>
               </tr>

@@ -122,6 +122,11 @@ export const ACTIVE_STATE_CHILD_ROUTES: Routes = [
     data: { rolesConfig: STATE_ROLES_CONFIG },
   },
   {
+    // The State admin no longer manages ADC teams (the Portal Admin and the ADC Admin do); old links land here.
+    path: 'adc-teams',
+    redirectTo: 'roles-teams-unified-view',
+  },
+  {
     path: 'register-ulb',
     data: { menuGroup: 'ulb-list' },
     loadComponent: () => import('./ulb-list/register-ulb/register-ulb.component').then((m) => m.RegisterUlbComponent),

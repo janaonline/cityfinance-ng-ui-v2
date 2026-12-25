@@ -112,6 +112,9 @@ export type ReviewStatus =
   | 'SUBMISSION_ACKNOWLEDGED_BY_MOHUA'
   | 'APPROVED_BY_STATE'
   | 'AWAITING_CLAIM_LETTER'
+  /** PMU's return and approval of a ULB form; the State sees them as MoHUA's. */
+  | 'RETURNED_BY_PMU'
+  | 'UNDER_REVIEW_BY_SO'
   | 'EXEMPTED'
   | 'EXEMPTION_PENDING'
   | 'EXEMPTION_REJECTED'
@@ -132,7 +135,7 @@ export const STATUS_BUCKETS: readonly StatusBucket[] = [
   {
     key: 'IN_PROGRESS',
     label: 'ULB In Progress',
-    statuses: ['IN_PROGRESS', 'RETURNED_BY_MOHUA'],
+    statuses: ['IN_PROGRESS', 'RETURNED_BY_MOHUA', 'RETURNED_BY_PMU'],
     icon: 'hourglass-split',
   },
   {
@@ -158,7 +161,7 @@ export const STATUS_BUCKETS: readonly StatusBucket[] = [
   {
     key: 'UNDER_REVIEW_BY_MOHUA',
     label: 'Under Review by MoHUA',
-    statuses: ['UNDER_REVIEW_BY_MOHUA'],
+    statuses: ['UNDER_REVIEW_BY_MOHUA', 'UNDER_REVIEW_BY_SO'],
     icon: 'send-check',
   },
 ];
@@ -198,6 +201,8 @@ export const STATUS_LABELS: Readonly<Record<ReviewStatus, string>> = {
   SUBMISSION_ACKNOWLEDGED_BY_MOHUA: 'Approved by MoHUA',
   APPROVED_BY_STATE: 'Approved by State',
   AWAITING_CLAIM_LETTER: 'Awaiting Claim Letter',
+  RETURNED_BY_PMU: 'Returned by MoHUA',
+  UNDER_REVIEW_BY_SO: 'Under Review by MoHUA',
   EXEMPTED: 'Exempted',
   EXEMPTION_PENDING: 'Exemption Pending',
   EXEMPTION_REJECTED: 'Exemption Rejected',
@@ -218,6 +223,11 @@ export interface UlbSubmissionRow {
   readonly enteredReviewAt: string | null;
   /** The selected form's own record id (annual account doc, bank account doc, ...) — null if not started. */
   readonly recordId: string | null;
+  /** Owning ADC's name, or null/absent when the ULB belongs to the State DMA directly. */
+  readonly adcName?: string | null;
+  /** Whether the caller may approve/return this row. Absent (older API) means yes; false for a State user
+   *  looking at an ADC-owned ULB, which is read-only for them. */
+  readonly canReview?: boolean;
   /** The form's configured label from the API (SLB: "Returned" for 4); wins over STATUS_LABELS. */
   readonly formStatusLabel?: string;
 }

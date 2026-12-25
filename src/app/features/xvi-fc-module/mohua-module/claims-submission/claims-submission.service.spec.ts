@@ -31,6 +31,27 @@ describe('ClaimsSubmissionService', () => {
     expect(result).toEqual({ states: [] });
   });
 
+  it('sends the eligibility column filters as a repeated param, and leaves out empty ones', () => {
+    service
+      .getUlbEligibility('s1', 'y1', {
+        name: 'agr',
+        cell: ['AUDITED:Yes', 'ELECTED_BODY:Elected'],
+        sortBy: 'tied',
+        sortOrder: 'desc',
+        code: '',
+        page: 1,
+      })
+      .subscribe();
+
+    const req = http.expectOne((r) => r.url.endsWith('xvi-fc/mohua/claim-letters/ulb-eligibility/s1/y1/1'));
+    expect(req.request.params.getAll('cell')).toEqual(['AUDITED:Yes', 'ELECTED_BODY:Elected']);
+    expect(req.request.params.get('name')).toBe('agr');
+    expect(req.request.params.get('sortBy')).toBe('tied');
+    expect(req.request.params.get('sortOrder')).toBe('desc');
+    expect(req.request.params.has('code')).toBeFalse();
+    req.flush({ success: true, data: {} });
+  });
+
   it('approves a claim letter with the revision it showed, unwrapping the envelope', () => {
     let result: unknown;
     service.approveClaimLetter('c1', 3).subscribe((r) => (result = r));

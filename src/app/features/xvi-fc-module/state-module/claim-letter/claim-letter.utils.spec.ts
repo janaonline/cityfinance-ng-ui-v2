@@ -8,6 +8,8 @@ import {
   copyReturnedLetterUlbs,
   formatClaimLetterBatchLabel,
   formatUnderReviewSuffix,
+  inAnotherLetterText,
+  refusedUlbsMessage,
   describeEligibilitySourceDescription,
   describeEligibilitySourceLabel,
   formatUlbBreakdown,
@@ -79,6 +81,38 @@ describe('formatClaimLetterBatchLabel', () => {
   it('adds -R<n> for a letter built after a return', () => expect(formatClaimLetterBatchLabel(2, 1)).toBe('2-R1'));
 });
 
+describe('refusedUlbsMessage', () => {
+  it('lists every code up to five, in the backend wording', () => {
+    expect(refusedUlbsMessage(['802896'])).toBe("1 selected ULB can't be claimed in the current batch: 802896.");
+    expect(refusedUlbsMessage(['802896', '802903'])).toBe(
+      "2 selected ULBs can't be claimed in the current batch: 802896, 802903.",
+    );
+  });
+
+  it('names only the first five past that', () => {
+    const codes = Array.from({ length: 300 }, (_, i) => `c${i + 1}`);
+    expect(refusedUlbsMessage(codes)).toBe(
+      "300 selected ULBs can't be claimed in the current batch, including c1, c2, c3, c4 and c5.",
+    );
+  });
+});
+
+describe('inAnotherLetterText', () => {
+  it("names the letter, with -R<n> after a return, and the State list's status", () => {
+    expect(inAnotherLetterText({ batchNumber: 2, resubmissionNumber: 0, statusLabel: 'In Progress' })).toBe(
+      'Already in Claim Letter 2 (In Progress).',
+    );
+    expect(inAnotherLetterText({ batchNumber: 1, resubmissionNumber: 1, statusLabel: 'Under Review by SO' })).toBe(
+      'Already in Claim Letter 1-R1 (Under Review by SO).',
+    );
+  });
+
+  it('stays generic when the letter could not be read', () =>
+    expect(inAnotherLetterText({ batchNumber: null, resubmissionNumber: 0, statusLabel: null })).toBe(
+      'Already in another claim letter.',
+    ));
+});
+
 describe('humanizeToken', () => {
   it('title-cases an underscore-separated token', () =>
     expect(humanizeToken('DEVOLUTION_FORMULA')).toBe('Devolution Formula'));
@@ -145,9 +179,10 @@ describe('formatUnderReviewSuffix', () => {
 });
 
 describe('buildExemptionBadges', () => {
-  it('makes one badge per status, under review first, naming the criteria', () =>
+  it('makes one badge per status, under review first and automatic last, naming the criteria', () =>
     expect(
       buildExemptionBadges([
+        { label: 'DUR', status: 'AUTOMATIC' },
         { label: 'Provisional Accounts', status: 'REJECTED' },
         { label: 'Audited Accounts', status: 'UNDER_REVIEW' },
         { label: 'Election Status', status: 'UNDER_REVIEW' },
@@ -157,13 +192,29 @@ describe('buildExemptionBadges', () => {
         status: 'UNDER_REVIEW',
         text: 'Exemption under review',
         tooltip: 'Exemption request under MoHUA review: Audited Accounts, Election Status',
+        cssClass: 'text-bg-warning',
       },
       {
         status: 'REJECTED',
         text: 'Exemption rejected by MoHUA',
         tooltip: 'Exemption request rejected by MoHUA: Provisional Accounts',
+        cssClass: 'text-bg-danger',
+      },
+      {
+        status: 'AUTOMATIC',
+        text: 'Auto Exempted',
+        tooltip: 'Automatically exempt as a new ULB: DUR',
+        cssClass: 'text-bg-info',
       },
     ]));
+
+  it('makes only "Auto Exempted" for a ULB with no request', () =>
+    expect(
+      buildExemptionBadges([
+        { label: 'AFS', status: 'AUTOMATIC' },
+        { label: 'DUR', status: 'AUTOMATIC' },
+      ]).map((badge) => [badge.text, badge.tooltip]),
+    ).toEqual([['Auto Exempted', 'Automatically exempt as a new ULB: AFS, DUR']]));
 
   it('makes none without notes', () => {
     expect(buildExemptionBadges(undefined)).toEqual([]);
@@ -178,7 +229,6 @@ describe('buildBatchNarrative', () => {
     liveClaimedTotal: 0,
     totalInstallmentAllocation: 25,
     remainingAfterThisBatch: 25,
-    slotsRemaining: 2,
     installment: 1 as const,
     formatAmount: (value: number) => `${value} Cr.`,
   };
@@ -202,18 +252,8 @@ describe('buildBatchNarrative', () => {
     expect(narrative[0]).toBe('This batch includes 2 of 10 eligible ULBs (20.0%).');
     expect(narrative[1]).toContain('Installment 2 allocation');
     expect(narrative[1]).toContain('20.0%'); // 5 / 25
-    expect(narrative[2]).toContain('20 Cr.');
-    expect(narrative[2]).toContain('2 more batches');
-  });
-
-  it('uses singular "batch" when exactly one slot remains', () => {
-    const narrative = buildBatchNarrative({ ...baseInput, rowCount: 1, slotsRemaining: 1 });
-    expect(narrative[2]).toContain('1 more batch.');
-  });
-
-  it('never shows a negative slot count when none remain', () => {
-    const narrative = buildBatchNarrative({ ...baseInput, rowCount: 1, slotsRemaining: -1 });
-    expect(narrative[2]).toContain('0 more batches');
+    // TS-1540: no count of the batches left (the claim letter limit is not shown to the State).
+    expect(narrative[2]).toBe('20 Cr. of the allocation will remain unclaimed after this batch.');
   });
 
   it('avoids divide-by-zero when expectedUlbCount or totalInstallmentAllocation is 0', () => {
@@ -259,7 +299,10 @@ describe('copyReturnedLetterUlbs', () => {
       [
         option('a'),
         option('b'),
-        option('c', { eligible: false, claimedInBatch: { batchNumber: 2 } }),
+        option('c', {
+          eligible: false,
+          claimedInBatch: { batchNumber: 2, resubmissionNumber: 0, statusLabel: 'In Progress' },
+        }),
         option('d', { eligible: false }),
       ],
       true,

@@ -51,7 +51,8 @@
   </div>
   }
 
-  <section class="card border-0 shadow-sm rounded-3 p-3 mb-4 account-card" aria-labelledby="account-card-title">
+  <section class="card border-0 shadow-sm rounded-3 p-3 mb-4 account-card"
+    [class.account-card--two-col]="startFields().length || endFields().length" aria-labelledby="account-card-title">
 
     @if (existingRecord()?.accountNumberMasked; as maskedAccount) {
     <div class="masked-account rounded-2 p-3 mb-3">
@@ -61,16 +62,76 @@
     }
 
     <form novalidate>
-      @for (item of visibleFields(); track item.key) {
-      <app-dynamic-form class="d-block mb-3" [field]="item" [group]="form"
+      @if (pfmsAgencyPending()) {
+      <div class="alert alert-secondary py-2 px-3 small mb-3" role="status">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>These PFMS agency details were added after your form
+        was submitted. The support team will fill them in.
+      </div>
+      }
+
+      @if (startFields().length || endFields().length) {
+      <!-- Paired rows: the n-th agency field sits beside the n-th bank field, so the two columns stay level however
+           long a help text is. On a phone the agency block comes first, then the bank block. -->
+      <div class="pfms-grid">
+        <h2 class="pfms-grid__heading pfms-grid__heading--start">
+          <i class="bi bi-building" aria-hidden="true"></i>PFMS agency details
+        </h2>
+        @for (item of startFields(); track item.key; let i = $index) {
+        <div class="pfms-grid__cell pfms-grid__cell--start" [style.--pfms-row]="i + 2">
+          <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+        </div>
+        }
+        <h2 class="pfms-grid__heading pfms-grid__heading--end">
+          <i class="bi bi-bank" aria-hidden="true"></i>Bank account
+        </h2>
+        @for (item of endFields(); track item.key; let i = $index) {
+        <div class="pfms-grid__cell pfms-grid__cell--end" [style.--pfms-row]="i + 2">
+          <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+        </div>
+        }
+      </div>
+      }
+
+      @for (item of fullWidthFields(); track item.key) {
+      <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+      }
+
+      <ng-template #fieldTpl let-item>
+      <app-dynamic-form class="d-block" [class.mb-3]="!item.hintText" [field]="item" [group]="form"
         [mode]="isEditable() ? 'edit' : 'view'"></app-dynamic-form>
+      @if (item.hintText && isEditable()) {
+      <p class="field-hint small text-muted mb-3">{{ item.hintText }}</p>
+      }
       @if (item.key === 'ifscCode') {
+      @if (isIfscLookupLoading()) {
+      <div class="d-flex align-items-center gap-2 text-muted small mb-3" role="status" aria-live="polite">
+        <span class="spinner-border spinner-border-sm flex-shrink-0" aria-hidden="true"></span>
+        Looking up the bank details...
+      </div>
+      }
+      @if (manualBankFields().length) {
+      <div class="alert alert-warning py-2 px-3 small mb-3" role="status" aria-live="polite">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+        We couldn't find this IFSC in the bank list. It may be a new branch. Check it against your cancelled
+        cheque and enter the bank details below. Your State DMA will verify them against the proof.
+      </div>
+      @for (bankField of manualBankFields(); track bankField.key) {
+      <app-dynamic-form class="d-block mb-3" [field]="bankField" [group]="form" mode="edit"></app-dynamic-form>
+      }
+      }
       @if (bankDetailsSummary(); as bank) {
       <div class="bank-details rounded-2 p-3 mb-3" role="status" aria-live="polite">
         <div class="bank-details__name d-flex align-items-center gap-2 mb-2">
+          @if (manualBankEntry()) {
+          <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
+          } @else {
           <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+          }
           <span>{{ bank.name }}</span>
         </div>
+        @if (manualBankEntry()) {
+        <p class="small text-muted mb-2">IFSC not found in the bank list. These details were entered by the ULB.</p>
+        }
         <p class="small mb-1"><strong>Branch:</strong> {{ bank.branch }}</p>
         <p class="small mb-1"><strong>Address:</strong> {{ bank.address }}</p>
         <p class="small mb-1"><strong>City:</strong> {{ bank.city }}</p>
@@ -81,7 +142,7 @@
       </div>
       }
       }
-      }
+      </ng-template>
 
       <div class="mb-0">
         <p class="form-label fw-semibold small mb-0">

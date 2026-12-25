@@ -10,6 +10,8 @@ const STATUS_BADGE_CLASS: Readonly<Record<ReviewStatus, string>> = {
   SUBMISSION_ACKNOWLEDGED_BY_MOHUA: 'text-bg-success',
   APPROVED_BY_STATE: 'text-bg-success',
   AWAITING_CLAIM_LETTER: 'text-bg-info',
+  RETURNED_BY_PMU: 'text-bg-danger',
+  UNDER_REVIEW_BY_SO: 'text-bg-success',
   EXEMPTED: 'text-bg-primary', // same badge treatment as the claim letter's "Exempted" chip
   EXEMPTION_PENDING: 'text-bg-warning',
   EXEMPTION_REJECTED: 'text-bg-danger',
@@ -41,14 +43,15 @@ export function daysPending(row: Pick<UlbSubmissionRow, 'formStatus' | 'lastUpda
   return Math.max(0, Math.floor(elapsedMs / (24 * 60 * 60 * 1000)));
 }
 
-/** A row can be bulk-approved/returned only while it's awaiting state action. */
+/** A row can be bulk-approved/returned only while it's awaiting state action and the caller owns it —
+ *  a State user can't act on an ADC-owned ULB (`canReview === false`). */
 export function isRowReviewable(row: UlbSubmissionRow): boolean {
-  return row.formStatus === 'UNDER_REVIEW_BY_STATE';
+  return row.formStatus === 'UNDER_REVIEW_BY_STATE' && row.canReview !== false;
 }
 
 /** Action-column label: `null` means the row has nothing actionable right now. */
 export function getRowActionLabel(row: UlbSubmissionRow): 'Review' | 'View' | null {
   if (!row.recordId) return null;
-  if (row.formStatus === 'UNDER_REVIEW_BY_STATE') return 'Review';
+  if (isRowReviewable(row)) return 'Review';
   return 'View';
 }

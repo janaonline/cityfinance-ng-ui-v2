@@ -4,7 +4,12 @@ import { ActivatedRoute } from '@angular/router';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 import { RolesTeamsOverviewComponent } from './roles-teams-overview.component';
-import { STATE_ROLES_CONFIG, MOHUA_ROLES_CONFIG, PMU_ROLES_CONFIG } from './roles-teams-overview.models';
+import {
+  ADC_ROLES_CONFIG,
+  STATE_ROLES_CONFIG,
+  MOHUA_ROLES_CONFIG,
+  PMU_ROLES_CONFIG,
+} from './roles-teams-overview.models';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
 
@@ -29,7 +34,29 @@ describe('RolesTeamsOverviewComponent', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => httpMock?.verify());
+  // The State page's profile cards load their own data (covered in state-team-profile's spec).
+  const profileUrl = `${baseUrl}xvi-fc/state-profile`;
+  afterEach(() => {
+    httpMock?.match(profileUrl);
+    httpMock?.verify();
+  });
+
+  it('shows the Department details / PFMS linkage cards on the State page only', async () => {
+    await setup(STATE_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/state-members`).flush([]);
+    expect(fixture.nativeElement.querySelector('app-state-team-profile')).not.toBeNull();
+    expect(httpMock.match(profileUrl).length).toBe(1);
+  });
+
+  it('does not show the State cards on the MoHUA page', async () => {
+    await setup(MOHUA_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/mohua-permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/mohua-members`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/pmu-members`).flush([]);
+    expect(fixture.nativeElement.querySelector('app-state-team-profile')).toBeNull();
+    expect(httpMock.match(profileUrl).length).toBe(0);
+  });
 
   it('should create with the STATE config', async () => {
     await setup(STATE_ROLES_CONFIG);
@@ -46,7 +73,7 @@ describe('RolesTeamsOverviewComponent', () => {
     httpMock.expectOne(`${baseUrl}users/pmu-members`).flush([]);
   });
 
-  it('falls back to each config\'s defaultSubRole when the stored user has none', async () => {
+  it("falls back to each config's defaultSubRole when the stored user has none", async () => {
     await setup(STATE_ROLES_CONFIG);
     httpMock.expectOne(`${baseUrl}users/permission-matrix`).flush([]);
     httpMock.expectOne(`${baseUrl}users/state-members`).flush([]);
@@ -76,12 +103,27 @@ describe('RolesTeamsOverviewComponent', () => {
     await setup(MOHUA_ROLES_CONFIG);
     httpMock.expectOne(`${baseUrl}users/mohua-permission-matrix`).flush([]);
     httpMock.expectOne(`${baseUrl}users/mohua-members`).flush([]);
-    httpMock.expectOne(`${baseUrl}users/pmu-members`).flush([
-      { _id: 'p1', name: 'Pmu One', mobile: '9000000001', designation: '', subRole: 'EDITOR', isActive: true, isXVIFCProfileVerified: true, lastActive: null },
-    ]);
+    httpMock
+      .expectOne(`${baseUrl}users/pmu-members`)
+      .flush([
+        {
+          _id: 'p1',
+          name: 'Pmu One',
+          mobile: '9000000001',
+          designation: '',
+          subRole: 'EDITOR',
+          isActive: true,
+          isXVIFCProfileVerified: true,
+          lastActive: null,
+        },
+      ]);
 
     expect(component.otherTeams()).toEqual([
-      jasmine.objectContaining({ title: 'PMU team', status: 'ready', members: [jasmine.objectContaining({ _id: 'p1' })] }),
+      jasmine.objectContaining({
+        title: 'PMU team',
+        status: 'ready',
+        members: [jasmine.objectContaining({ _id: 'p1' })],
+      }),
     ]);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Pmu One');
@@ -103,5 +145,43 @@ describe('RolesTeamsOverviewComponent', () => {
     httpMock.expectOne(`${baseUrl}users/state-members`).flush([]);
 
     expect(component.otherTeams()).toEqual([]);
+  });
+
+  it('ADC page hits the ADC endpoints with the Transfer card on', async () => {
+    await setup(ADC_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/adc-permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/adc-members`).flush([]);
+
+    expect(component.transferEnabled).toBeTrue();
+  });
+
+  it('demotes the ADC admin to Reviewer after they transfer ownership', async () => {
+    await setup(ADC_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/adc-permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/adc-members`).flush([]);
+
+    component.transferTargetId.set('m2');
+    component.confirmTransfer();
+    httpMock.expectOne(`${baseUrl}users/adc-members/transfer-submitter`).flush({});
+    httpMock.expectOne(`${baseUrl}users/adc-members`).flush([]);
+
+    expect(component.currentSubRole()).toBe('EDITOR');
+  });
+
+  it('keeps the Transfer card off for the existing State page', async () => {
+    await setup(STATE_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/state-members`).flush([]);
+
+    expect(component.transferEnabled).toBeFalse();
+  });
+
+  it('gives the State page no ADC lookup and no ADC Teams button', async () => {
+    await setup(STATE_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/state-members`).flush([]);
+    httpMock.expectNone(`${baseUrl}master/adc`);
+
+    expect(component.actionButtons().map((b) => b.label)).toEqual(['Permission matrix', 'Add Member']);
   });
 });

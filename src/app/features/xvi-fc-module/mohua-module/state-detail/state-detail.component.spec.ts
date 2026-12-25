@@ -1,7 +1,9 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, DeferBlockBehavior, DeferBlockState, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { NEVER, of, throwError } from 'rxjs';
+import { fakePlaces } from '../../shared/back-navigation/back-navigation.testing';
 import { AuthPermissionService } from '../../../../core/auth/auth-permission.service';
 import { StateClaimLetters } from '../claims-submission/claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
@@ -96,15 +98,20 @@ const stateClaims: StateClaimLetters = {
 
 describe('StateDetailComponent', () => {
   let detailService: { getDetail: jasmine.Spy };
-  let claimsService: { getStateClaimLetters: jasmine.Spy };
+  let claimsService: { getStateClaimLetters: jasmine.Spy; getUlbEligibility: jasmine.Spy };
   let isMohuaUser: boolean;
   let isPmuUser: boolean;
-  let ulbsService: { getUlbs: jasmine.Spy };
+  let ulbsService: { getUlbs: jasmine.Spy; getAllUlbs: jasmine.Spy };
+  let navigate: jasmine.Spy;
+  let fake: ReturnType<typeof fakePlaces>;
 
-  const create = () => {
+  const create = (query: Record<string, string> = {}, places?: Map<string, unknown>) => {
     const paramMap = convertToParamMap({ stateId: 'state-1', yearId: 'year-1' });
+    const queryParamMap = convertToParamMap(query);
     TestBed.configureTestingModule({
       imports: [StateDetailComponent],
+      // Claim Eligibility waits for the viewport; tests render it on purpose.
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [
         provideRouter([]),
         provideNoopAnimations(),
@@ -114,29 +121,74 @@ describe('StateDetailComponent', () => {
         { provide: AuthPermissionService, useValue: { isMohuaUser: () => isMohuaUser, isPmuUser: () => isPmuUser } },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap, parent: null }, paramMap: of(paramMap), parent: null },
+          useValue: { snapshot: { paramMap, queryParamMap, parent: null }, paramMap: of(paramMap), parent: null },
         },
       ],
     });
+    navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    fake = fakePlaces();
+    places?.forEach((place, key) => fake.saved.set(key, place));
     const fixture = TestBed.createComponent(StateDetailComponent);
     fixture.detectChanges();
     return fixture;
   };
 
+  /** MoHUA and PMU start on Claim Eligibility, so the ULB table needs the toggle first. */
+  const openProgress = (fixture: ComponentFixture<StateDetailComponent>) => {
+    fixture.componentInstance.selectUlbView('progress');
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const viewButtons = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll<HTMLButtonElement>('[data-cy="state-detail-ulb-view"] button'));
+
+  const ulbHeading = (host: HTMLElement) => host.querySelector('#sd-h-ulb')?.textContent?.trim();
+
   beforeEach(() => {
     detailService = { getDetail: jasmine.createSpy('getDetail').and.returnValue(of(detail)) };
-    ulbsService = { getUlbs: jasmine.createSpy('getUlbs').and.returnValue(of(ulbs)) };
+    ulbsService = {
+      getUlbs: jasmine.createSpy('getUlbs').and.returnValue(of(ulbs)),
+      getAllUlbs: jasmine.createSpy('getAllUlbs').and.returnValue(of(ulbs.items)),
+    };
     claimsService = {
       getStateClaimLetters: jasmine.createSpy('getStateClaimLetters').and.returnValue(of(stateClaims)),
+      getUlbEligibility: jasmine.createSpy('getUlbEligibility').and.returnValue(NEVER),
     };
     isMohuaUser = true;
     isPmuUser = false;
   });
 
-  it('loads the state and its first page of ULBs for the ids in the route', () => {
-    const fixture = create();
+  it('loads the state for the ids in the route, and for MoHUA and PMU opens on Claim Eligibility without the ULB list', () => {
+    let fixture = create();
+    let host = fixture.nativeElement as HTMLElement;
 
     expect(detailService.getDetail).toHaveBeenCalledOnceWith('state-1', 'year-1');
+    expect(fixture.componentInstance.stateName()).toBe('Tripura');
+    expect(fixture.componentInstance.ulbView()).toBe('eligibility');
+    expect(ulbHeading(host)).toBe('Claim Eligibility');
+    expect(viewButtons(host).map((b) => b.textContent?.trim())).toEqual(['Claim Eligibility', 'ULB-wise Progress']);
+    expect(viewButtons(host)[0].closest('mat-button-toggle')?.classList).toContain('mat-button-toggle-checked');
+    expect(host.querySelector('.sd-table')).toBeNull();
+    expect(ulbsService.getUlbs).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    isMohuaUser = false;
+    isPmuUser = true;
+    fixture = create();
+    host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.ulbView()).toBe('eligibility');
+    expect(viewButtons(host).length).toBe(2);
+    expect(ulbsService.getUlbs).not.toHaveBeenCalled();
+  });
+
+  it('loads the first page of ULBs the first time ULB-wise Progress opens, and not again on switching back', () => {
+    const fixture = create();
+    const host = fixture.nativeElement as HTMLElement;
+
+    viewButtons(host)[1].click();
+    fixture.detectChanges();
+    expect(ulbHeading(host)).toBe('ULB-wise Progress');
     expect(ulbsService.getUlbs).toHaveBeenCalledOnceWith('state-1', 'year-1', {
       page: 1,
       limit: 15,
@@ -144,13 +196,131 @@ describe('StateDetailComponent', () => {
       sortBy: 'ulbName',
       sortDir: 'asc',
     });
-    expect(fixture.componentInstance.stateName()).toBe('Tripura');
     expect(fixture.componentInstance.ulbs().length).toBe(1);
     expect(fixture.componentInstance.ulbTotal()).toBe(1);
+    expect(host.querySelectorAll('.sd-table tbody tr').length).toBe(1);
+
+    viewButtons(host)[0].click();
+    fixture.detectChanges();
+    expect(host.querySelector('.sd-table')).toBeNull();
+    viewButtons(host)[1].click();
+    fixture.detectChanges();
+    expect(ulbsService.getUlbs).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll('.sd-table tbody tr').length).toBe(1);
+  });
+
+  it('gives DoE ULB-wise Progress at once, with no toggle and no Claim Eligibility', () => {
+    isMohuaUser = false;
+    const fixture = create();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.ulbView()).toBe('progress');
+    expect(host.querySelector('[data-cy="state-detail-ulb-view"]')).toBeNull();
+    expect(ulbHeading(host)).toBe('ULB-wise Progress');
+    expect(ulbsService.getUlbs).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('.sd-eligibility')).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("comes back to the page, search and sort of ULB-wise Progress, under the State's name", () => {
+    const left = openProgress(create()).componentInstance;
+    left.onSort({ active: 'allocation', direction: 'desc' });
+    left.searchTerm.set('aga');
+    ulbsService.getUlbs.and.returnValue(of({ ...ulbs, pagination: { ...ulbs.pagination, page: 3 } }));
+    left.onPage({ pageIndex: 2, pageSize: 15, length: 60 });
+    expect(fake.leave()).toBe('Tripura');
+    const saved = fake.saved;
+    TestBed.resetTestingModule();
+    ulbsService.getUlbs.calls.reset();
+
+    const fixture = create({ ulbView: 'progress' }, saved);
+    expect(ulbsService.getUlbs).toHaveBeenCalledOnceWith('state-1', 'year-1', {
+      page: 3,
+      limit: 15,
+      search: 'aga',
+      sortBy: 'allocation',
+      sortDir: 'desc',
+    });
+    expect(fixture.nativeElement.querySelector('input[type="search"]').value).toBe('aga');
+  });
+
+  it('links Back to the Overview when opened directly, with no breadcrumb', () => {
+    const host = create().nativeElement as HTMLElement;
+    const link = host.querySelector('a[data-cy="back-button"]');
+    expect(link?.textContent?.trim()).toBe('Back to Overview');
+    expect(link?.getAttribute('href')).toBe('/overview');
+    expect(host.querySelector('nav[aria-label="Breadcrumb"]')).toBeNull();
+  });
+
+  it('keeps the view in the URL, replacing the entry, so Back from a ULB returns to it', () => {
+    const fixture = create();
+    const host = fixture.nativeElement as HTMLElement;
+
+    viewButtons(host)[1].click();
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      jasmine.objectContaining({
+        queryParams: { ulbView: 'progress' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }),
+    );
+    viewButtons(host)[0].click();
+    expect(navigate.calls.mostRecent().args[1]).toEqual(jasmine.objectContaining({ queryParams: { ulbView: null } }));
+  });
+
+  it('opens on ULB-wise Progress when the URL says so, loading the ULBs once and writing nothing', () => {
+    const fixture = create({ ulbView: 'progress' });
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.ulbView()).toBe('progress');
+    expect(ulbHeading(host)).toBe('ULB-wise Progress');
+    expect(ulbsService.getUlbs).toHaveBeenCalledTimes(1);
+    expect(host.querySelector<HTMLElement>('.sd-eligibility')?.hidden).toBeTrue();
+    expect(claimsService.getUlbEligibility).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps Claim Eligibility alive while ULB-wise Progress shows, so its filters survive with no reload', async () => {
+    const fixture = create();
+    const host = fixture.nativeElement as HTMLElement;
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Complete);
+    fixture.detectChanges();
+    const embedded = host.querySelector('app-mohua-ulb-eligibility');
+
+    viewButtons(host)[1].click();
+    fixture.detectChanges();
+    expect(host.querySelector<HTMLElement>('.sd-eligibility')?.hidden).toBeTrue();
+    expect(host.querySelector('app-mohua-ulb-eligibility')).toBe(embedded);
+
+    viewButtons(host)[0].click();
+    fixture.detectChanges();
+    expect(host.querySelector<HTMLElement>('.sd-eligibility')?.hidden).toBeFalse();
+    expect(host.querySelector('app-mohua-ulb-eligibility')).toBe(embedded);
+    expect(claimsService.getUlbEligibility).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the viewport, then shows this State's Claim Eligibility with no State picker or heading of its own", async () => {
+    const fixture = create();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.sd-eligibility__placeholder')).not.toBeNull();
+    expect(claimsService.getUlbEligibility).not.toHaveBeenCalled();
+
+    const [block] = await fixture.getDeferBlocks();
+    await block.render(DeferBlockState.Complete);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.sd-eligibility__placeholder')).toBeNull();
+    expect(host.querySelector('app-mohua-ulb-eligibility')).not.toBeNull();
+    expect(claimsService.getUlbEligibility.calls.mostRecent().args[0]).toBe('state-1');
+    expect(host.querySelector('.ue-embed-title')).toBeNull();
+    expect(host.querySelector('.ue-embed-head--bare')).not.toBeNull();
   });
 
   it("shows each ULB's unspent balance beside its allocation", () => {
-    const fixture = create();
+    const fixture = openProgress(create());
     const el: HTMLElement = fixture.nativeElement;
 
     const headers = Array.from(el.querySelectorAll('.sd-table th')).map((th) => th.textContent?.trim());
@@ -267,7 +437,7 @@ describe('StateDetailComponent', () => {
   });
 
   it('sorts and pages through the API, always from page 1 after a sort', () => {
-    const fixture = create();
+    const fixture = openProgress(create());
     ulbsService.getUlbs.calls.reset();
 
     fixture.componentInstance.onPage({ pageIndex: 2, pageSize: 15, length: 50 });
@@ -285,7 +455,7 @@ describe('StateDetailComponent', () => {
   });
 
   it('waits for a pause in typing before searching', fakeAsync(() => {
-    const fixture = create();
+    const fixture = openProgress(create());
     ulbsService.getUlbs.calls.reset();
 
     const type = (value: string) => fixture.componentInstance.onSearch({ target: { value } } as unknown as Event);
@@ -301,4 +471,28 @@ describe('StateDetailComponent', () => {
       jasmine.objectContaining({ search: 'chirala', page: 1 }),
     );
   }));
+  it('offers the State report download in the page header', () => {
+    const fixture = create();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.sd-head [data-cy="state-detail-download-report"]',
+    );
+
+    expect(button?.textContent).toContain('Download State report');
+    expect(button?.disabled).toBeFalse();
+  });
+
+  it('asks for every ULB of the State for the report, and says so when they cannot be loaded', () => {
+    ulbsService.getAllUlbs.and.returnValue(throwError(() => new Error('offline')));
+    const fixture = create();
+    const snackBar = fixture.debugElement.injector.get(MatSnackBar);
+    spyOn(snackBar, 'open');
+
+    fixture.componentInstance.downloadReport();
+
+    expect(ulbsService.getAllUlbs).toHaveBeenCalledOnceWith('state-1', 'year-1');
+    expect(snackBar.open).toHaveBeenCalledWith('Could not prepare the State report. Please try again.', 'Dismiss', {
+      duration: 4000,
+    });
+    expect(fixture.componentInstance.preparingReport()).toBeFalse();
+  });
 });

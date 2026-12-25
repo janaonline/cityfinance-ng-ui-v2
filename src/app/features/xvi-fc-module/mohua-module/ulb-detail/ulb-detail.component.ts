@@ -5,7 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatExpansionModule } from '@angular/material/expansion';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, UrlTree } from '@angular/router';
+import { BackButtonComponent } from '../../shared/back-navigation/back-button.component';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { SlbReviewComponent } from '../../state-module/ulb-submissions/slb-review/slb-review.component';
 import { ReviewFormId, SYSTEM_CHECKS_CONTENT } from '../../state-module/ulb-submissions/ulb-submissions.models';
@@ -15,7 +16,8 @@ import { findRouteParam } from '../route-params.util';
 import { MohuaStateDetailService } from '../state-detail/mohua-state-detail.service';
 import { RevealDirective } from '../state-detail/state-detail.directives';
 import { MohuaUlbFormsService } from './mohua-ulb-forms.service';
-import { DecisionEntry, ProcessingStatus, UlbFormsData } from './ulb-detail.models';
+import { DecisionEntry, PmuReturnInfo, ProcessingStatus, UlbFormsData } from './ulb-detail.models';
+import { pfmsAgencyRows } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/pfms-agency-rows.util';
 
 type Tone = 'good' | 'orange' | 'grey' | 'bad';
 
@@ -37,6 +39,8 @@ interface DocRow {
   fileUrl: string | null;
   status: ProcessingStatus;
   failedChecks: string[];
+  /** The ULB's State is exempt from this document (TS-1398): not asked for, not counted. */
+  exempted: boolean;
 }
 
 interface Approval {
@@ -51,8 +55,16 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-/** Approved wins over returned; MoHUA's decision wins over the State's. */
-function approvalOf(mohua: DecisionEntry | null | undefined, state: DecisionEntry | null | undefined): Approval | null {
+/** PMU's pending return comes first; then MoHUA's decision wins over the State's. */
+function approvalOf(
+  mohua: DecisionEntry | null | undefined,
+  state: DecisionEntry | null | undefined,
+  pmuReturn?: PmuReturnInfo | null,
+): Approval | null {
+  if (pmuReturn) {
+    const on = pmuReturn.returnedAt ? ` on ${formatDate(pmuReturn.returnedAt)}` : '';
+    return { text: `Returned by PMU${on}${pmuReturn.note ? ` — ${pmuReturn.note}` : ''}`, tone: 'orange' };
+  }
   const describe = (decision: DecisionEntry, by: string): Approval => ({
     text: `${decision.status === 'APPROVED' ? 'Approved' : 'Returned'} by ${by} on ${formatDate(decision.decidedAt)}${
       decision.status === 'RETURNED' && decision.note ? ` — ${decision.note}` : ''
@@ -69,13 +81,13 @@ function approvalOf(mohua: DecisionEntry | null | undefined, state: DecisionEntr
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackButtonComponent,
     DatePipe,
     MatButtonModule,
     MatCardModule,
     MatChipsModule,
     MatExpansionModule,
     MohuaPageLoaderComponent,
-    RouterLink,
     RevealDirective,
     SlbReviewComponent,
   ],
@@ -99,14 +111,26 @@ export class UlbDetailComponent {
   /** The ULB's database id — what every per-ULB form GET takes. */
   readonly ulbId = computed(() => this.params().get('ulbId') ?? '');
 
-  /** Set when the ULB was opened from a claim letter: the breadcrumb and back link then lead back to that letter. */
+  /** Set when the ULB was opened from a claim letter: its Back link in a new tab or after a refresh. */
   readonly claimLetterId = this.route.snapshot.queryParamMap?.get('claimLetter') ?? '';
 
-  /** Set when the ULB was opened from the ULB Eligibility page: the breadcrumb then returns there, filters included. */
-  readonly eligibilityReturn = readEligibilityReturn(this.router, this.location);
+  /** Set when the ULB was opened from the ULB Eligibility page: its Back link after a refresh, filters included. */
+  private readonly eligibilityUrl = readEligibilityReturn(this.router, this.location);
 
-  /** Loaded from the State detail API; the breadcrumb falls back to a generic label until it arrives. */
+  /** Loaded from the State detail API. */
   readonly stateName = signal('');
+
+  /** Where Back leads when the page before this one is not known. */
+  readonly parentPage = computed<{ link: UrlTree | string[]; name: string; query?: Params }>(() => {
+    if (this.eligibilityUrl) return { link: this.eligibilityUrl, name: 'Claim Eligibility' };
+    return this.claimLetterId
+      ? {
+          link: ['claims-submission', this.stateId(), 'letter', this.claimLetterId],
+          query: { tab: 'ulbs' },
+          name: 'Claim Letter',
+        }
+      : { link: ['review-state-submissions', this.stateId()], name: this.stateName() || 'State' };
+  });
   readonly forms = signal<UlbFormsData | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -160,7 +184,8 @@ export class UlbDetailComponent {
       case 'PROVISIONAL_STATEMENTS':
         return forms.unaudited.failed || forms.provisionalConfig.failed;
       case 'PFMS_BANK_ACCOUNT':
-        return forms.bank.failed;
+        // The config labels the agency rows; without it they would silently vanish, so offer Try again instead.
+        return forms.bank.failed || forms.bankConfig.failed;
       case 'SERVICE_LEVEL_BENCHMARKS':
         return forms.slb.failed;
       case 'DUR':
@@ -239,6 +264,7 @@ export class UlbDetailComponent {
       sizeKb: upload?.file.sizeKb ?? null,
       fileUrl: upload?.file.fileUrl ?? null,
       failedChecks: upload?.ocrInfo?.failedChecks ?? [],
+      exempted: false,
     });
 
     switch (this.selectedKey()) {
@@ -249,6 +275,8 @@ export class UlbDetailComponent {
         const section = (audited ? forms.audited : forms.unaudited).data?.data;
         return (config?.documents ?? []).map((def) => {
           const doc = section?.documents.find((d) => d.docId === def.id);
+          // An exempt document shows no file, even one uploaded before the exemption: it is not part of this form.
+          if (def.exempted) return { ...row(def.id, def.title, null, 'NOT_STARTED', null), exempted: true };
           return row(
             def.id,
             def.title,
@@ -273,13 +301,21 @@ export class UlbDetailComponent {
     if (!forms) return null;
     switch (this.selectedKey()) {
       case 'AUDITED_STATEMENTS':
-        return approvalOf(forms.audited.data?.data?.mohuaDecision, forms.audited.data?.data?.stateDecision);
+        return approvalOf(
+          forms.audited.data?.data?.mohuaDecision,
+          forms.audited.data?.data?.stateDecision,
+          forms.audited.data?.data?.returnInfo,
+        );
       case 'PROVISIONAL_STATEMENTS':
-        return approvalOf(forms.unaudited.data?.data?.mohuaDecision, forms.unaudited.data?.data?.stateDecision);
+        return approvalOf(
+          forms.unaudited.data?.data?.mohuaDecision,
+          forms.unaudited.data?.data?.stateDecision,
+          forms.unaudited.data?.data?.returnInfo,
+        );
       case 'PFMS_BANK_ACCOUNT':
-        return approvalOf(forms.bank.data?.mohuaDecision, forms.bank.data?.stateDecision);
+        return approvalOf(forms.bank.data?.mohuaDecision, forms.bank.data?.stateDecision, forms.bank.data?.returnInfo);
       case 'DUR':
-        return approvalOf(forms.dur.data?.mohuaDecision, forms.dur.data?.stateDecision);
+        return approvalOf(forms.dur.data?.mohuaDecision, forms.dur.data?.stateDecision, forms.dur.data?.returnInfo);
       default:
         return null;
     }
@@ -297,7 +333,8 @@ export class UlbDetailComponent {
     const documents = this.documents();
     const parts = [this.yearLabel()];
     if (this.hasRecord() && documents.length) {
-      parts.push(`${documents.filter((doc) => doc.uploadedAt).length} of ${documents.length} uploaded`);
+      const asked = documents.filter((doc) => !doc.exempted);
+      parts.push(`${asked.filter((doc) => doc.uploadedAt).length} of ${asked.length} uploaded`);
     }
     parts.push('read-only');
     const text = parts.filter(Boolean).join(' · ');
@@ -305,16 +342,14 @@ export class UlbDetailComponent {
   });
 
   readonly bank = computed(() => this.forms()?.bank.data ?? null);
+  /** PFMS agency details (TS-1442): labels from formjson 33, values from the bank account. */
+  readonly bankAgencyRows = computed(() => pfmsAgencyRows(this.forms()?.bankConfig.data?.data, this.bank()));
   readonly slb = computed(() => this.forms()?.slb.data ?? null);
 
   constructor() {
     this.load();
     this.loadStateName();
     this.loadUlbName();
-  }
-
-  backToEligibility(): void {
-    this.location.back();
   }
 
   load(): void {

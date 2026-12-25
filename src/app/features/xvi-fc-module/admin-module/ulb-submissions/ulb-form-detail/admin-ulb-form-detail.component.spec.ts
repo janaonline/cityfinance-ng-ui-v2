@@ -71,8 +71,17 @@ describe('historyTitle', () => {
 
   it('titles admin returns and claim-letter moves', () => {
     expect(historyTitle(entry({ action: 'RETURNED', actorStage: 'ADMIN' }))).toBe('Returned by Portal Admin');
+    expect(historyTitle(entry({ action: 'RETURNED', actorStage: 'ADMIN', batchId: 'b-1' }))).toBe(
+      'Returned by Portal Admin (bulk)',
+    );
     expect(historyTitle(entry({ action: 'APPROVED', actorStage: 'MOHUA' }))).toBe('Approved on claim letter');
     expect(historyTitle(entry({ action: 'RETURNED', actorStage: 'MOHUA' }))).toBe('Returned on claim letter');
+  });
+
+  it("titles PMU's decisions (admins see PMU by name)", () => {
+    expect(historyTitle(entry({ action: 'APPROVED', actorStage: 'PMU' }))).toBe('Approved by PMU');
+    expect(historyTitle(entry({ action: 'RETURNED', actorStage: 'PMU' }))).toBe('Returned by PMU');
+    expect(historyTitle(entry({ action: 'UNDO', actorStage: 'PMU' }))).toBe('PMU undid its decision');
   });
 });
 

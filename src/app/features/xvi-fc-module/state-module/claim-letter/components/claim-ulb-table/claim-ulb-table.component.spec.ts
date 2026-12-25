@@ -5,9 +5,13 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { ClaimLetterUlbOption, ClaimLetterUlbRow } from '../../claim-letter.models';
-import { ConfirmDialogService } from '../../../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { ClaimLetterUlbPickerDialogComponent } from '../ulb-picker-dialog/claim-letter-ulb-picker-dialog.component';
-import { ClaimUlbRowGroup, ClaimUlbTableComponent, createClaimUlbRowGroup } from './claim-ulb-table.component';
+import {
+  ClaimRowRejection,
+  ClaimUlbRowGroup,
+  ClaimUlbTableComponent,
+  createClaimUlbRowGroup,
+} from './claim-ulb-table.component';
 
 const ULB_OPTIONS: ClaimLetterUlbOption[] = [
   {
@@ -170,12 +174,58 @@ describe('ClaimUlbTableComponent', () => {
       );
     });
 
-    it('marks a ULB the last save refused light red too', () => {
-      fixture.componentRef.setInput('rejectedRows', new Map([[second.ulbId, { ulbId: 'Already in Claim Batch #2.' }]]));
+    it('marks a ULB the last save refused light red, with its reason on hover anywhere on the row', () => {
+      fixture.componentRef.setInput(
+        'rejectedRows',
+        new Map([[second.ulbId, { ulbId: 'Already in Claim Letter 2 (In Progress).' }]]),
+      );
       fixture.detectChanges();
 
+      const refused = rowFor('Sample Municipal Council');
       expect(isRed('Sample Municipal Council')).toBeTrue();
+      expect(refused.attributes['tabindex']).toBe('0');
+      expect(refused.injector.get(MatTooltip).message).toBe('Already in Claim Letter 2 (In Progress).');
+      expect(refused.injector.get(MatTooltip).disabled).toBeFalse();
+      // The red row and its hover say it all; no pill.
+      expect(refused.query(By.css('.badge.text-bg-danger'))).toBeNull();
       expect(isRed('Sample Municipal Corporation')).toBeFalse();
+    });
+  });
+
+  describe('rows already known to be ineligible', () => {
+    const reopen = (second: Partial<ClaimLetterUlbRow>) => {
+      const savedRows: ClaimLetterUlbRow[] = [
+        SAVED_ROWS[0],
+        { ...SAVED_ROWS[0], ulbId: ULB_OPTIONS[1].ulbId, ulbName: ULB_OPTIONS[1].ulbName, ...second },
+      ];
+      setupWithRows(
+        savedRows.map((row) => createClaimUlbRowGroup(true, { ulbId: row.ulbId, claimedAmount: row.claimAmount })),
+        { savedRows },
+      );
+    };
+    const rowAt = (i: number) => fixture.debugElement.queryAll(By.css('tr[data-cy="claim-ulb-table-row"]'))[i];
+
+    it("marks a reopened draft's ineligible ULB red before any save, first, with the backend reason", () => {
+      reopen({ eligible: false, stateGatePassed: true, ineligibleReason: 'Audited Accounts under review by MoHUA.' });
+
+      // "Sample Municipal Council" sorts after "...Corporation" A-Z, but a refused row comes first.
+      const first = rowAt(0);
+      expect((first.nativeElement as HTMLElement).textContent).toContain('Sample Municipal Council');
+      expect((first.nativeElement as HTMLElement).classList.contains('table-danger')).toBeTrue();
+      expect(first.injector.get(MatTooltip).message).toBe('Audited Accounts under review by MoHUA.');
+      expect((rowAt(1).nativeElement as HTMLElement).classList.contains('table-danger')).toBeFalse();
+    });
+
+    it('falls back to a plain reason when the response has none', () => {
+      reopen({ eligible: false, stateGatePassed: true });
+      expect(rowAt(0).injector.get(MatTooltip).message).toBe('This ULB is no longer eligible.');
+    });
+
+    it('leaves the rows alone when the State gate fails; the page banner covers that', () => {
+      reopen({ eligible: false, stateGatePassed: false, ineligibleReason: null });
+      const red = fixture.debugElement.queryAll(By.css('tr.table-danger'));
+      expect(red.length).toBe(0);
+      expect(component.rowViewModels().every((vm) => vm.refusal === null)).toBeTrue();
     });
   });
 
@@ -192,7 +242,7 @@ describe('ClaimUlbTableComponent', () => {
     expect(component.rowViewModels()[0].savedDifferencePercentage).toBe(5);
   });
 
-  it('badges a row whose exemption request is under MoHUA review or was rejected', () => {
+  it('badges a row by exemption: under MoHUA review, rejected, automatic', () => {
     setupWithRows(
       [createClaimUlbRowGroup(true, { ulbId: SAVED_ROWS[0].ulbId, claimedAmount: SAVED_ROWS[0].claimAmount })],
       {
@@ -203,6 +253,7 @@ describe('ClaimUlbTableComponent', () => {
             exemptionNotes: [
               { label: 'Audited Accounts', status: 'UNDER_REVIEW' },
               { label: 'Provisional Accounts', status: 'REJECTED' },
+              { label: 'DUR', status: 'AUTOMATIC' },
             ],
           },
         ],
@@ -213,11 +264,19 @@ describe('ClaimUlbTableComponent', () => {
     expect(badges.map((badge) => (badge.nativeElement as HTMLElement).textContent?.trim())).toEqual([
       'Exemption under review',
       'Exemption rejected by MoHUA',
+      'Auto Exempted',
     ]);
-    expect((badges[0].nativeElement as HTMLElement).classList).toContain('text-bg-info');
-    expect((badges[1].nativeElement as HTMLElement).classList).toContain('text-bg-danger');
+    ['text-bg-warning', 'text-bg-danger', 'text-bg-info'].forEach((cssClass, i) => {
+      const classes = (badges[i].nativeElement as HTMLElement).classList;
+      expect(classes).toContain('badge');
+      expect(classes).toContain(cssClass);
+    });
     // Focusable, so keyboard users can open the tooltip naming the forms.
-    expect(badges.map((badge) => (badge.nativeElement as HTMLElement).getAttribute('tabindex'))).toEqual(['0', '0']);
+    expect(badges.map((badge) => (badge.nativeElement as HTMLElement).getAttribute('tabindex'))).toEqual([
+      '0',
+      '0',
+      '0',
+    ]);
   });
 
   it('shows a re-picked ULB with the picker data, not the older saved row', () => {
@@ -239,7 +298,8 @@ describe('ClaimUlbTableComponent', () => {
       ]),
     );
 
-    component.removeRow(0);
+    // The page's "Remove this ULB" takes the row out, then the State adds it back.
+    rows.removeAt(0);
     component.addRow();
     fixture.detectChanges();
 
@@ -378,16 +438,18 @@ describe('ClaimUlbTableComponent', () => {
     expect(rows.at(1).controls.ulbId.value).toBe(ULB_OPTIONS[1].ulbId);
   });
 
-  it('removeRow removes the row at the given index', () => {
-    setupWithRows([
-      createClaimUlbRowGroup(true, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 }),
-      createClaimUlbRowGroup(true, { ulbId: ULB_OPTIONS[1].ulbId, claimedAmount: 8 }),
-    ]);
-
-    component.removeRow(0);
-
-    expect(rows.length).toBe(1);
-    expect(rows.at(0).controls.ulbId.value).toBe(ULB_OPTIONS[1].ulbId);
+  it('has no Remove column and no Remove all button, whether or not the table can be edited', () => {
+    for (const canEdit of [true, false]) {
+      setupWithRows([createClaimUlbRowGroup(canEdit, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 })], {
+        canEdit,
+      });
+      const host = fixture.nativeElement as HTMLElement;
+      const headers = Array.from(host.querySelectorAll('thead th')).map((th) => th.textContent?.trim());
+      expect(headers).not.toContain('Remove');
+      expect(host.querySelector('[aria-label="Remove row"]')).toBeNull();
+      expect(host.querySelector('[data-cy="claim-ulb-table-remove-all"]')).toBeNull();
+      expect(host.querySelector('.bi-trash')).toBeNull();
+    }
   });
 
   // ─── Live ±10% variance preview ──────────────────────────────────────────────
@@ -576,7 +638,7 @@ describe('ClaimUlbTableComponent', () => {
 
   // ─── Read-only mode ────────────────────────────────────────────────────────────
 
-  it('disables Add/Remove buttons and row controls when canEdit is false', () => {
+  it('disables the Add button and row controls when canEdit is false', () => {
     setupWithRows([createClaimUlbRowGroup(false, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 })], {
       canEdit: false,
     });
@@ -610,7 +672,7 @@ describe('ClaimUlbTableComponent', () => {
     });
 
     it('shows only the allocation: no claim input and no difference column', () => {
-      expect(headerTexts().length).toBe(5);
+      expect(headerTexts().length).toBe(4);
       expect(headerTexts().some((text) => text.startsWith('Claim Amount'))).toBeFalse();
       expect(headerTexts()).not.toContain('Difference (%)');
       expect(fixture.debugElement.query(By.css('[data-cy="claim-ulb-table-claim-amount"]'))).toBeNull();
@@ -627,11 +689,11 @@ describe('ClaimUlbTableComponent', () => {
       expect(component.rowViewModels().every((row) => row.savedDifferencePercentage === null)).toBeTrue();
     });
 
-    it('spans the empty state over the five remaining columns', () => {
+    it('spans the empty state over the four remaining columns', () => {
       setupWithRows([], { claimAmountEditable: false });
       const empty = fixture.debugElement.query(By.css('[data-cy="claim-ulb-table-empty"]'))
         .nativeElement as HTMLTableCellElement;
-      expect(empty.getAttribute('colspan')).toBe('5');
+      expect(empty.getAttribute('colspan')).toBe('4');
     });
   });
 
@@ -713,17 +775,17 @@ describe('ClaimUlbTableComponent', () => {
       expect(byCy('claim-ulb-table-no-match')?.textContent?.trim()).toBe('No ULBs match your search.');
     });
 
-    it('removes the ULB clicked on page 2, and steps back a page once the last page empties', () => {
+    it('steps back a page once the page removes the only row on the last page', () => {
       addPicked(51);
       component.goToTablePage(2);
       fixture.detectChanges();
       expect(rowText(0)).toContain('ULB 050');
 
-      domRows()[0].query(By.css('button[aria-label="Remove row"]')).nativeElement.click();
+      // The page's "Remove this ULB" banner button, not the table, takes rows out.
+      rows.removeAt(rows.controls.findIndex((row) => row.controls.ulbId.value === pickedOption(50).ulbId));
       fixture.detectChanges();
 
       expect(rows.length).toBe(50);
-      expect(rows.controls.some((row) => row.controls.ulbId.value === pickedOption(50).ulbId)).toBeFalse();
       expect(component.currentTablePage()).toBe(1);
       expect(domRows().length).toBe(50);
     });
@@ -734,85 +796,60 @@ describe('ClaimUlbTableComponent', () => {
       expect(footer).toContain('Total (all 60 ULBs)');
     });
 
-    it('Remove all confirms, then empties the table; cancelling keeps every row', () => {
-      addPicked(3);
-      const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.returnValue(of(false));
-
-      byCy('claim-ulb-table-remove-all')!.click();
-      expect(confirm.calls.mostRecent().args[0]).toEqual(
-        jasmine.objectContaining({ title: 'Remove all ULBs?', confirmText: 'Remove all' }),
-      );
-      expect(rows.length).toBe(3);
-
-      confirm.and.returnValue(of(true));
-      byCy('claim-ulb-table-remove-all')!.click();
-      fixture.detectChanges();
-      expect(rows.length).toBe(0);
-      expect(byCy('claim-ulb-table-empty')).not.toBeNull();
-    });
-
-    it('hides Remove all when the table cannot be edited', () => {
-      setupWithRows([createClaimUlbRowGroup(false, { ulbId: ULB_OPTIONS[0].ulbId, claimedAmount: 20 })], {
-        canEdit: false,
-      });
-      expect(byCy('claim-ulb-table-remove-all')).toBeNull();
-    });
-
     it('lists the rows known to be ineligible, for the page to offer removing them', () => {
       dialog.open.and.returnValue(dialogRefReturning([pickedOption(1), pickedOption(2, { eligible: false })]));
       component.addRow();
       expect(component.ineligibleUlbIds()).toEqual([pickedOption(2).ulbId]);
     });
 
-    it('marks a row whose ULB the server refused, and keeps the mark across pages', () => {
-      const picked = addPicked(60);
+    it('lists the rows a save refused first and goes back to page 1, so none hides on a later page', () => {
+      const picked = addPicked(60); // picked[0] is ULB 059, picked[1] ULB 058: both A-Z on page 2
+      component.goToTablePage(2);
+      fixture.detectChanges();
+
       fixture.componentRef.setInput(
         'rejectedRows',
-        new Map([[picked[0].ulbId, { ulbId: 'Already in Claim Batch #2.' }]]),
+        new Map<string, ClaimRowRejection>([
+          [picked[0].ulbId, { ulbId: 'Already in Claim Letter 2 (In Progress).' }],
+          [picked[1].ulbId, { claimedAmount: { message: 'Not allowed.', sentAmount: 1 } }],
+        ]),
       );
       fixture.detectChanges();
 
-      const badges = () => fixture.debugElement.queryAll(By.css('[data-cy="claim-ulb-table-ulb-error"]'));
-      expect(badges().length).toBe(0); // ULB 059 sorts onto page 2
-
-      component.goToTablePage(2);
-      fixture.detectChanges();
-      component.goToTablePage(1);
-      fixture.detectChanges();
-      component.goToTablePage(2);
-      fixture.detectChanges();
-
-      expect(badges().length).toBe(1);
-      expect((badges()[0].nativeElement as HTMLElement).textContent?.trim()).toBe('Not accepted');
+      expect(component.currentTablePage()).toBe(1);
+      const names = domRows().map((tr) => (tr.nativeElement as HTMLElement).textContent ?? '');
+      expect(names[0]).toContain('ULB 058');
+      expect(names[1]).toContain('ULB 059');
+      expect(names[2]).toContain('ULB 000');
+      const red = domRows().filter((tr) => (tr.nativeElement as HTMLElement).classList.contains('table-danger'));
+      expect(red.length).toBe(1); // the refused ULB; a refused amount shows its message instead
     });
 
-    it('adds, removes and clears nothing while a save is in flight', () => {
+    it('keeps the order while a claim amount is typed', () => {
+      const picked = addPicked(3);
+      fixture.componentRef.setInput(
+        'rejectedRows',
+        new Map<string, ClaimRowRejection>([[picked[0].ulbId, { ulbId: 'This ULB is no longer active.' }]]),
+      );
+      fixture.detectChanges();
+      const before = component.displayIndexes();
+
+      rows.at(1).controls.claimedAmount.setValue(12345);
+      fixture.detectChanges();
+
+      expect(component.displayIndexes()).toBe(before);
+    });
+
+    it('adds nothing while a save is in flight', () => {
       addPicked(3);
       fixture.componentRef.setInput('locked', true);
       fixture.detectChanges();
-      const confirm = spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.returnValue(of(true));
 
       component.addRow();
-      component.removeRow(0);
-      component.removeAll();
 
       expect(dialog.open).toHaveBeenCalledTimes(1); // addPicked's own pick
-      expect(confirm).not.toHaveBeenCalled();
       expect(rows.length).toBe(3);
       expect(byCy('claim-ulb-table-add')?.hasAttribute('disabled')).toBeTrue();
-      expect(byCy('claim-ulb-table-remove-all')?.hasAttribute('disabled')).toBeTrue();
-    });
-
-    it('tells the page which ULBs the user removed', () => {
-      const picked = addPicked(3);
-      const removed: string[][] = [];
-      component.ulbsRemoved.subscribe((ulbIds) => removed.push(ulbIds));
-      spyOn(TestBed.inject(ConfirmDialogService), 'confirm').and.returnValue(of(true));
-
-      component.removeRow(0);
-      component.removeAll();
-
-      expect(removed).toEqual([[picked[0].ulbId], [picked[1].ulbId, picked[2].ulbId]]);
     });
 
     it('does not re-sort the rows when only a claim amount changes', () => {

@@ -1,12 +1,7 @@
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import {
-  ComponentFixture,
-  TestBed,
-  fakeAsync,
-  tick,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -42,22 +37,27 @@ describe('LoginComponent', () => {
       'teardown',
     ]);
     routerSpy = jasmine.createSpyObj<Router>('Router', ['navigate', 'navigateByUrl']);
-    xvifcSpy = jasmine.createSpyObj<XvifcModuleService>('XvifcModuleService', [
-      'clearResolvedContext',
-    ]);
+    xvifcSpy = jasmine.createSpyObj<XvifcModuleService>('XvifcModuleService', ['clearResolvedContext']);
 
     routerSpy.navigate.and.resolveTo(true);
     routerSpy.navigateByUrl.and.resolveTo(true);
     authSpy.getCurrentUserSnapshot.and.returnValue(null);
     recaptchaSpy.execute.and.returnValue(of(''));
 
-    await TestBed.configureTestingModule({ imports: [HttpClientTestingModule, RouterTestingModule, LoginComponent], providers: [{ provide: MatDialogRef, useValue: { close: () => undefined } }, { provide: MAT_DIALOG_DATA, useValue: {} }, 
+    await TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule, RouterTestingModule, LoginComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: MAT_DIALOG_DATA, useValue: {} },
         provideNoopAnimations(),
         { provide: AuthService, useValue: authSpy },
         { provide: RecaptchaService, useValue: recaptchaSpy },
         { provide: Router, useValue: routerSpy },
         { provide: XvifcModuleService, useValue: xvifcSpy },
-        { provide: ActivatedRoute, useValue: { queryParams: of({ type: '16thFC' }), paramMap: of({ get: (_: string) => null }) } },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParams: of({ type: '16thFC' }), paramMap: of({ get: (_: string) => null }) },
+        },
       ],
     }).compileComponents();
 
@@ -76,43 +76,88 @@ describe('LoginComponent', () => {
     expect(xvifcSpy.clearResolvedContext).toHaveBeenCalledTimes(1);
   });
 
-  it('should keep the default login type for unsupported query params', async () => {
+  it('should keep the generic (null) login type for unsupported query params', async () => {
     TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({ imports: [HttpClientTestingModule, RouterTestingModule, LoginComponent], providers: [{ provide: MatDialogRef, useValue: { close: () => undefined } }, { provide: MAT_DIALOG_DATA, useValue: {} }, 
+    await TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule, RouterTestingModule, LoginComponent],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: MAT_DIALOG_DATA, useValue: {} },
         provideNoopAnimations(),
         { provide: AuthService, useValue: authSpy },
         { provide: RecaptchaService, useValue: recaptchaSpy },
         { provide: Router, useValue: routerSpy },
         { provide: XvifcModuleService, useValue: xvifcSpy },
-        { provide: ActivatedRoute, useValue: { queryParams: of({ type: 'unsupported' }), paramMap: of({ get: (_: string) => null }) } },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParams: of({ type: 'unsupported' }), paramMap: of({ get: (_: string) => null }) },
+        },
       ],
     }).compileComponents();
 
     const localFixture = TestBed.createComponent(LoginComponent);
     localFixture.detectChanges();
 
-    expect(localFixture.componentInstance['typeKey']()).toBe('15thFC');
+    expect(localFixture.componentInstance['typeKey']()).toBeNull();
   });
 
-  it('should enable the DOE role for the 16th FC and XVIFC sign-in', () => {
-    for (const type of ['16thFC', 'XVIFC'] as const) {
-      component['typeKey'].set(type);
-      expect(component['roleOptions']().find((role) => role.id === 'DOE')?.disabled).toBeFalsy();
-    }
+  it('should switch the identifier field to census code for ULB and email for other roles', () => {
+    const form = component['loginForm'];
+
+    form.controls.role.setValue('ULB');
+    component['onRoleChange']();
+    expect(component['identifierLabel']()).toBe('Census code');
+    form.controls.identifier.setValue('ulb@example.com');
+    expect(form.controls.identifier.valid).toBeFalse();
+
+    form.controls.role.setValue('STATE');
+    component['onRoleChange']();
+    expect(component['identifierLabel']()).toBe('Email address');
+    expect(form.controls.identifier.value).toBe('');
+    form.controls.identifier.setValue('state@example.gov.in');
+    expect(form.controls.identifier.valid).toBeTrue();
   });
 
-  it('should select enabled roles and ignore disabled roles', () => {
-    // DOE stays a disabled tile for sign-in types with no DOE access, such as Rankings.
-    component['typeKey'].set('ranking');
-    const [ulbRole] = component['roleOptions']();
-    const doeRole = component['roleOptions']().find((role) => role.id === 'DOE')!;
+  it('should list the prototype roles, with General not selectable yet', () => {
+    const roles = component['roleOptions'];
+    expect(roles.map((r) => r.label)).toEqual([
+      'ULB',
+      'State',
+      'MoHUA',
+      'DoE',
+      'Institutional',
+      'General (coming soon)',
+    ]);
+    expect(roles.filter((r) => r.disabled).map((r) => r.label)).toEqual(['General (coming soon)']);
+  });
 
-    component['selectRole'](ulbRole);
-    expect(component['loginForm'].controls.role.value).toBe('ULB');
-    expect(component['isRoleSelected']('ULB')).toBeTrue();
+  it('should show the hero modules as plain boxes, with Live and Coming soon badges', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const boxes = el.querySelectorAll('.lv3-mod');
+    expect(boxes.length).toBe(6);
+    expect(el.querySelectorAll('.lv3-mods button, .lv3-mods a').length).toBe(0);
+    expect(el.querySelectorAll('.lv3-mod__status--live').length).toBe(3);
+  });
 
-    component['selectRole'](doeRole);
-    expect(component['loginForm'].controls.role.value).toBe('ULB');
+  it('should run the ticker with the Data Hub states, and link CoP to its registration page', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const firstCopy = el.querySelector('.lv3-ticker__item:not([aria-hidden])')!;
+    expect(firstCopy.textContent).toContain('Andhra Pradesh, Kerala, Odisha and Telangana.');
+    expect(el.querySelectorAll('.lv3-ticker__item[aria-hidden="true"]').length).toBe(2);
+    expect(el.querySelector('.lv3-ticker button')).toBeNull();
+
+    const copLinks = Array.from(el.querySelectorAll<HTMLAnchorElement>('a')).filter((a) =>
+      /Community of Practitioners/.test(a.textContent ?? ''),
+    );
+    expect(copLinks.length).toBeGreaterThan(0);
+    copLinks.forEach((a) => expect(a.getAttribute('href')).toBe('cop-registration'));
+  });
+
+  it('should render the six FAQs and the sign-in card', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.lv3-faq__item').length).toBe(6);
+    expect(el.querySelector('.lv3-card__title')?.textContent).toContain('Sign in');
+    expect(el.querySelector('.lv3-card__note')?.textContent).toContain('Register for the Community of Practitioners');
   });
 
   it('should toggle password visibility', () => {
@@ -136,7 +181,7 @@ describe('LoginComponent', () => {
     expect(component['loginForm'].touched).toBeTrue();
   });
 
-  it('should submit password login with trimmed identifier and current login type', fakeAsync(() => {
+  it('should submit password login with trimmed identifier, selected role, and current login type', fakeAsync(() => {
     authSpy.login.and.returnValue(of({ user: { role: USER_TYPE.ULB } }));
     authSpy.extractUser.and.returnValue({ role: USER_TYPE.ULB } as any);
     component['loginForm'].setValue({
@@ -151,29 +196,16 @@ describe('LoginComponent', () => {
     expect(authSpy.login).toHaveBeenCalledWith({
       identifier: 'ulb@example.com',
       password: 'secret1',
+      role: 'ULB',
       type: '16thFC',
       recaptchaToken: '',
     });
-    expect(routerSpy.navigate).toHaveBeenCalledWith(['/xvifc/year'], { replaceUrl: true });
+    // Login always lands on the unified home page by default (TS-1262) — the home page's own
+    // cards, not login, decide where to go for XVI-FC/XV-FC/etc.
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/'], { replaceUrl: true });
   }));
 
-  it('should navigate XVI FC reviewers to the admin review area after password login', fakeAsync(() => {
-    component['typeKey'].set('XVIFC');
-    authSpy.login.and.returnValue(of({ user: { role: USER_TYPE.XVIFC } }));
-    authSpy.extractUser.and.returnValue({ role: USER_TYPE.XVIFC } as any);
-    component['loginForm'].setValue({
-      role: 'MOHUA',
-      identifier: 'mohua@example.com',
-      password: 'secret1',
-    });
-
-    component['onSubmit']();
-    tick();
-
-    expect(routerSpy.navigate).toHaveBeenCalledWith(['/admin/xvi-fc-review'], { replaceUrl: true });
-  }));
-
-  it('should honor stored post-login navigation before role-based redirects', fakeAsync(() => {
+  it('should honor stored post-login navigation before the default home redirect', fakeAsync(() => {
     component['typeKey'].set('XVIFC');
     sessionStorage.setItem('postLoginNavigationV2', '/saved/path');
     authSpy.login.and.returnValue(of({ user: { role: USER_TYPE.ULB } }));
@@ -225,7 +257,7 @@ describe('LoginComponent', () => {
   }));
 
   it('should navigate to forgot password with the current type', () => {
-    component['onForgotPassword']();
+    component['onForgotPassword'](new Event('click'));
 
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/auth/reset-password', '16thFC']);
   });

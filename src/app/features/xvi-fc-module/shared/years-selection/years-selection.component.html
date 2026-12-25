@@ -1,3 +1,9 @@
+@if (forwarding()) {
+  <!-- Going straight to a page that doesn't need the year: no year picker, just a spinner. -->
+  <div class="year-forwarding" role="status" aria-label="Opening">
+    <span class="spinner-border" aria-hidden="true"></span>
+  </div>
+} @else {
 <div class="year-overlay">
   <div class="year-card">
     <div class="year-card__header">
@@ -79,3 +85,4 @@
     </div>
   </div>
 </div>
+}

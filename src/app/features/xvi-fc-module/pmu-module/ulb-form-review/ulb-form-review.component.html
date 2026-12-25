@@ -1,0 +1,404 @@
+<main class="container-fluid px-3 px-md-4 px-xl-5 py-4 py-lg-5">
+  <button type="button" matButton class="back-btn mb-3" (click)="goBack()">
+    <i class="bi bi-arrow-left me-1"></i>Back to ULB Submissions
+  </button>
+
+  @if (ulbName()) {
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h1 class="ulb-name mb-0">{{ ulbName() }}</h1>
+      @if (ulbCode()) {
+        <span class="badge rounded-pill fy-badge">{{ ulbCode() }}</span>
+      }
+      @if (isAnnual() && yearLabel()) {
+        <span class="badge rounded-pill fy-badge">FY {{ yearLabel() }}</span>
+      }
+    </div>
+  }
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    @for (tab of tabs; track tab.key) {
+      <button
+        type="button"
+        class="section-tab"
+        [class.section-tab--active]="activeTab() === tab.key"
+        (click)="selectTab(tab)"
+      >
+        <i [class]="'bi bi-' + tab.icon + ' me-1'"></i>{{ tab.label }}
+      </button>
+    }
+  </div>
+
+  @if (isLoading()) {
+    <div class="d-flex justify-content-center py-5">
+      <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+    </div>
+  } @else if (loadError()) {
+    <app-page-error-state
+      title="Failed to load this ULB"
+      message="We couldn't load this ULB's forms. Please check your connection and try again."
+      (retry)="load()"
+    />
+  } @else {
+    <div class="card border-0 shadow-sm" [@tabSlide]="activeTabIndex()">
+      <div class="card-body">
+        @if (activeTab() === 'SLB') {
+          <p class="text-secondary small mb-3">
+            Service Level Benchmarks are not reviewed by PMU yet; shown read-only.
+          </p>
+          @if (contentFailed()) {
+            <ng-container *ngTemplateOutlet="formFailed" />
+          } @else if (!hasRecord()) {
+            <ng-container *ngTemplateOutlet="formMissing" />
+          } @else {
+            <app-slb-review [data]="slb()" />
+          }
+        } @else {
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <h2 class="h6 fw-bold text-uppercase mb-0">{{ activeForm()?.label ?? 'Form' }}</h2>
+              @if (activeForm()?.status !== null && activeForm()?.statusLabel) {
+                <span [class]="'badge rounded-pill doc-status-badge ' + badgeClass(activeForm()!.status)">
+                  {{ activeForm()!.statusLabel }}
+                </span>
+              }
+            </div>
+            @if (hasRecord()) {
+              <button type="button" class="pfms-history-toggle" (click)="toggleHistory()">
+                <i
+                  class="bi"
+                  [class.bi-chevron-down]="!history().expanded"
+                  [class.bi-chevron-up]="history().expanded"
+                ></i>
+                View History
+              </button>
+            }
+          </div>
+
+          @if (hasRecord()) {
+            <div
+              class="return-box-wrapper mb-3"
+              [class.history-panel]="history().expanded"
+              [class.return-box-wrapper--open]="history().expanded"
+            >
+              <div class="return-box-inner">
+                @if (history().loading) {
+                  <ul class="history-list" aria-hidden="true">
+                    @for (i of historySkeletonRows; track i) {
+                      <li class="history-item">
+                        <span class="skeleton-dot"></span>
+                        <div class="history-item-body">
+                          <div class="d-flex justify-content-between align-items-baseline gap-2">
+                            <span class="skeleton-bar skeleton-bar--title"></span>
+                            <span class="skeleton-bar skeleton-bar--date"></span>
+                          </div>
+                          <span class="skeleton-bar skeleton-bar--status"></span>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                } @else if (historyDisplay().length === 0) {
+                  <p class="text-secondary small mb-0 py-2">No history yet.</p>
+                } @else {
+                  <ul class="history-list">
+                    @for (log of historyDisplay(); track $index) {
+                      <li class="history-item">
+                        <span
+                          class="history-item-dot"
+                          [class.history-item-dot--returned]="log.action === 'RETURNED'"
+                        ></span>
+                        <div class="history-item-body">
+                          <div class="d-flex justify-content-between align-items-baseline gap-2">
+                            <span class="history-item-title">{{ log.title }}</span>
+                            <span class="history-item-date">{{ log.createdAt | date: 'MMM d, y, h:mm a' }}</span>
+                          </div>
+                          @if (log.toStatusLabel) {
+                            <span class="history-item-status">{{ log.toStatusLabel }}</span>
+                          }
+                          @if (log.note) {
+                            <p class="history-item-note mb-0">{{ log.note }}</p>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </div>
+          }
+
+          @if (contentFailed()) {
+            <ng-container *ngTemplateOutlet="formFailed" />
+          } @else if (!hasRecord()) {
+            <ng-container *ngTemplateOutlet="formMissing" />
+          } @else if (activeTab() === 'PFMS') {
+            @if (bank(); as bank) {
+              <div class="pfms-details-panel mb-3">
+                @for (row of bankAgencyRows(); track row.key) {
+                  <div class="pfms-detail-row" data-cy="pmu-ulb-pfms-agency-row">
+                    <span class="pfms-detail-label">{{ row.label }}</span>
+                    <span class="pfms-detail-value" [class.text-secondary]="!row.value">{{
+                      row.value || 'Not provided yet'
+                    }}</span>
+                  </div>
+                }
+                <div class="pfms-detail-row">
+                  <span class="pfms-detail-label">Bank Name</span>
+                  <span class="pfms-detail-value">{{ bank.bankDetails.name }}</span>
+                </div>
+                <div class="pfms-detail-row">
+                  <span class="pfms-detail-label">Account Number</span>
+                  <span class="pfms-detail-value">{{ bank.accountNumberMasked }}</span>
+                </div>
+                <div class="pfms-detail-row">
+                  <span class="pfms-detail-label">IFSC Code</span>
+                  <span class="pfms-detail-value">{{ bank.ifscCode }}</span>
+                </div>
+                @if (bank.designYearLabel) {
+                  <div class="pfms-detail-row">
+                    <span class="pfms-detail-label">Submitted for</span>
+                    <span class="pfms-detail-value">FY {{ bank.designYearLabel }}</span>
+                  </div>
+                }
+              </div>
+
+              <div class="doc-row mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                  <p class="doc-title fw-semibold mb-0">{{ bank.proofFile.originalName }}</p>
+                  <button
+                    type="button"
+                    matButton="outlined"
+                    class="view-pdf-btn"
+                    (click)="viewFile(bank.proofFile.fileUrl)"
+                  >
+                    <i class="bi bi-eye me-1"></i>View Document
+                  </button>
+                </div>
+              </div>
+            }
+          } @else {
+            <div class="doc-list">
+              @for (row of docRows(); track row.docId) {
+                <div class="doc-row">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                      <p class="doc-title fw-semibold mb-0">
+                        {{ row.title }}
+                        @if (!row.required && !row.exempted) {
+                          <span class="optional-badge ms-1">Optional</span>
+                        }
+                      </p>
+                      @if (row.exempted) {
+                        <p class="doc-date text-secondary small mb-0">The State has an exemption for this document</p>
+                      } @else if (row.uploadedAt) {
+                        <p class="doc-date text-secondary small mb-0">
+                          Uploaded on: {{ row.uploadedAt | date: 'mediumDate' }}
+                        </p>
+                      } @else {
+                        <p class="doc-date text-secondary small mb-0">Not uploaded</p>
+                      }
+                    </div>
+
+                    <div class="d-flex align-items-center gap-3 doc-row-controls">
+                      @if (row.exempted) {
+                        <span class="badge rounded-pill doc-status-badge passed-badge" data-cy="pmu-ulb-doc-exempted"
+                          >Exempted by request</span
+                        >
+                      } @else if (row.decision?.status === 'APPROVED') {
+                        <span class="badge rounded-pill doc-status-badge passed-badge">Approved</span>
+                      } @else if (row.decision?.status === 'RETURNED') {
+                        <span class="badge rounded-pill doc-status-badge failed-badge">Returned</span>
+                      } @else if (row.processingStatus === 'PASSED') {
+                        <span class="badge rounded-pill doc-status-badge passed-badge">Passed</span>
+                      } @else if (row.processingStatus === 'FAILED') {
+                        <span class="badge rounded-pill doc-status-badge failed-badge">Failed</span>
+                      } @else {
+                        <span class="badge rounded-pill doc-status-badge text-bg-light text-dark border">{{
+                          row.processingStatus
+                        }}</span>
+                      }
+                      @if (row.wasReuploaded) {
+                        <span
+                          class="badge rounded-pill doc-status-badge reuploaded-badge"
+                          matTooltip="The ULB uploaded a new file after the last decision"
+                        >
+                          <i class="bi bi-arrow-repeat me-1"></i>Re-uploaded
+                        </span>
+                      }
+                      @if (!row.exempted) {
+                        <button
+                          type="button"
+                          matButton="outlined"
+                          class="view-pdf-btn"
+                          [disabled]="!row.fileUrl"
+                          (click)="viewFile(row.fileUrl)"
+                        >
+                          <i class="bi bi-eye me-1"></i>View PDF
+                        </button>
+                      }
+                    </div>
+                  </div>
+                  @if (row.decision?.status === 'RETURNED' && row.decision?.note) {
+                    <p class="returned-note mb-0">
+                      <i class="bi bi-exclamation-circle me-1"></i>Returned: {{ row.decision?.note }}
+                    </p>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          @if (stateDecision(); as decision) {
+            <p class="text-secondary small mt-3 mb-0">
+              <i class="bi bi-person-check me-1"></i>
+              State {{ decision.status === 'APPROVED' ? 'approved' : 'returned' }} this form
+              @if (decision.decidedBy.name) {
+                ({{ decision.decidedBy.name }})
+              }
+              on {{ decision.decidedAt | date: 'MMM d, y, h:mm a' }}.
+            </p>
+          }
+
+          <!-- inert, not @if, so the box still animates open and shut. -->
+          <div
+            class="return-box-wrapper"
+            [class.return-box-wrapper--open]="returning()"
+            [attr.inert]="returning() ? null : ''"
+            data-cy="pmu-ulb-return-box"
+          >
+            <div class="return-box-inner">
+              @if (needsDocPicks()) {
+                <p class="return-box-label mb-1">Documents to re-open <span class="text-danger">*</span></p>
+                <p class="text-secondary small mb-2">The ULB can re-upload only these. The others stay approved.</p>
+                <div class="doc-pick-list mb-3">
+                  @for (doc of pickableDocs(); track doc.docId) {
+                    <mat-checkbox [checked]="pickedDocIds().has(doc.docId)" (change)="togglePick(doc.docId)">
+                      {{ doc.title }}
+                    </mat-checkbox>
+                  }
+                </div>
+              }
+              <label class="return-box-label" for="pmu-return-remark">
+                Reason for returning this form <span class="text-danger">*</span>
+              </label>
+              <textarea
+                id="pmu-return-remark"
+                class="return-box-textarea"
+                rows="3"
+                [maxLength]="remarkMax"
+                placeholder="e.g. The balance sheet is not signed by the auditor."
+                [value]="remarkDraft()"
+                (input)="remarkDraft.set($any($event.target).value)"
+              ></textarea>
+              <div class="d-flex justify-content-between align-items-center mt-1">
+                <span
+                  class="return-box-char-count"
+                  [class.return-box-char-count--invalid]="remarkDraft().trim().length < remarkMin"
+                >
+                  {{ remarkDraft().trim().length }} / {{ remarkMax }} &middot; minimum {{ remarkMin }} characters
+                </span>
+              </div>
+              <p class="text-secondary small mt-2 mb-0">
+                The ULB is emailed this remark. It sees the form as "Returned by MoHUA".
+              </p>
+              <div class="d-flex justify-content-end gap-2 mt-2">
+                <button type="button" matButton (click)="cancelReturn()">Cancel</button>
+                <button
+                  type="button"
+                  matButton="filled"
+                  class="return-box-submit"
+                  [disabled]="!canSubmitReturn()"
+                  (click)="submitReturn()"
+                >
+                  @if (isActing() === 'return') {
+                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                  }
+                  Submit and Return
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    @if (activeTab() !== 'SLB') {
+      @if (showDecisionBar()) {
+        <div class="page-footer d-flex flex-wrap justify-content-end gap-2 mt-3">
+          <span [matTooltip]="permissions().canReturn ? '' : (reasons()?.return ?? '')">
+            <button
+              type="button"
+              matButton="outlined"
+              class="text-danger"
+              [disabled]="!!isActing() || !permissions().canReturn"
+              (click)="startReturn()"
+            >
+              <i class="bi bi-arrow-counterclockwise me-1"></i>Return to ULB
+            </button>
+          </span>
+          <span [matTooltip]="permissions().canApprove ? '' : (reasons()?.approve ?? '')">
+            <button
+              type="button"
+              matButton="filled"
+              [disabled]="!!isActing() || !permissions().canApprove"
+              (click)="approve()"
+            >
+              @if (isActing() === 'approve') {
+                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+              } @else {
+                <i class="bi bi-check-circle-fill me-1"></i>
+              }
+              Approve Form
+            </button>
+          </span>
+        </div>
+      } @else if (pendingNote()) {
+        <p class="text-secondary small mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>{{ pendingNote() }}</p>
+      }
+
+      @if (pmuDecision(); as decision) {
+        <div
+          class="approval-banner d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3"
+          [class.approval-banner--returned]="decision.status === 'RETURNED'"
+        >
+          <span class="approval-banner-text">
+            <i
+              class="bi"
+              [class.bi-check-circle-fill]="decision.status === 'APPROVED'"
+              [class.bi-arrow-return-left]="decision.status === 'RETURNED'"
+            ></i>
+            {{ decision.status === 'APPROVED' ? 'Approved' : 'Returned' }} by {{ decision.decidedBy.name || 'PMU' }} on
+            {{ decision.decidedAt | date: 'MMM d, y, h:mm a' }}
+            @if (decision.status === 'RETURNED' && decision.note) {
+              &middot; "{{ decision.note }}"
+            }
+            @if (nextStep(); as next) {
+              <span class="approval-banner-next d-block">Next: {{ next }}</span>
+            }
+          </span>
+          @if (permissions().canUndo) {
+            <button type="button" class="approval-banner-action" [disabled]="!!isActing()" (click)="undo()">
+              Undo decision
+            </button>
+          } @else if (reasons()?.undo) {
+            <span class="small text-secondary undo-blocked" [matTooltip]="reasons()?.undo ?? ''">
+              <i class="bi bi-lock me-1"></i>Undo not available
+            </span>
+          }
+        </div>
+      }
+    }
+  }
+
+  <ng-template #formFailed>
+    <div class="py-4 text-center" role="alert" data-cy="pmu-ulb-form-failed">
+      <p class="text-danger mb-2">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Could not load this form.
+      </p>
+      <button mat-stroked-button type="button" (click)="load()">Try again</button>
+    </div>
+  </ng-template>
+
+  <ng-template #formMissing>
+    <p class="text-secondary py-4 mb-0 text-center">This ULB hasn't submitted this form yet.</p>
+  </ng-template>
+</main>

@@ -12,7 +12,7 @@
   } @else if (error()) {
     <div class="cs-state cs-error" role="alert">
       <p>{{ error() }}</p>
-      <button mat-stroked-button type="button" (click)="load()">Try again</button>
+      <button mat-stroked-button type="button" (click)="retry()">Try again</button>
     </div>
   } @else {
     @if (data(); as d) {

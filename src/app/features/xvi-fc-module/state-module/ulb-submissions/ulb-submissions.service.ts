@@ -32,6 +32,8 @@ const NUMERIC_TO_REVIEW_STATUS: Record<number, ReviewStatus> = {
   8: 'APPROVED_BY_STATE',
   9: 'AWAITING_CLAIM_LETTER',
   12: 'EXEMPTED', // FORM_STATUS.EXEMPTED_ACKNOWLEDGED - only ever set on SLB today
+  14: 'RETURNED_BY_PMU',
+  15: 'UNDER_REVIEW_BY_SO',
 };
 
 const REVIEW_STATUS_TO_NUMERIC: Partial<Record<ReviewStatus, number>> = {
@@ -45,6 +47,8 @@ const REVIEW_STATUS_TO_NUMERIC: Partial<Record<ReviewStatus, number>> = {
   APPROVED_BY_STATE: 8,
   AWAITING_CLAIM_LETTER: 9,
   EXEMPTED: 12,
+  RETURNED_BY_PMU: 14,
+  UNDER_REVIEW_BY_SO: 15,
 };
 
 // The dev backend may return bare objects instead of { success, data } wrappers.
@@ -63,6 +67,8 @@ interface AnnualAccountSubmissionRow {
   lastUpdatedAt: string | null;
   enteredReviewAt: string | null;
   annualAccountId: string | null;
+  adcName?: string | null;
+  canReview?: boolean;
 }
 
 interface AnnualAccountListResponse {
@@ -82,6 +88,8 @@ interface BankAccountSubmissionRow {
   lastUpdatedAt: string | null;
   enteredReviewAt: string | null;
   bankAccountId: string | null;
+  adcName?: string | null;
+  canReview?: boolean;
 }
 
 interface BankAccountListResponse {
@@ -101,6 +109,8 @@ interface DurSubmissionRow {
   lastUpdatedAt: string | null;
   enteredReviewAt: string | null;
   durId: string | null;
+  adcName?: string | null;
+  canReview?: boolean;
 }
 
 interface DurListResponse {
@@ -120,6 +130,8 @@ interface SlbSubmissionRow {
   formStatusLabel?: string;
   lastUpdatedAt: string | null;
   slbFormId: string | null;
+  adcName?: string | null;
+  canReview?: boolean;
 }
 
 interface SlbListResponse {
@@ -188,6 +200,8 @@ export class UlbSubmissionsService {
           lastUpdatedAt: row.lastUpdatedAt,
           enteredReviewAt: row.enteredReviewAt,
           recordId: row.annualAccountId,
+          adcName: row.adcName ?? null,
+          canReview: row.canReview,
         }));
 
         return { total: raw.total, page: raw.page, pageSize: raw.pageSize, rows, counts: raw.counts };
@@ -224,6 +238,8 @@ export class UlbSubmissionsService {
           lastUpdatedAt: row.lastUpdatedAt,
           enteredReviewAt: row.enteredReviewAt,
           recordId: row.bankAccountId,
+          adcName: row.adcName ?? null,
+          canReview: row.canReview,
         }));
         const counts = Object.fromEntries(
           Object.entries(raw.counts).map(([numeric, count]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], count]),
@@ -261,6 +277,8 @@ export class UlbSubmissionsService {
           lastUpdatedAt: row.lastUpdatedAt,
           enteredReviewAt: row.enteredReviewAt,
           recordId: row.durId,
+          adcName: row.adcName ?? null,
+          canReview: row.canReview,
         }));
         const counts = Object.fromEntries(
           Object.entries(raw.counts).map(([numeric, count]) => [NUMERIC_TO_REVIEW_STATUS[Number(numeric)], count]),
@@ -302,6 +320,8 @@ export class UlbSubmissionsService {
           // review workflow), so there's no equivalent timestamp to project here.
           enteredReviewAt: null,
           recordId: row.slbFormId,
+          adcName: row.adcName ?? null,
+          canReview: row.canReview,
           ...(row.formStatusLabel ? { formStatusLabel: row.formStatusLabel } : {}),
         }));
         const counts = Object.fromEntries(

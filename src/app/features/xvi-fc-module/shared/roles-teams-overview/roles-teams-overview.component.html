@@ -18,12 +18,17 @@
       </div>
     </div>
 
+
     <!-- ══ Info Banner ════════════════════════════════════════════════════════════════ -->
     @if (isSubmitter() && infoBannerText) {
       <div class="info-banner d-flex align-items-start gap-2 rounded-3 px-3 py-3 mb-4 small">
         <i class="bi bi-info-circle-fill info-banner__icon flex-shrink-0" aria-hidden="true"></i>
         <span><strong>How access works:</strong> <span [innerHTML]="infoBannerText"></span></span>
       </div>
+    }
+
+    @if (showStateProfileCards) {
+      <app-state-team-profile />
     }
 
     <!-- ══ Action Bar ═════════════════════════════════════════════════════════════════ -->
@@ -559,9 +564,12 @@
       </mat-card>
     }
 
-    <!-- ══ Transfer Ownership (Admin only) — temporarily hidden ════════════════════ -->
-    <!-- TODO: re-enable after fixing isNodalOfficer sync on transfer + restore
-    @if (isSubmitter()) {
+    <!-- ══ Transfer Ownership (Admin only) ═══════════════════════════════════════════
+         Hidden for every team except those that opt in via config.transferEnabled (the ADC pages) — the
+         State/MoHUA/PMU/DoE pages stay off until the isNodalOfficer sync on transfer is fixed.
+         Commented out for now on the ADC pages too; uncomment to bring Transfer back. -->
+    <!--
+    @if (transferEnabled && isSubmitter()) {
       <mat-card class="transfer-card">
 
         @if (!showTransferPanel()) {
@@ -630,7 +638,9 @@
                         {{ getInitials(currentUserName()) }}
                       </span>
                       <div>
-                        <span class="fw-semibold small d-block">You</span>
+                        <span class="fw-semibold small d-block">
+                          You
+                        </span>
                         <span class="badge transfer-preview__badge--from small">Admin → Reviewer</span>
                       </div>
                     </div>

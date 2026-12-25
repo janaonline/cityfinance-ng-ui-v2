@@ -37,27 +37,6 @@
 }
 
 // ── Header ───────────────────────────────────────────────────────────────────
-.sd-crumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.6875rem;
-  color: var(--sd-muted);
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-    color: var(--color-primary, #12535c);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
 .sd-head {
   display: flex;
   flex-wrap: wrap;
@@ -69,6 +48,18 @@
   margin: 0;
   font-size: 1.2rem;
   font-weight: 700;
+}
+
+// Download State report: right end of the title row; wraps under the title on narrow screens.
+.sd-report {
+  margin-inline-start: auto;
+  margin-top: 0;
+
+  mat-progress-spinner {
+    display: inline-block;
+    vertical-align: middle;
+    margin-inline-end: 4px;
+  }
 }
 
 .sd-meta {
@@ -500,6 +491,36 @@
 }
 
 // ── ULB-wise Progress ────────────────────────────────────────────────────────
+// Claim Eligibility | ULB-wise Progress; same look as the Overview's States-at-a-glance toggle.
+.sd-view-toggle {
+  --mat-button-toggle-height: 32px;
+  --mat-button-toggle-legacy-height: 32px;
+  --mat-button-toggle-label-text-size: 0.75rem;
+  --mat-button-toggle-text-color: var(--color-primary, #12535c);
+  --mat-button-toggle-background-color: transparent;
+  --mat-button-toggle-selected-state-background-color: var(--color-primary, #12535c);
+  --mat-button-toggle-selected-state-text-color: #fff;
+  --mat-button-toggle-divider-color: color-mix(in srgb, var(--color-primary, #12535c) 35%, transparent);
+
+  border-color: color-mix(in srgb, var(--color-primary, #12535c) 45%, transparent);
+  border-radius: 16px;
+}
+
+.sd-eligibility {
+  padding: 0 12px 10px;
+}
+
+// Holds the space so the viewport trigger has something to watch.
+.sd-eligibility__placeholder {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  font-size: 0.75rem;
+  color: var(--sd-muted);
+  border: 1px dashed var(--sd-line);
+  border-radius: 8px;
+}
+
 .sd-tools {
   display: flex;
   flex-wrap: wrap;

@@ -1,0 +1,116 @@
+// The card opens outside the page, so it can't read the page's --t; the triggers can.
+$teal: var(--color-primary, #12535c);
+$muted: #5b6b73;
+
+.erc-text,
+.erc-icon {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--t, #{$teal});
+  cursor: pointer;
+}
+
+// Same as the ULB Eligibility page's links.
+.erc-text {
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.erc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+
+  &:hover {
+    background: color-mix(in srgb, #{$teal} 10%, transparent);
+  }
+}
+
+.erc-card {
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  max-height: min(420px, calc(100vh - 16px));
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid #e3e8ea;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgb(15 31 38 / 18%);
+  font-size: 0.8rem;
+}
+
+.erc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.erc-close {
+  flex-shrink: 0;
+  margin-right: -6px;
+  color: $muted;
+}
+
+.erc-title {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: $muted;
+  outline: none;
+}
+
+.erc-request {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 0;
+
+  & + & {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e3e8ea;
+  }
+
+  dt {
+    font-weight: 400;
+    color: $muted;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Room for its longer labels on one line.
+.erc-request--auto {
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+
+// The State's own line breaks.
+.erc-details {
+  white-space: pre-line;
+}
+
+// The icon stays beside a long file name.
+.erc-file {
+  display: inline-flex;
+  gap: 4px;
+  color: $teal;
+}

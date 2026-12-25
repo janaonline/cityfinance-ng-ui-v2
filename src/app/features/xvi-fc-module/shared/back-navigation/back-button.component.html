@@ -1,0 +1,9 @@
+@if (cameFrom(); as from) {
+  <button type="button" class="back" data-cy="back-button" (click)="goBack()">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> {{ from.name ? 'Back to ' + from.name : 'Back' }}
+  </button>
+} @else {
+  <a class="back" data-cy="back-button" [routerLink]="parentUrl()">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> Back to {{ parentName() }}
+  </a>
+}

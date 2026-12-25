@@ -7,6 +7,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { rememberPlace } from '../../shared/back-navigation/back-navigation.service';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
 import { findRouteParam } from '../route-params.util';
 import { CountUpDirective, RevealDirective } from '../state-detail/state-detail.directives';
@@ -60,6 +61,13 @@ const FILTER_OPTIONS: readonly { value: StateFilter; label: string; icon: string
   { value: 'pending', label: 'Awaiting claim', icon: 'bi-hourglass-split' },
 ];
 
+interface ClaimLettersPlace {
+  expanded: ReadonlySet<string>;
+  stage: ClaimStageKey | null;
+  query: string;
+  filter: StateFilter;
+}
+
 /** MoHUA's "Claims & Submissions": every state with whether its first claim letter has arrived. */
 @Component({
   selector: 'app-mohua-claims-submission',
@@ -96,10 +104,21 @@ export class ClaimsSubmissionComponent implements OnInit {
 
   private readonly yearId = findRouteParam(this.route.snapshot, 'yearId');
 
+  /** The filters and open rows as the user left them, when they come back. */
+  private readonly place: ClaimLettersPlace | null = rememberPlace<ClaimLettersPlace>('claim-letters', {
+    name: () => 'Claim Letters',
+    save: () => ({
+      expanded: this.expanded(),
+      stage: this.stage(),
+      query: this.query(),
+      filter: this.filter(),
+    }),
+  });
+
   /** States whose row is open; several can be open at once. */
-  readonly expanded = signal<ReadonlySet<string>>(new Set());
+  readonly expanded = signal<ReadonlySet<string>>(this.place?.expanded ?? new Set());
   /** The stage chip the table is narrowed to (its States open, only its letters shown); null shows everything. */
-  readonly stage = signal<ClaimStageKey | null>(null);
+  readonly stage = signal<ClaimStageKey | null>(this.place?.stage ?? null);
 
   /** The chips beside "States": All letters plus each stage, with the counts the summary cards show. */
   readonly stageChips = computed(() => {
@@ -168,8 +187,8 @@ export class ClaimsSubmissionComponent implements OnInit {
 
   readonly filterOptions = FILTER_OPTIONS;
   /** The State name search and the claim filter; both apply on the page, to the states already loaded. */
-  readonly query = signal('');
-  readonly filter = signal<StateFilter>('all');
+  readonly query = signal(this.place?.query ?? '');
+  readonly filter = signal<StateFilter>(this.place?.filter ?? 'all');
 
   /** How many states each filter would show (the counts on the filter buttons and the heading pill). */
   readonly counts = computed<Record<StateFilter, number>>(() => {
@@ -233,12 +252,16 @@ export class ClaimsSubmissionComponent implements OnInit {
     this.load();
   }
 
+  /** Try again: starts with every row closed and no stage chip chosen. */
+  retry(): void {
+    this.expanded.set(new Set());
+    this.stage.set(null);
+    this.load();
+  }
+
   load(): void {
     this.loading.set(true);
     this.error.set(null);
-    // A reload starts with every row closed and no stage chip chosen.
-    this.expanded.set(new Set());
-    this.stage.set(null);
     this.service
       .getStates(this.yearId)
       .pipe(takeUntilDestroyed(this.destroyRef))

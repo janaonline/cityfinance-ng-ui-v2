@@ -17,6 +17,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { LowerCasePipe } from '@angular/common';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/services/auth.service';
+import { StateTeamProfileComponent } from '../../state-module/team-profile/state-team-profile.component';
 import { ProfileVerificationService } from '../profile-verification/profile-verification.service';
 import { PageErrorStateComponent } from '../page-error-state/page-error-state.component';
 import {
@@ -92,6 +93,7 @@ const NAME_PATTERN = /^[a-zA-Z .\-']+$/;
     MatTooltipModule,
     LowerCasePipe,
     PageErrorStateComponent,
+    StateTeamProfileComponent,
   ],
   templateUrl: './roles-teams-overview.component.html',
   styleUrl: './roles-teams-overview.component.scss',
@@ -115,6 +117,10 @@ export class RolesTeamsOverviewComponent implements OnInit {
   private readonly baseUrl = environment.api.url2;
 
   private readonly config: RolesTeamsConfig = this.route.snapshot.data['rolesConfig'];
+
+  /** The Transfer card is hidden for every team except those that opt in via config. */
+  readonly transferEnabled = this.config.transferEnabled ?? false;
+  readonly showStateProfileCards = this.config.showStateProfileCards === true;
 
   readonly permissionMatrix = signal<PermissionRow[]>([]);
   readonly pageSubtitle = this.config.pageSubtitle;
@@ -279,6 +285,8 @@ export class RolesTeamsOverviewComponent implements OnInit {
     ),
   );
 
+  /** The ADC's current Admin — the member who is demoted when the caller isn't the one transferring (State admin). */
+
   readonly selectedTransferTarget = computed(
     () => this.eligibleTransferTargets().find((m) => m._id === this.transferTargetId()) ?? null,
   );
@@ -345,6 +353,10 @@ export class RolesTeamsOverviewComponent implements OnInit {
     this.loadOtherTeams();
   }
 
+  private apiUrl(path: string): string {
+    return `${this.baseUrl}${path}`;
+  }
+
   private loadOtherTeams(): void {
     const teams = this.config.readOnlyTeams ?? [];
     this.otherTeams.set(teams.map((t) => ({ title: t.title, members: [], status: 'loading' })));
@@ -373,7 +385,7 @@ export class RolesTeamsOverviewComponent implements OnInit {
 
   private loadPermissionMatrix(): void {
     this.http
-      .get<{ success: boolean; data: PermissionRow[] } | PermissionRow[]>(`${this.baseUrl}${this.config.permissionMatrixPath}`)
+      .get<{ success: boolean; data: PermissionRow[] } | PermissionRow[]>(this.apiUrl(this.config.permissionMatrixPath))
       .pipe(
         map((r): PermissionRow[] =>
           'success' in r && Array.isArray((r as { data: unknown }).data)
@@ -391,7 +403,7 @@ export class RolesTeamsOverviewComponent implements OnInit {
     this.hasError.set(false);
 
     this.http
-      .get<{ success: boolean; data: TeamMember[] } | TeamMember[]>(`${this.baseUrl}${this.config.membersListPath}`)
+      .get<{ success: boolean; data: TeamMember[] } | TeamMember[]>(this.apiUrl(this.config.membersListPath))
       .pipe(
         // Dev server returns raw array; local NestJS ResponseTransformInterceptor wraps { success, data }
         map((r): TeamMember[] =>
@@ -470,7 +482,7 @@ export class RolesTeamsOverviewComponent implements OnInit {
     const payload = { ...this.addForm.getRawValue(), action };
 
     this.http
-      .post<unknown>(`${this.baseUrl}${this.config.invitePath}`, payload)
+      .post<unknown>(this.apiUrl(this.config.invitePath), payload)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -522,7 +534,7 @@ export class RolesTeamsOverviewComponent implements OnInit {
     this.members.update((list) => list.map((m) => (m._id === member._id ? { ...m, subRole: newRole } : m)));
 
     this.http
-      .patch(`${this.baseUrl}${this.config.memberActionBasePath}/${member._id}/sub-role`, { subRole: newRole })
+      .patch(this.apiUrl(`${this.config.memberActionBasePath}/${member._id}/sub-role`), { subRole: newRole })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -562,7 +574,7 @@ export class RolesTeamsOverviewComponent implements OnInit {
     this.confirmDeleteId.set(null);
 
     this.http
-      .delete(`${this.baseUrl}${this.config.memberActionBasePath}/${member._id}`)
+      .delete(this.apiUrl(`${this.config.memberActionBasePath}/${member._id}`))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -610,21 +622,25 @@ export class RolesTeamsOverviewComponent implements OnInit {
     this.transferError.set(null);
 
     this.http
-      .post(`${this.baseUrl}${this.config.transferSubmitterPath}`, { toUserId })
+      .post(this.apiUrl(this.config.transferSubmitterPath), { toUserId })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.currentSubRole.set('EDITOR');
           this.isTransferring.set(false);
           this.showTransferPanel.set(false);
           this.loadMembers();
+          this.currentSubRole.set('EDITOR');
           this.authService.refreshAccessToken().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
-          this.snackBar.open('Ownership transferred. Your role is now Reviewer.', 'Dismiss', {
-            duration: 5000,
-            horizontalPosition: 'end',
-            verticalPosition: 'top',
-            panelClass: ['snack-success'],
-          });
+          this.snackBar.open(
+            'Ownership transferred. Your role is now Reviewer.',
+            'Dismiss',
+            {
+              duration: 5000,
+              horizontalPosition: 'end',
+              verticalPosition: 'top',
+              panelClass: ['snack-success'],
+            },
+          );
         },
         error: (err: HttpErrorResponse) => {
           this.isTransferring.set(false);

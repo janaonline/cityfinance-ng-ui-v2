@@ -1,41 +1,67 @@
 @if (canApprove() || canReject()) {
   <div class="acknowledgement">
     <div class="acknowledgement-inner">
-      @if (showRejectInput()) {
-        <textarea
-          class="form-control form-control-sm reject-remarks"
-          rows="1"
-          placeholder="Reason for return..."
-          aria-label="Reason for return"
-          [attr.maxlength]="remarksMaxLength"
-          [value]="rejectRemarks()"
-          (input)="onRemarksInput($event)"
-        ></textarea>
-        <span class="small text-secondary remarks-count" aria-live="polite">
-          {{ rejectRemarks().length }}/{{ remarksMaxLength }}
-        </span>
-        <button type="button" matButton="outlined" [disabled]="busy()" (click)="onRejectCancel()">Cancel</button>
-        <button
-          type="button"
-          matButton="filled"
-          class="reject-confirm-btn"
-          [disabled]="!canConfirmReject() || busy()"
-          (click)="onRejectConfirm()"
-        >
-          <i class="bi bi-x-lg me-1"></i>Confirm Return
+      @if (canReject()) {
+        <button type="button" matButton="outlined" class="reject-btn" [disabled]="busy()" (click)="onRejectStart()">
+          <i class="bi bi-x-lg me-1"></i>{{ rejectLabel() }}
         </button>
-      } @else {
-        @if (canReject()) {
-          <button type="button" matButton="outlined" class="reject-btn" [disabled]="busy()" (click)="onRejectStart()">
-            <i class="bi bi-x-lg me-1"></i>{{ rejectLabel() }}
-          </button>
-        }
-        @if (canApprove()) {
-          <button type="button" matButton="filled" [disabled]="busy()" (click)="onApprove()">
-            <i class="bi bi-check-lg me-1"></i>{{ approveLabel() }}
-          </button>
-        }
+      }
+      @if (canApprove()) {
+        <button type="button" matButton="filled" [disabled]="busy()" (click)="onApprove()">
+          <i class="bi bi-check-lg me-1"></i>{{ approveLabel() }}
+        </button>
       }
     </div>
   </div>
 }
+
+<ng-template #rejectDialog>
+  <h2 mat-dialog-title id="review-reject-dialog-title" class="d-flex align-items-center gap-2">
+    <i class="bi bi-arrow-counterclockwise text-danger fs-5" aria-hidden="true"></i>
+    <span>Return form</span>
+  </h2>
+  <mat-dialog-content>
+    <label for="review-reject-remarks" class="form-label fw-semibold">Reason for return</label>
+    <textarea
+      id="review-reject-remarks"
+      class="form-control reject-remarks"
+      rows="4"
+      placeholder="Tell the State what needs to change..."
+      [attr.maxlength]="remarksMaxLength"
+      [value]="rejectRemarks()"
+      [disabled]="busy()"
+      (input)="onRemarksInput($event)"
+    ></textarea>
+    <div class="small text-secondary text-end mt-1" aria-live="polite">
+      {{ rejectRemarks().length }}/{{ remarksMaxLength }}
+    </div>
+
+    <div class="form-check mt-3">
+      <input
+        id="review-reject-mark-ineligible"
+        class="form-check-input"
+        type="checkbox"
+        aria-describedby="review-reject-mark-ineligible-hint"
+        [checked]="markIneligible()"
+        [disabled]="busy()"
+        (change)="onMarkIneligibleChange($event)"
+      />
+      <label class="form-check-label fw-semibold" for="review-reject-mark-ineligible">Mark ineligible</label>
+      <div id="review-reject-mark-ineligible-hint" class="small text-secondary">
+        All ULBs of this State will see your reason on their Conditions page until the State resubmits this form.
+      </div>
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button type="button" matButton="outlined" [disabled]="busy()" (click)="onRejectCancel()">Cancel</button>
+    <button
+      type="button"
+      matButton="filled"
+      class="reject-confirm-btn"
+      [disabled]="!canConfirmReject() || busy()"
+      (click)="onRejectConfirm()"
+    >
+      <i class="bi bi-x-lg me-1"></i>{{ markIneligible() ? 'Return and mark ineligible' : 'Confirm Return' }}
+    </button>
+  </mat-dialog-actions>
+</ng-template>

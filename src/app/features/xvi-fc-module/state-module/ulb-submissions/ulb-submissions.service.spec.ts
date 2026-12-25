@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { environment } from '../../../../../environments/environment';
 import { UlbSubmissionsService } from './ulb-submissions.service';
-import { UlbSubmissionsListResponse, UlbSubmissionsQuery } from './ulb-submissions.models';
+import { ReviewFormId, UlbSubmissionsListResponse, UlbSubmissionsQuery } from './ulb-submissions.models';
 
 const BASE_URL = environment.api.url2;
 
@@ -74,10 +74,54 @@ describe('UlbSubmissionsService', () => {
           lastUpdatedAt: null,
           enteredReviewAt: null,
           recordId: 'slb-1',
+          adcName: null,
+          canReview: undefined,
         },
       ],
       counts: { NOT_STARTED: 5, IN_PROGRESS: 1 },
       statusLabels: {},
+    });
+  });
+
+  it('list() passes the owning ADC name and the per-row canReview flag through for every form', () => {
+    const cases: Array<{ form: ReviewFormId; urlPart: string; idKey: string }> = [
+      { form: 'AUDITED_STATEMENTS', urlPart: 'xvi-fc/annual-account/state/ulb-submissions', idKey: 'annualAccountId' },
+      { form: 'PFMS_BANK_ACCOUNT', urlPart: 'xvi-fc/bank-account/state/ulb-submissions', idKey: 'bankAccountId' },
+      { form: 'DUR', urlPart: 'xvi-fc/dur/state/ulb-submissions', idKey: 'durId' },
+      { form: 'SERVICE_LEVEL_BENCHMARKS', urlPart: 'xvi-fc/ulb/slb/state/ulb-submissions', idKey: 'slbFormId' },
+    ];
+
+    cases.forEach(({ form, urlPart, idKey }) => {
+      let result: { rows: ReadonlyArray<{ adcName?: string | null; canReview?: boolean }> } | undefined;
+      service.list({ ...baseQuery, form }).subscribe((value) => (result = value));
+
+      httpMock.expectOne((r) => r.url === `${BASE_URL}${urlPart}`).flush({
+        success: true,
+        data: {
+          total: 1,
+          page: 1,
+          pageSize: 20,
+          rows: [
+            {
+              ulbId: 'ulb-1',
+              ulbCode: 'ULB1',
+              censusCode: '900001',
+              ulbName: 'ADC ULB',
+              formStatus: form === 'AUDITED_STATEMENTS' ? 'UNDER_REVIEW_BY_STATE' : 3,
+              formStatusId: 3,
+              lastUpdatedAt: null,
+              enteredReviewAt: null,
+              [idKey]: 'rec-1',
+              adcName: 'ADC One',
+              canReview: false,
+            },
+          ],
+          counts: {},
+        },
+      });
+
+      expect(result?.rows[0].adcName).withContext(form).toBe('ADC One');
+      expect(result?.rows[0].canReview).withContext(form).toBeFalse();
     });
   });
 
@@ -152,6 +196,30 @@ describe('UlbSubmissionsService', () => {
     expect(req.request.params.get('search')).toBe('Adib');
     expect(req.request.params.get('status')).toBe('3,4');
     req.flush({ success: true, data: { total: 0, page: 1, pageSize: 20, rows: [], counts: {} } });
+  });
+
+  it("list() maps PMU's return (14) and approval (15) on PFMS, both ways", () => {
+    let result: unknown;
+    service
+      .list({ ...baseQuery, form: 'PFMS_BANK_ACCOUNT', status: ['RETURNED_BY_PMU', 'UNDER_REVIEW_BY_SO'] })
+      .subscribe((value) => (result = value));
+
+    const req = httpMock.expectOne((r) => r.url === `${BASE_URL}xvi-fc/bank-account/state/ulb-submissions`);
+    expect(req.request.params.get('status')).toBe('14,15');
+    req.flush({
+      success: true,
+      data: {
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        rows: [{ ulbId: 'u1', ulbCode: 'U1', censusCode: '1', ulbName: 'Agra', formStatus: 14, lastUpdatedAt: null }],
+        counts: { 14: 1, 15: 2 },
+      },
+    });
+
+    const typed = result as { rows: Array<{ formStatus: string }>; counts: Record<string, number> };
+    expect(typed.rows[0].formStatus).toBe('RETURNED_BY_PMU');
+    expect(typed.counts).toEqual({ RETURNED_BY_PMU: 1, UNDER_REVIEW_BY_SO: 2 });
   });
 
   it('list() still routes PFMS_BANK_ACCOUNT to the bank-account endpoint', () => {

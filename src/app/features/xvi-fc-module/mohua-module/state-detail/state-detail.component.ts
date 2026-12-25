@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -11,7 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { saveAs } from 'file-saver';
 import {
   EMPTY,
@@ -36,6 +37,9 @@ import {
   formatRupeesInCrore,
 } from '../claims-submission/claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
+import { UlbEligibilityComponent } from '../claims-submission/ulb-eligibility/ulb-eligibility.component';
+import { BackButtonComponent } from '../../shared/back-navigation/back-button.component';
+import { rememberPlace } from '../../shared/back-navigation/back-navigation.service';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { formatCrore, StateStatus } from '../overview/overview.models';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
@@ -44,7 +48,8 @@ import { MohuaStateDetailService } from './mohua-state-detail.service';
 import { MohuaStateUlbsService } from './mohua-state-ulbs.service';
 import { StateDetailData, StateUlbRow, UlbSortField } from './state-detail.models';
 import { CountUpDirective, RevealDirective } from './state-detail.directives';
-import { IconMotion, StatItem, Tone } from './state-detail.types';
+import { CONDITION_ICON, CONDITION_VIEW_ROUTE, IconMotion, StatItem, Tone } from './state-detail.types';
+import { downloadStateReport, stateReportFileName } from './state-report-pdf';
 
 const PAGE_SIZE = 15;
 const ULB_COLUMNS = [
@@ -60,22 +65,16 @@ const ULB_COLUMNS = [
   'dur',
 ];
 const SEARCH_DEBOUNCE_MS = 300;
+/** Query param holding the ULB section's view; only `progress` is written, the default needs none. */
+const ULB_VIEW_PARAM = 'ulbView';
 const LOAD_ERROR = 'Could not load this state. Please try again.';
 const ULBS_ERROR = 'Could not load the ULBs. Please try again.';
 const EXPORT_ERROR = 'Could not download the ULB-wise progress. Please try again.';
+const REPORT_ERROR = 'Could not prepare the State report. Please try again.';
 const COMING_SOON = 'Coming soon';
 const UNDER_SO_REVIEW = 15;
 /** How many claim letters the State page shows; the rest are on Claims & Submissions. */
 const CLAIM_LETTERS_SHOWN = 4;
-
-/** Route segments (after review-state-submissions/:stateId) of the read-only form screens, keyed by the API's form keys. */
-const CONDITION_VIEW_ROUTE: Record<string, string[]> = {
-  SFC_STATUS: ['sfc-status'],
-  ELECTED_BODIES: ['elected-body'],
-  DEVOLUTION: ['devolution-formula', '1'],
-  FC_UNSPENT: ['fc-unspent'],
-  GTC: ['gtc', '1'],
-};
 
 const STAGE_LABEL: Record<StateStatus, string> = {
   review: 'Under Review by MoHUA',
@@ -85,15 +84,6 @@ const STAGE_LABEL: Record<StateStatus, string> = {
 
 const STAGE_TONE: Record<StateStatus, Tone> = { review: 'orange', progress: 'teal', notStarted: 'grey' };
 
-/** Icons keyed by the API's form keys. */
-const CONDITION_ICON: Record<string, string> = {
-  SFC_STATUS: 'bi-bank',
-  ELECTED_BODIES: 'bi-people',
-  DEVOLUTION: 'bi-diagram-3',
-  FC_UNSPENT: 'bi-wallet2',
-  GTC: 'bi-file-earmark-check',
-};
-
 const ULB_FORM_ICON: Record<string, string> = {
   AUDITED: 'bi-file-earmark-text',
   UNAUDITED: 'bi-clipboard-check',
@@ -102,12 +92,21 @@ const ULB_FORM_ICON: Record<string, string> = {
   DUR: 'bi-file-earmark-bar-graph',
 };
 
+interface UlbProgressPlace {
+  search: string;
+  page: number;
+  sortActive: UlbSortField;
+  sortDirection: 'asc' | 'desc';
+}
+
 @Component({
   selector: 'app-mohua-state-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackButtonComponent,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
@@ -120,12 +119,14 @@ const ULB_FORM_ICON: Record<string, string> = {
     RouterLink,
     RevealDirective,
     CountUpDirective,
+    UlbEligibilityComponent,
   ],
   templateUrl: './state-detail.component.html',
   styleUrl: './state-detail.component.scss',
 })
 export class StateDetailComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly service = inject(MohuaStateDetailService);
   private readonly ulbsService = inject(MohuaStateUlbsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -243,17 +244,39 @@ export class StateDetailComponent {
     }));
   });
 
+  // ── ULB section: Claim Eligibility (MoHUA and PMU, the default) or ULB-wise Progress ─────────────────────────────
+  /** DoE has no claims pages, so it gets ULB-wise Progress only, with no toggle. `?ulbView=progress` (set by the
+   *  toggle) reopens Progress, so Back from a ULB lands where the user left. */
+  readonly ulbView = signal<'eligibility' | 'progress'>(
+    !this.canOpenClaims || this.route.snapshot.queryParamMap.get(ULB_VIEW_PARAM) === 'progress'
+      ? 'progress'
+      : 'eligibility',
+  );
+  /** ULB-wise Progress loads the first time it is shown, not on arrival, since Claim Eligibility is the default. */
+  private ulbsRequested = false;
+
   // ── ULB-wise progress (server-side search, sort and pages) ───────────────────
   readonly ulbs = signal<StateUlbRow[]>([]);
   readonly ulbTotal = signal(0);
   readonly ulbsLoading = signal(true);
   readonly ulbsError = signal<string | null>(null);
   readonly exporting = signal(false);
+  readonly preparingReport = signal(false);
 
-  readonly searchTerm = signal('');
-  readonly page = signal(1);
-  readonly sortActive = signal<UlbSortField>('ulbName');
-  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  /** ULB-wise Progress as the user left it, when they come back. */
+  private readonly place: UlbProgressPlace | null = rememberPlace<UlbProgressPlace>('state-detail', {
+    name: () => this.stateName(),
+    save: () => ({
+      search: this.searchTerm(),
+      page: this.page(),
+      sortActive: this.sortActive(),
+      sortDirection: this.sortDirection(),
+    }),
+  });
+  readonly searchTerm = signal(this.place?.search ?? '');
+  readonly page = signal(this.place?.page ?? 1);
+  readonly sortActive = signal<UlbSortField>(this.place?.sortActive ?? 'ulbName');
+  readonly sortDirection = signal<'asc' | 'desc'>(this.place?.sortDirection ?? 'asc');
 
   readonly pageSize = PAGE_SIZE;
   readonly ulbColumns = ULB_COLUMNS;
@@ -317,6 +340,25 @@ export class StateDetailComponent {
       });
 
     this.load();
+    this.loadUlbsOnShow();
+  }
+
+  /** The toggle. The view goes in the URL, replacing the entry, so Back returns to it. */
+  selectUlbView(view: 'eligibility' | 'progress'): void {
+    this.ulbView.set(view);
+    this.loadUlbsOnShow();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [ULB_VIEW_PARAM]: view === 'progress' ? view : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** ULB-wise Progress loads its first page the first time it shows. */
+  private loadUlbsOnShow(): void {
+    if (this.ulbView() !== 'progress' || this.ulbsRequested) return;
+    this.ulbsRequested = true;
     this.loadUlbs();
   }
 
@@ -383,6 +425,49 @@ export class StateDetailComponent {
         next: ({ blob, fileName }) =>
           saveAs(blob, fileName ?? `${this.data()?.state.name ?? 'state'}-ulb-progress.xlsx`),
         error: () => this.snackBar.open(EXPORT_ERROR, 'Dismiss', { duration: 4000 }),
+      });
+  }
+
+  /**
+   * Downloads the State report card as a PDF: everything on this page, with every ULB (not one page of them, and not
+   * the table's search). Built in the browser from the page's own figures.
+   */
+  downloadReport(): void {
+    const ids = this.ulbIds;
+    const data = this.data();
+    if (!ids || !data || this.preparingReport()) return;
+
+    this.preparingReport.set(true);
+    this.ulbsService
+      .getAllUlbs(ids.stateId, ids.yearId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ulbs) => {
+          const generatedAt = new Date();
+          downloadStateReport(
+            {
+              stateName: data.state.name,
+              yearLabel: data.year.label,
+              stageLabel: this.stageLabel(),
+              stageTone: this.stageTone(),
+              allocation: data.allocation,
+              stats: this.stats(),
+              conditions: this.conditions(),
+              claimLetters: this.claims()?.claimLetters ?? null,
+              ulbForms: this.ulbForms(),
+              totalUlbs: data.ulbForms.totalUlbs,
+              ulbs,
+              generatedAt,
+            },
+            stateReportFileName(data.state.name, data.year.label, generatedAt),
+          )
+            .catch(() => this.snackBar.open(REPORT_ERROR, 'Dismiss', { duration: 4000 }))
+            .finally(() => this.preparingReport.set(false));
+        },
+        error: () => {
+          this.preparingReport.set(false);
+          this.snackBar.open(REPORT_ERROR, 'Dismiss', { duration: 4000 });
+        },
       });
   }
 

@@ -35,6 +35,13 @@ const NOTIFICATION_BY_STATUS_ID: Readonly<
     message: 'Approved by MoHUA.',
     icon: 'bi-check-circle-fill',
   },
+  // PMU's return and approval read as MoHUA's.
+  14: {
+    severity: 'returned',
+    message: 'Returned by MoHUA — action needed.',
+    icon: 'bi-exclamation-triangle-fill',
+  },
+  15: { severity: 'review', message: 'Under review by MoHUA.', icon: 'bi-hourglass-split' },
 };
 
 const NOTIFICATION_SEVERITY_ORDER: Record<UlbNotificationSeverity, number> = { returned: 0, review: 1, approved: 2 };

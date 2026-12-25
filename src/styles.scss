@@ -54,6 +54,14 @@ $xvifc-theme-selector: xvifc_theme.$xvifc_theme_class;
   @include xvifc_theme.xvifc-material-theme;
 }
 
+// Excel Data Submission ULBs: the same XVI-FC pages in the sign-in page's navy (see
+// xvi-fc-module.component.ts `cfThemed`). Every other user keeps the teal theme above.
+// Pages that set the theme class on their own root (e.g. People and Roles) are covered too.
+.#{$xvifc-theme-selector}.xvifc-shell--cf,
+.xvifc-shell--cf .#{$xvifc-theme-selector} {
+  @include xvifc_theme.xvifc-cf-material-theme;
+}
+
 // ----- Remove default styling.----- //
 *,
 *::before,

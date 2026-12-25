@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, Input } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -46,10 +48,39 @@ const proofFile: XviFcBankAccountProofFile = {
 
 const testFields: FieldConfig[] = [
   {
+    key: 'agencyUniqueId',
+    label: 'Agency Unique ID',
+    formFieldType: 'text',
+    required: true,
+    column: 'start',
+    textTransform: 'upperNoSpaces',
+    hintText: 'PFMS gives this code when it registers your ULB as an agency.',
+    validations: [{ name: 'required', validator: null, message: 'Agency Unique ID is required.' }],
+  },
+  {
+    key: 'agencyName',
+    label: 'Agency Name',
+    formFieldType: 'text',
+    required: true,
+    column: 'start',
+    validations: [{ name: 'required', validator: null, message: 'Agency Name is required.' }],
+  },
+  {
+    key: 'slsCode',
+    label: 'SLS Code mapped to',
+    formFieldType: 'text',
+    required: true,
+    column: 'start',
+    textTransform: 'upperNoSpaces',
+    hintText: 'Ask your State DMA for this code.',
+    validations: [{ name: 'required', validator: null, message: 'SLS Code is required.' }],
+  },
+  {
     key: 'ifscCode',
     label: 'IFSC Code',
     formFieldType: 'text',
     required: true,
+    column: 'end',
     validations: [{ name: 'required', validator: null, message: 'IFSC code is required.' }],
   },
   { key: 'bankDetails.name', label: 'Bank Name', formFieldType: 'text', disabled: true },
@@ -63,6 +94,7 @@ const testFields: FieldConfig[] = [
     label: 'Account Number',
     formFieldType: 'text',
     required: true,
+    column: 'end',
     digitsOnly: true,
     validations: [{ name: 'required', validator: null, message: 'Account number is required.' }],
   },
@@ -71,6 +103,7 @@ const testFields: FieldConfig[] = [
     label: 'Confirm Account Number',
     formFieldType: 'text',
     required: true,
+    column: 'end',
     matchesField: 'accountNumber',
     digitsOnly: true,
     validations: [{ name: 'required', validator: null, message: 'Please confirm the account number.' }],
@@ -170,7 +203,7 @@ describe('XviFcBankAccountComponent', () => {
       // DynamicFormComponent swap is expressed as a full `set` too.
       .overrideComponent(XviFcBankAccountComponent, {
         set: {
-          imports: [StubDynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule],
+          imports: [StubDynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule, NgTemplateOutlet],
           providers: [{ provide: MatDialog, useValue: dialog }],
         },
       })
@@ -191,6 +224,9 @@ describe('XviFcBankAccountComponent', () => {
 
   function hydrateValidForm(): void {
     component.form.patchValue({
+      agencyUniqueId: 'MPAGY0001234',
+      agencyName: 'Bhopal Municipal Corporation',
+      slsCode: 'MP2085',
       ifscCode: 'SBIN0123456',
       'bankDetails.name': record().bankDetails.name,
       'bankDetails.branch': record().bankDetails.branch,
@@ -305,6 +341,63 @@ describe('XviFcBankAccountComponent', () => {
     expect(component.form.controls['confirmAccountNumber'].value).toBeFalsy();
   });
 
+  it('reloads the PFMS agency details from an existing record (TS-1442)', () => {
+    service.getBankAccount.and.returnValue(
+      of(record({ agencyUniqueId: 'MPAGY0001234', agencyName: 'Bhopal Municipal Corporation', slsCode: 'MP2085' })),
+    );
+
+    createComponent();
+
+    expect(component.form.controls['agencyUniqueId'].value).toBe('MPAGY0001234');
+    expect(component.form.controls['agencyName'].value).toBe('Bhopal Municipal Corporation');
+    expect(component.form.controls['slsCode'].value).toBe('MP2085');
+  });
+
+  it('puts the agency fields in the left column and the bank fields in the right one, with their help texts (TS-1442)', () => {
+    createComponent();
+
+    expect(component.startFields().map((f) => f.key)).toEqual(['agencyUniqueId', 'agencyName', 'slsCode']);
+    expect(component.endFields().map((f) => f.key)).toEqual(['ifscCode', 'accountNumber', 'confirmAccountNumber']);
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Ask your State DMA for this code.');
+  });
+
+  it('cannot be submitted while an agency field is empty (TS-1442)', () => {
+    createComponent();
+    hydrateValidForm();
+    expect(component.canSubmit()).toBeTrue();
+
+    component.form.controls['slsCode'].setValue('');
+
+    expect(component.canSubmit()).toBeFalse();
+  });
+
+  it('tells the ULB the support team will fill the agency details on a locked form submitted before them (TS-1442)', () => {
+    service.getBankAccount.and.returnValue(
+      of(record({ currentFormStatus: FORM_STATUS.APPROVED_BY_STATE, currentFormStatusLabel: 'Approved by State' })),
+    );
+
+    createComponent();
+
+    expect(component.pfmsAgencyPending()).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('The support team will fill them in.');
+  });
+
+  it('shows no support-team note once the agency details are on the record, or while the form is editable', () => {
+    service.getBankAccount.and.returnValue(
+      of(
+        record({
+          currentFormStatus: FORM_STATUS.APPROVED_BY_STATE,
+          agencyUniqueId: 'MPAGY0001234',
+          agencyName: 'Bhopal Municipal Corporation',
+          slsCode: 'MP2085',
+        }),
+      ),
+    );
+    createComponent();
+    expect(component.pfmsAgencyPending()).toBeFalse();
+  });
+
   it('keeps form editable and empty when GET returns null', () => {
     createComponent();
 
@@ -384,6 +477,32 @@ describe('XviFcBankAccountComponent', () => {
     expect(component.bankDetailsSummary()).toBeNull();
   });
 
+  it('fills and locks the bank details when the IFSC lookup finds the code', fakeAsync(() => {
+    service.lookupIfsc.and.returnValue(of({ ifscCode: 'SBIN0001234', bankDetails: record().bankDetails }));
+    createComponent();
+
+    component.form.controls['ifscCode'].setValue('SBIN0001234');
+    tick(400);
+
+    expect(component.manualBankEntry()).toBeFalse();
+    expect(component.form.controls['bankDetails.name'].value).toBe('State Bank of India');
+    expect(component.form.controls['bankDetails.name'].disabled).toBeTrue();
+  }));
+
+  it('opens the bank details for typing when the IFSC is not in the bank list (404)', fakeAsync(() => {
+    service.lookupIfsc.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    service.getBankAccount.and.returnValue(of(record({ currentFormStatus: FORM_STATUS.RETURNED_BY_STATE })));
+    createComponent();
+
+    component.form.controls['ifscCode'].setValue('UTIB0006760');
+    tick(400);
+
+    expect(component.manualBankEntry()).toBeTrue();
+    expect(component.form.controls['bankDetails.name'].value).toBeNull();
+    expect(component.form.controls['bankDetails.name'].enabled).toBeTrue();
+    expect(component.manualBankFields().map((field) => field.key)).toContain('bankDetails.name');
+  }));
+
   it('hides submit and cancel buttons for a submitted non-editable record', () => {
     service.getBankAccount.and.returnValue(
       of(record({ currentFormStatus: FORM_STATUS.UNDER_REVIEW_BY_STATE, currentFormStatusLabel: 'Under Review by State' })),
@@ -404,12 +523,31 @@ describe('XviFcBankAccountComponent', () => {
       FORM_STATUS.IN_PROGRESS,
       FORM_STATUS.RETURNED_BY_STATE,
       FORM_STATUS.RETURNED_BY_MOHUA,
+      FORM_STATUS.RETURNED_BY_PMU,
+      FORM_STATUS.RETURNED_BY_SO,
     ]) {
       service.getBankAccount.and.returnValue(of(record({ currentFormStatus: status })));
       createComponent();
       expect(component.isEditable()).withContext(`status ${status}`).toBeTrue();
       fixture.destroy();
     }
+  });
+
+  it("shows PMU's return as MoHUA's, with its remark", () => {
+    service.getBankAccount.and.returnValue(
+      of(record({ currentFormStatus: FORM_STATUS.RETURNED_BY_PMU, returnInfo: { note: 'IFSC does not match' } })),
+    );
+    createComponent();
+
+    expect(component.returnNotice()).toBe('Returned by MoHUA: IFSC does not match');
+  });
+
+  it('locks a PMU-approved form with the MoHUA wording', () => {
+    service.getBankAccount.and.returnValue(of(record({ currentFormStatus: FORM_STATUS.UNDER_REVIEW_BY_SO })));
+    createComponent();
+
+    expect(component.isEditable()).toBeFalse();
+    expect(component.lockedBannerMessage()).toContain('under review by MoHUA');
   });
 
   it('rejects invalid file type', async () => {
@@ -539,13 +677,9 @@ describe('XviFcBankAccountComponent', () => {
 
   it('blocks submit when account numbers mismatch', () => {
     createComponent();
-    component.form.patchValue({
-      ifscCode: 'SBIN0123456',
-      'bankDetails.name': record().bankDetails.name,
-      accountNumber: '123456789012',
-      confirmAccountNumber: '123456789013',
-    });
-    component.selectedProof.set(proofFile);
+    // A fully valid form with only the confirmation changed, so the mismatch is the one thing blocking submit.
+    hydrateValidForm();
+    component.form.patchValue({ confirmAccountNumber: '123456789013' });
 
     component.submit();
 
@@ -591,6 +725,9 @@ describe('XviFcBankAccountComponent', () => {
     await component.submit();
 
     const payload = service.submitBankAccount.calls.mostRecent().args[0];
+    expect(payload.agencyUniqueId).toBe('MPAGY0001234');
+    expect(payload.agencyName).toBe('Bhopal Municipal Corporation');
+    expect(payload.slsCode).toBe('MP2085');
     expect(payload.ifscCode).toBe('SBIN0123456');
     expect(payload.bankDetails.name).toBe('State Bank of India');
     const { fileUrl: _proofFileUrl, ...expectedProofFilePayload } = proofFile;

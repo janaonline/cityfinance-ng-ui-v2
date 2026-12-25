@@ -25,3 +25,11 @@ describe('state-module.routes — register-ulb', () => {
     expect(loaded).toBe(StateDashboardComponent);
   });
 });
+
+describe('state-module.routes — adc-teams', () => {
+  it('redirects the old ADC Teams link to People and Roles', () => {
+    const route = ACTIVE_STATE_CHILD_ROUTES.find((r) => r.path === 'adc-teams');
+    expect(route?.redirectTo).toBe('roles-teams-unified-view');
+    expect(route?.loadComponent).toBeUndefined();
+  });
+});

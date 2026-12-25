@@ -38,6 +38,10 @@ export interface RolesTeamsConfig {
   teamTitle?: string;
   /** Other teams listed read-only below the editable one (no add/edit/remove). */
   readOnlyTeams?: { title: string; membersListPath: string }[];
+  /** Shows the Transfer Admin card. Off by default — it stays hidden for the State/MoHUA/PMU/DoE pages. */
+  transferEnabled?: boolean;
+  /** The State's Department details and PFMS linkage cards; set only on the State page. */
+  showStateProfileCards?: boolean;
 }
 
 export interface ReadOnlyTeam {
@@ -60,6 +64,7 @@ export const STATE_ROLES_CONFIG: RolesTeamsConfig = {
   emailPlaceholder: 'official@state.gov.in',
   pageSubtitle: 'Manage who has access and what they can do.',
   tableAriaLabel: 'State team members',
+  showStateProfileCards: true,
 };
 
 export const MOHUA_ROLES_CONFIG: RolesTeamsConfig = {
@@ -108,4 +113,18 @@ export const DOE_ROLES_CONFIG: RolesTeamsConfig = {
   emailPlaceholder: 'official@expenditure.gov.in',
   pageSubtitle: 'Manage who has access to the DoE XVI FC workspace.',
   tableAriaLabel: 'DoE team members',
+};
+
+/** An ADC admin managing their own ADC's team (People and Roles). The Admin is set by the Portal Admin; invites are Reviewer/Viewer. */
+export const ADC_ROLES_CONFIG: RolesTeamsConfig = {
+  membersListPath: 'users/adc-members',
+  permissionMatrixPath: 'users/adc-permission-matrix',
+  invitePath: 'users/invite-adc-member',
+  memberActionBasePath: 'users/adc-members',
+  transferSubmitterPath: 'users/adc-members/transfer-submitter',
+  defaultSubRole: 'VIEWER',
+  emailPlaceholder: 'official@adc.gov.in',
+  pageSubtitle: "Manage who has access to your ADC's XVI FC workspace.",
+  tableAriaLabel: 'ADC team members',
+  transferEnabled: true,
 };

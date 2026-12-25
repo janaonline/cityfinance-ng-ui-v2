@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { animate, style, transition, trigger } from '@angular/animations';
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -24,10 +24,24 @@ import type {
   DocumentRuntimeState,
   ResolvedDocumentAction,
 } from '../../../../../shared/components/document-action-row/document-action-row.types';
+import type { FieldConfig } from '../../../../../shared/dynamic-form/field.interface';
+import { pfmsAgencyRows } from '../../../ulb-module/ulb-forms/xvi-fc-bank-account/pfms-agency-rows.util';
+import { XviFcBankAccountService } from '../../../ulb-module/ulb-forms/xvi-fc-bank-account/xvi-fc-bank-account.service';
 
 type SectionKey = 'auditedData' | 'unauditedData';
 type TabKey = SectionKey | 'PFMS' | 'SLB' | 'DUR';
 type Decision = 'APPROVED' | 'RETURNED';
+
+interface ReturnInfo {
+  note: string | null;
+}
+
+type UndoPermissions = {
+  canReview: boolean;
+  canApprove: boolean;
+  canUndoApproval: boolean;
+  undoBlockedReason?: string | null;
+};
 
 interface DecisionEntry {
   status: Decision;
@@ -44,6 +58,8 @@ interface SectionPermissions {
   canApprove: boolean;
   /** True only while the section is Approved by State — the door STATE can still undo through. */
   canUndoApproval: boolean;
+  /** Why undo is off at Approved by State, e.g. the ULB is in a claim letter. */
+  undoBlockedReason?: string | null;
   canMohuaReview: boolean;
   canMohuaApprove: boolean;
 }
@@ -70,6 +86,8 @@ interface StatusSection {
   permissions: SectionPermissions;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  /** MoHUA's (PMU's) return, sent only while the form is at 14. */
+  returnInfo?: ReturnInfo | null;
   documents: StatusDoc[];
 }
 
@@ -97,6 +115,8 @@ interface ReviewDocRow {
   subtitle: string;
   /** false → optional document; no approve/return controls, and it never blocks section approval. */
   required: boolean;
+  /** The ULB's State is exempt from this document (TS-1398): shown as exempted, no controls, never blocks. */
+  exempted: boolean;
   processingStatus: StatusDoc['processingStatus'];
   fileName: string | null;
   sizeKb: number | null;
@@ -112,7 +132,13 @@ interface ReviewDocRow {
 
 interface BankAccountData {
   id: string;
+  /** PFMS agency details (TS-1442); '' on forms submitted before they were added. */
+  agencyUniqueId?: string;
+  agencyName?: string;
+  slsCode?: string;
   ifscCode: string;
+  /** False when the IFSC was not in the bank list and the ULB typed the bank details itself. */
+  ifscVerified?: boolean;
   bankDetails: { name: string; branch: string; address: string; city: string; state?: string; micr: string | null };
   accountNumberMasked: string;
   accountNumberLast4: string;
@@ -121,8 +147,9 @@ interface BankAccountData {
   currentFormStatusLabel: string;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: ReturnInfo | null;
   submittedAt: string | null;
-  permissions: { canReview: boolean; canApprove: boolean; canUndoApproval: boolean };
+  permissions: UndoPermissions;
 }
 
 /** Raw shape returned by GET /xvi-fc/bank-account — the record id comes back as `_id`, not `id`. */
@@ -159,7 +186,8 @@ interface DurData {
   declaredAt: string | null;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
-  permissions: { canReview: boolean; canApprove: boolean; canUndoApproval: boolean };
+  returnInfo?: ReturnInfo | null;
+  permissions: UndoPermissions;
   documents: DurDocumentInfo[];
 }
 
@@ -172,7 +200,8 @@ interface DurApiResponse {
   declaredAt: string | null;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
-  permissions: { canReview: boolean; canApprove: boolean; canUndoApproval: boolean };
+  returnInfo?: ReturnInfo | null;
+  permissions: UndoPermissions;
   documents: Array<{
     docId: string;
     label: string;
@@ -266,6 +295,12 @@ const TAB_SLIDE = trigger('tabSlide', [
   ]),
 ]);
 
+/** The API's own message (e.g. why an undo is refused), else a generic one. */
+function apiErrorMessage(err: unknown): string {
+  const message = err instanceof HttpErrorResponse ? (err.error as { message?: unknown } | null)?.message : null;
+  return typeof message === 'string' && message ? message : 'Something went wrong. Please try again.';
+}
+
 const RETURN_NOTE_MIN_LENGTH = 10;
 const RETURN_NOTE_MAX_LENGTH = 200;
 
@@ -293,6 +328,7 @@ export class AnnualAccountReviewComponent {
   private readonly noteDialogService = inject(NoteDialogService);
   private readonly uploadDocumentsService = inject(UploadDocumentsService);
   private readonly slbService = inject(SlbService);
+  private readonly bankAccountService = inject(XviFcBankAccountService);
   /** Applies the feature's current theme to all confirm dialogs opened by this component. */
   private readonly dialogConfig = themedDialogConfig();
 
@@ -312,6 +348,9 @@ export class AnnualAccountReviewComponent {
   readonly configBySection = signal<Partial<Record<SectionKey, UploadPageConfig>>>({});
 
   readonly bankAccountData = signal<BankAccountData | null>(null);
+  /** Formjson 33's fields; the PFMS agency rows (TS-1442) take their labels from it. */
+  private readonly bankFormFields = signal<FieldConfig[]>([]);
+  readonly pfmsAgencyDetails = computed(() => pfmsAgencyRows(this.bankFormFields(), this.bankAccountData()));
   readonly bankAccountLoaded = signal(false);
 
   readonly slbData = signal<SlbFormData | null>(null);
@@ -425,6 +464,7 @@ export class AnnualAccountReviewComponent {
         title: def.title,
         subtitle: def.subtitle,
         required: def.required !== false,
+        exempted: def.exempted === true,
         processingStatus: doc?.processingStatus ?? 'NOT_STARTED',
         fileName: doc?.currentUpload?.file.originalName ?? null,
         sizeKb: doc?.currentUpload?.file.sizeKb ?? null,
@@ -445,8 +485,15 @@ export class AnnualAccountReviewComponent {
     return requiredRows.length > 0 && requiredRows.every((r) => r.processingStatus === 'PASSED');
   });
 
-  readonly approvedRowCount = computed(() => this.rows().filter((r) => r.latestDecision?.status === 'APPROVED').length);
-  readonly returnedRowCount = computed(() => this.rows().filter((r) => r.latestDecision?.status === 'RETURNED').length);
+  /** Exempt documents (TS-1398) may hold a decision from before the exemption: they never count or block. */
+  private readonly reviewableRows = computed(() => this.rows().filter((r) => !r.exempted));
+
+  readonly approvedRowCount = computed(
+    () => this.reviewableRows().filter((r) => r.latestDecision?.status === 'APPROVED').length,
+  );
+  readonly returnedRowCount = computed(
+    () => this.reviewableRows().filter((r) => r.latestDecision?.status === 'RETURNED').length,
+  );
 
   /** Required docs with no individual decision yet — Return Section/Approve Section sweeps these in automatically. */
   readonly undecidedRequiredRowCount = computed(
@@ -455,7 +502,7 @@ export class AnnualAccountReviewComponent {
 
   /** Approve Section is blocked only by a currently-returned document — undecided documents get auto-approved. */
   readonly canApproveSection = computed(
-    () => this.rows().length > 0 && this.rows().every((r) => r.latestDecision?.status !== 'RETURNED'),
+    () => this.rows().length > 0 && this.reviewableRows().every((r) => r.latestDecision?.status !== 'RETURNED'),
   );
 
   /** True once every document has its own individual decision — nothing left for Return Section to auto-sweep. */
@@ -466,6 +513,7 @@ export class AnnualAccountReviewComponent {
   readonly canReview = computed(() => this.currentSection()?.permissions.canReview ?? false);
   readonly canApprove = computed(() => this.currentSection()?.permissions.canApprove ?? false);
   readonly canUndoApproval = computed(() => this.currentSection()?.permissions.canUndoApproval ?? false);
+  readonly undoBlockedReason = computed(() => this.currentSection()?.permissions.undoBlockedReason ?? null);
 
   // Inputs for the shared document-action-row component — the gate is a UI-visibility hint
   // only; canReview() (real backend permission) is what actually gates the click.
@@ -479,12 +527,17 @@ export class AnnualAccountReviewComponent {
   readonly canReviewPfms = computed(() => this.bankAccountData()?.permissions.canReview ?? false);
   readonly canApprovePfms = computed(() => this.bankAccountData()?.permissions.canApprove ?? false);
   readonly canUndoApprovalPfms = computed(() => this.bankAccountData()?.permissions.canUndoApproval ?? false);
+  readonly undoBlockedReasonPfms = computed(() => this.bankAccountData()?.permissions.undoBlockedReason ?? null);
+  /** MoHUA's (PMU's) remark while the form is back with the ULB at 14. */
+  readonly pfmsMohuaReturnNote = computed(() => this.mohuaReturnNote(this.bankAccountData()));
 
   /** Status-to-badge-color for the PFMS header — reuses the same visual language as the per-document badges. */
   readonly pfmsStatusBadgeClass = computed(() => {
     switch (this.bankAccountData()?.currentFormStatus) {
       case 4: // RETURNED_BY_STATE
       case 6: // RETURNED_BY_MOHUA
+      case 14: // RETURNED_BY_PMU, shown as Returned by MoHUA
+      case 16: // RETURNED_BY_SO
         return 'failed-badge';
       case 8: // APPROVED_BY_STATE
       case 7: // SUBMISSION_ACKNOWLEDGED_BY_MOHUA
@@ -515,12 +568,16 @@ export class AnnualAccountReviewComponent {
   readonly canReviewDur = computed(() => this.durData()?.permissions.canReview ?? false);
   readonly canApproveDur = computed(() => this.durData()?.permissions.canApprove ?? false);
   readonly canUndoApprovalDur = computed(() => this.durData()?.permissions.canUndoApproval ?? false);
+  readonly undoBlockedReasonDur = computed(() => this.durData()?.permissions.undoBlockedReason ?? null);
+  readonly durMohuaReturnNote = computed(() => this.mohuaReturnNote(this.durData()));
 
   /** Status-to-badge-color for the DUR header — same numeric FORM_STATUS scheme as PFMS. */
   readonly durStatusBadgeClass = computed(() => {
     switch (this.durData()?.currentFormStatus) {
       case 4: // RETURNED_BY_STATE
       case 6: // RETURNED_BY_MOHUA
+      case 14: // RETURNED_BY_PMU, shown as Returned by MoHUA
+      case 16: // RETURNED_BY_SO
         return 'failed-badge';
       case 8: // APPROVED_BY_STATE
       case 7: // SUBMISSION_ACKNOWLEDGED_BY_MOHUA
@@ -564,7 +621,10 @@ export class AnnualAccountReviewComponent {
   async switchTab(tab: TabKey): Promise<void> {
     this.activeSection.set(tab);
     if (tab === 'PFMS') {
-      if (!this.bankAccountLoaded()) await this.loadBankAccount();
+      // Also retried when the record loaded but its form config (the agency row labels) did not.
+      if (!this.bankAccountLoaded() || (this.bankAccountData() && !this.bankFormFields().length)) {
+        await this.loadBankAccount();
+      }
       return;
     }
     if (tab === 'SLB') {
@@ -733,10 +793,10 @@ export class AnnualAccountReviewComponent {
     } else {
       const message =
         approvedCount === 0
-          ? `This will approve all ${total} documents in this section. You can still undo this from here until you generate the claim letter.`
+          ? `This will approve all ${total} documents in this section. You can still undo this from here until MoHUA reviews it.`
           : remainingCount > 0
-            ? `You've already approved ${approvedCount} of ${total} documents individually. Approving the section will automatically approve the remaining ${remainingCount} as well. You can still undo this from here until you generate the claim letter.`
-            : 'You can still undo this from here until you generate the claim letter.';
+            ? `You've already approved ${approvedCount} of ${total} documents individually. Approving the section will automatically approve the remaining ${remainingCount} as well. You can still undo this from here until MoHUA reviews it.`
+            : 'You can still undo this from here until MoHUA reviews it.';
 
       const confirmed = await firstValueFrom(
         this.confirmDialogService.confirm(
@@ -797,8 +857,8 @@ export class AnnualAccountReviewComponent {
       await firstValueFrom(this.http.post<unknown>(`${API_ANNUAL}${id}/undo-approval?section=${section}`, {}));
       this.utilityService.triggerSnackbar('Approval undone.');
       await this.loadStatus();
-    } catch {
-      this.utilityService.triggerSnackbar('Something went wrong. Please try again.', 'snackbar-danger');
+    } catch (err) {
+      this.utilityService.triggerSnackbar(apiErrorMessage(err), 'snackbar-danger');
     } finally {
       this.isDeciding.set(false);
     }
@@ -809,7 +869,7 @@ export class AnnualAccountReviewComponent {
       this.confirmDialogService.confirm(
         {
           title: 'Approve this bank account form?',
-          message: 'You can still undo this from here until you generate the claim letter.',
+          message: 'You can still undo this from here until MoHUA reviews it.',
           confirmText: 'Yes, approve',
           confirmButtonColor: 'primary',
           icon: 'bi-check-circle-fill',
@@ -844,8 +904,8 @@ export class AnnualAccountReviewComponent {
       await firstValueFrom(this.http.post<unknown>(`${API_BANK}${id}/undo-approval`, {}));
       this.utilityService.triggerSnackbar('Approval undone.');
       await this.loadBankAccount();
-    } catch {
-      this.utilityService.triggerSnackbar('Something went wrong. Please try again.', 'snackbar-danger');
+    } catch (err) {
+      this.utilityService.triggerSnackbar(apiErrorMessage(err), 'snackbar-danger');
     } finally {
       this.isDeciding.set(false);
     }
@@ -917,7 +977,7 @@ export class AnnualAccountReviewComponent {
       this.confirmDialogService.confirm(
         {
           title: 'Approve this DUR form?',
-          message: 'You can still undo this from here until you generate the claim letter.',
+          message: 'You can still undo this from here until MoHUA reviews it.',
           confirmText: 'Yes, approve',
           confirmButtonColor: 'primary',
           icon: 'bi-check-circle-fill',
@@ -952,8 +1012,8 @@ export class AnnualAccountReviewComponent {
       await firstValueFrom(this.http.post<unknown>(`${API_DUR}${id}/undo-approval`, {}));
       this.utilityService.triggerSnackbar('Approval undone.');
       await this.loadDur();
-    } catch {
-      this.utilityService.triggerSnackbar('Something went wrong. Please try again.', 'snackbar-danger');
+    } catch (err) {
+      this.utilityService.triggerSnackbar(apiErrorMessage(err), 'snackbar-danger');
     } finally {
       this.isDeciding.set(false);
     }
@@ -1064,6 +1124,10 @@ export class AnnualAccountReviewComponent {
         [section]: { ...(byId[section] ?? EMPTY_SECTION_LOGS_STATE), loading: false },
       }));
     }
+  }
+
+  private mohuaReturnNote(data: { currentFormStatus: number; returnInfo?: ReturnInfo | null } | null): string | null {
+    return data?.currentFormStatus === 14 ? (data.returnInfo?.note ?? '') : null;
   }
 
   goBack(): void {
@@ -1180,6 +1244,18 @@ export class AnnualAccountReviewComponent {
       );
       const raw = unwrap<BankAccountApiResponse | null>(result);
       this.bankAccountData.set(raw ? { ...raw, id: raw._id } : null);
+      if (raw && !this.bankFormFields().length) {
+        // Labels only: if the form config fails, the bank rows still show; the agency rows come back on the next
+        // visit to this tab (switchTab retries while the labels are missing).
+        const config = await firstValueFrom(this.bankAccountService.getFormConfig(designYearId)).catch(() => null);
+        this.bankFormFields.set(config?.data ?? []);
+        if (!config) {
+          this.utilityService.triggerSnackbar(
+            'Could not load the PFMS agency details. Open the PFMS tab again to retry.',
+            'snackbar-danger',
+          );
+        }
+      }
     } catch {
       this.utilityService.triggerSnackbar('Failed to load PFMS bank account details.', 'snackbar-danger');
     } finally {
@@ -1205,6 +1281,7 @@ export class AnnualAccountReviewComponent {
               declaredAt: raw.declaredAt,
               stateDecision: raw.stateDecision,
               mohuaDecision: raw.mohuaDecision,
+              returnInfo: raw.returnInfo ?? null,
               permissions: raw.permissions,
               documents: raw.documents.map((d) => ({
                 docId: d.docId,
@@ -1246,7 +1323,9 @@ export class AnnualAccountReviewComponent {
 
     const type = section === 'auditedData' ? 'audited' : 'provisional';
     try {
-      const config = await firstValueFrom(this.uploadDocumentsService.getUploadConfig(type, designYearId));
+      const config = await firstValueFrom(
+        this.uploadDocumentsService.getUploadConfig(type, designYearId, this.ulbId),
+      );
       this.configBySection.update((byId) => ({ ...byId, [section]: config }));
     } catch {
       this.utilityService.triggerSnackbar('Failed to load document list for this section.', 'snackbar-danger');

@@ -4,6 +4,7 @@ import { ActivatedRoute, NavigationEnd, Router, RouterModule } from '@angular/ro
 import { filter, skip } from 'rxjs';
 import { provideMaterialThemeScope } from '../../core/theming/material-theme.providers';
 import { AppMenuComponent } from '../../shared/components/side-menu';
+import { BackNavigationService } from './shared/back-navigation/back-navigation.service';
 import { XVIFC_THEME_CLASS } from './xvi-fc-module.constants';
 import { XvifcModuleService } from './xvi-fc-module.service';
 
@@ -14,6 +15,7 @@ import { XvifcModuleService } from './xvi-fc-module.service';
   styleUrl: './xvi-fc-module.component.scss',
   host: {
     class: XVIFC_THEME_CLASS,
+    '[class.xvifc-shell--cf]': 'cfThemed()',
   },
   providers: [...provideMaterialThemeScope(XVIFC_THEME_CLASS)],
 })
@@ -35,11 +37,22 @@ export class XviFcModuleComponent implements OnInit {
   readonly model = this.xvifcService.sideMenuModel;
   readonly role = this.xvifcService.role;
   readonly yearId = this.xvifcService.yearId;
+  /**
+   * Excel Data Submission ULBs get the sign-in page's theme (navy + orange, see
+   * src/styles/_cf-theme.scss), side menu included, on every page; every other user keeps the teal one.
+   */
+  readonly cfThemed = this.xvifcService.isDataSubmissionShell;
 
   /** The scrollable content pane — `<router-outlet>` swaps children inside it without the
    *  element itself being recreated, so its scroll position otherwise carries over between
    *  pages (e.g. landing mid-page on a freshly navigated-to route). */
   @ViewChild('contentEl') private readonly contentEl?: ElementRef<HTMLDivElement>;
+
+  constructor() {
+    // Scrolls the pane on every completed navigation: to the top, or on Back to where the user left the page.
+    // Connected here, not in ngOnInit, so the navigation that creates this shell is already seen.
+    inject(BackNavigationService).connect(() => this.contentEl?.nativeElement, this.destroyRef);
+  }
 
   /**
    * Primes menu state from the initial route snapshot and re-synchronizes
@@ -61,17 +74,6 @@ export class XviFcModuleComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(() => this.syncMenuModel());
-
-    // Separate from the menu-sync subscription above (no skip(1) here) — every completed
-    // navigation within the feature area should land at the top of the content pane.
-    this.router.events
-      .pipe(
-        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(() => {
-        if (this.contentEl) this.contentEl.nativeElement.scrollTop = 0;
-      });
   }
 
   /**

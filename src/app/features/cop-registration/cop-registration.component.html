@@ -1,0 +1,152 @@
+<section class="cop-banner">
+  <div class="container cop-banner-inner">
+    <div class="cop-banner-text">
+      <h1>Register for the Community of Practitioners</h1>
+      <p>
+        For Chartered Accountants, consultants and subject matter experts who wish to support and engage with ULBs on
+        municipal finance.
+      </p>
+    </div>
+
+    <!-- Decorative preview of the directory: skeleton rows only, no real names. -->
+    <div class="cop-preview" aria-hidden="true">
+      <div class="cop-preview-win">
+        <div class="cop-preview-bar"><i></i><i></i><i></i><b></b></div>
+        <div class="cop-preview-body">
+          <div class="cop-preview-head">
+            <span>Directory of municipal finance experts</span>
+            <span class="cop-preview-ok"><mat-icon>verified</mat-icon> Checked by MoHUA</span>
+          </div>
+          <div class="cop-preview-search"><mat-icon>search</mat-icon> Search by name, city or expertise</div>
+          <div class="cop-preview-grid">
+            @for (card of [1, 2, 3, 4]; track card) {
+              <div class="cop-preview-card">
+                <span class="av"></span><span class="ln"></span><span class="ln s"></span>
+                <div class="tags"><span></span><span></span></div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="cop-preview-float">
+        <mat-icon>check_circle</mat-icon>
+        <span><b>Profile approved</b><small>Now in the directory</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="container cop-body">
+  <div class="row g-4 align-items-start">
+    <div class="col-lg-8 order-2 order-lg-1">
+      <section class="cop-card">
+        @if (optionsError()) {
+          <div class="cop-load-error" role="alert">
+            <p class="mb-3">{{ optionsError() }}</p>
+            <button mat-flat-button type="button" class="cop-btn-primary" (click)="loadOptions()">Try again</button>
+          </div>
+        } @else if (!options() || openingLink()) {
+          <p class="text-muted mb-0" role="status">
+            {{ openingLink() ? 'Opening your profile…' : 'Loading the form…' }}
+          </p>
+        } @else {
+          @switch (screen()) {
+            @case ('step1') {
+              <app-cop-step1
+                [options]="options()!"
+                (registered)="onRegistered($event)"
+                (consentChanged)="loadOptions()"
+              />
+            }
+
+            @case ('mid') {
+              <div class="cop-done">
+                <mat-icon class="cop-done-icon">check_circle</mat-icon>
+                <h2 tabindex="-1">You are registered</h2>
+                <p>Your mobile number and email address are verified.</p>
+                <p><b>Step 2: Complete your profile.</b> Do you want to do this now or later?</p>
+                <p>MoHUA reviews your profile only after you complete it.</p>
+                <div class="cop-choice">
+                  <button mat-flat-button type="button" class="cop-btn-primary" (click)="continueNow()">
+                    Do this now
+                  </button>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="cop-btn-outline"
+                    [disabled]="sendingLink()"
+                    (click)="doLater()"
+                  >
+                    {{ sendingLink() ? 'Sending…' : 'Do this later' }}
+                  </button>
+                </div>
+                @if (midError()) {
+                  <p class="cop-error small fw-semibold mt-3 mb-0" role="alert">{{ midError() }}</p>
+                }
+              </div>
+            }
+
+            @case ('midEmailed') {
+              <div class="cop-done">
+                <mat-icon class="cop-done-icon">mail</mat-icon>
+                <h2 tabindex="-1">We have emailed you a link</h2>
+                <p>We sent a link to {{ holder()?.email }}. Open it when you are ready to complete your profile.</p>
+                <p>MoHUA reviews your profile only after you complete it.</p>
+              </div>
+            }
+
+            @case ('step2') {
+              <app-cop-step2
+                [options]="options()!"
+                [token]="profileToken()"
+                [holder]="holder()"
+                (saved)="onSaved($event)"
+                (linkFailed)="onLinkFailed($event)"
+              />
+            }
+
+            @case ('done') {
+              <div class="cop-done" role="status">
+                <mat-icon class="cop-done-icon">check_circle</mat-icon>
+                <h2 tabindex="-1">We have received your application</h2>
+                <p>
+                  Your application is under consideration. You will hear from us within
+                  {{ done()?.replyDays ?? options()!.replyDays }} working days.
+                </p>
+                <p>
+                  We have emailed this to {{ done()?.email }}. If you are selected, your profile appears in the
+                  directory of municipal finance experts.
+                </p>
+              </div>
+            }
+
+            @case ('linkError') {
+              <div class="cop-done">
+                <mat-icon class="cop-done-icon cop-warn">link_off</mat-icon>
+                <h2 tabindex="-1">
+                  {{ linkError() === 'COP_LINK_EXPIRED' ? 'This link has expired' : 'This link no longer works' }}
+                </h2>
+                <p>
+                  A link to complete your profile works for 30 days, and only until you complete your profile. If you
+                  asked for a new link, use the newest one.
+                </p>
+                <p>
+                  To get a new link, register again with the same mobile number and email address, then choose
+                  <strong>Email me the link again</strong>. If you have already completed your profile, there is nothing
+                  more to do: we will email you the decision.
+                </p>
+                <button mat-flat-button type="button" class="cop-btn-primary mt-2" (click)="startAgain()">
+                  Go to registration
+                </button>
+              </div>
+            }
+          }
+        }
+      </section>
+    </div>
+
+    <aside class="col-lg-4 order-1 order-lg-2" aria-labelledby="copHowTitle">
+      <app-cop-how-it-works [current]="currentStep()" />
+    </aside>
+  </div>
+</main>

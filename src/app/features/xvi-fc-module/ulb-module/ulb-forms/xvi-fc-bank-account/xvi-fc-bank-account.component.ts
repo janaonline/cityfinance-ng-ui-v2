@@ -1,8 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, debounceTime, distinctUntilChanged, firstValueFrom, forkJoin, of, switchMap, tap } from 'rxjs';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { XVIFC_LS_KEYS } from '../../../shared/years-selection/years-selection.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -41,6 +43,7 @@ const EDITABLE_FORM_STATUSES = new Set<FormStatusType>([
   FORM_STATUS.IN_PROGRESS,
   FORM_STATUS.RETURNED_BY_STATE,
   FORM_STATUS.RETURNED_BY_MOHUA,
+  FORM_STATUS.RETURNED_BY_PMU,
   FORM_STATUS.RETURNED_BY_SO,
 ]);
 /** Fields never shown once the form is locked — they're always blank in that state (never
@@ -52,6 +55,10 @@ const BESPOKE_PROOF_FIELD_KEY = 'proofFile';
 /** Rendered as a single confirmed-details summary card (see bankDetailsSummary()) instead of one
  *  `<app-dynamic-form>` input per sub-field. */
 const BANK_DETAILS_KEY_PREFIX = 'bankDetails.';
+/** PFMS agency details (TS-1442), sent with the bank account and reloaded from it. */
+const PFMS_AGENCY_KEYS = ['agencyUniqueId', 'agencyName', 'slsCode'] as const;
+const BANK_DETAILS_KEYS = ['name', 'branch', 'address', 'city', 'state', 'micr'] as const;
+const IFSC_LOOKUP_DEBOUNCE_MS = 400;
 
 const LOCKED_BANNER_MESSAGE: Readonly<Partial<Record<FormStatusType, string>>> = {
   [FORM_STATUS.UNDER_REVIEW_BY_STATE]: 'This form has been submitted to State DMA and is now locked for review.',
@@ -59,6 +66,7 @@ const LOCKED_BANNER_MESSAGE: Readonly<Partial<Record<FormStatusType, string>>> =
   [FORM_STATUS.AWAITING_CLAIM_LETTER]:
     'This form has been approved by your State DMA and is awaiting claim letter generation before moving to MoHUA.',
   [FORM_STATUS.UNDER_REVIEW_BY_MOHUA]: 'This form has been approved by the state and is now under review by MoHUA.',
+  [FORM_STATUS.UNDER_REVIEW_BY_SO]: 'This form has been approved by the state and is now under review by MoHUA.',
   [FORM_STATUS.SUBMISSION_ACKNOWLEDGED_BY_MOHUA]: 'This form has been approved by MoHUA. No further changes are needed.',
 };
 
@@ -78,7 +86,7 @@ interface ApiErrorBody {
 
 @Component({
   selector: 'app-xvi-fc-bank-account',
-  imports: [DynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule],
+  imports: [DynamicFormComponent, MatButtonModule, MatDialogModule, MatIconModule, MatTooltipModule, NgTemplateOutlet],
   templateUrl: './xvi-fc-bank-account.component.html',
   styleUrl: './xvi-fc-bank-account.component.scss',
 })
@@ -113,8 +121,21 @@ export class XviFcBankAccountComponent {
   readonly selectedProof = signal<XviFcBankAccountProofFile | null>(null);
   readonly proofError = signal<string | null>(null);
   readonly submittedSuccessfully = signal(false);
+  /** True when the IFSC is not in the bank list (e.g. a new branch): the ULB types the bank details
+   *  itself and the API saves the form as "IFSC not verified" for the State to check against the proof. */
+  readonly manualBankEntry = signal(false);
+  readonly isIfscLookupLoading = signal(false);
 
   form: FormGroup = new FormGroup({});
+
+  /** The bankDetails.* inputs, editable, shown only while the ULB is typing the bank details by hand. */
+  readonly manualBankFields = computed(() =>
+    this.manualBankEntry() && this.isEditable()
+      ? this.fields()
+          .filter((field) => field.key.startsWith(BANK_DETAILS_KEY_PREFIX))
+          .map((field) => ({ ...field, disabled: false, disabledReason: undefined }))
+      : [],
+  );
 
   /** Fields rendered via `<app-dynamic-form>` — excludes the bespoke proof-file block and the
    *  bankDetails.* sub-fields (shown instead as a single summary card, see bankDetailsSummary()),
@@ -129,11 +150,27 @@ export class XviFcBankAccountComponent {
     );
   });
 
+  /** formjson's `column` splits the form in two (agency details left, bank fields right); fields with none go full width. */
+  readonly startFields = computed(() => this.visibleFields().filter((field) => field.column === 'start'));
+  readonly endFields = computed(() => this.visibleFields().filter((field) => field.column === 'end'));
+  readonly fullWidthFields = computed(() => this.visibleFields().filter((field) => !field.column));
+
+  /**
+   * A locked form submitted before the PFMS agency fields existed (TS-1442): they stay empty and read-only here until
+   * the support team fills them in from the backend.
+   */
+  readonly pfmsAgencyPending = computed(() => {
+    const record = this.existingRecord();
+    const asked = this.fields().some((field) => (PFMS_AGENCY_KEYS as readonly string[]).includes(field.key));
+    return asked && !!record && !this.isEditable() && PFMS_AGENCY_KEYS.some((key) => !record[key]);
+  });
+
   /** Read-only "confirmed bank details" card shown once the IFSC lookup (or a hydrated existing
    *  record) has populated the bankDetails.* controls — null while unresolved. */
   bankDetailsSummary(): XviFcBankDetails | null {
     const name = this.controlValue('bankDetails.name');
-    if (!name) return null;
+    // While typing by hand the inputs themselves are shown instead.
+    if (!name || this.manualBankFields().length) return null;
     return {
       name,
       branch: this.controlValue('bankDetails.branch') ?? '',
@@ -196,18 +233,24 @@ export class XviFcBankAccountComponent {
     return (
       status === FORM_STATUS.RETURNED_BY_STATE ||
       status === FORM_STATUS.RETURNED_BY_MOHUA ||
+      status === FORM_STATUS.RETURNED_BY_PMU ||
       status === FORM_STATUS.RETURNED_BY_SO
     );
   });
 
-  // Shown when the form was just reopened (RETURNED_BY_STATE/RETURNED_BY_MOHUA/RETURNED_BY_SO) — explains why,
-  // even though the form itself is editable again at that point. The SO is part of MoHUA.
+  // Shown when the form was just reopened (returned by the State, MoHUA, PMU or the SO) — explains why,
+  // even though the form itself is editable again at that point. PMU and the SO show as MoHUA.
   readonly returnNotice = computed(() => {
     const record = this.existingRecord();
     const status = record?.currentFormStatus;
     if (!this.isReturnedStatus()) return null;
     const actor = status === FORM_STATUS.RETURNED_BY_STATE ? 'the state' : 'MoHUA';
-    const note = (status === FORM_STATUS.RETURNED_BY_STATE ? record?.stateDecision?.note : record?.mohuaDecision?.note) ?? null;
+    const note =
+      (status === FORM_STATUS.RETURNED_BY_STATE
+        ? record?.stateDecision?.note
+        : status === FORM_STATUS.RETURNED_BY_PMU
+          ? record?.returnInfo?.note
+          : record?.mohuaDecision?.note) ?? null;
     return note ? `Returned by ${actor}: ${note}` : `This form was returned by ${actor} for correction.`;
   });
 
@@ -365,6 +408,9 @@ export class XviFcBankAccountComponent {
         ulbId: details.ulbId,
         stateId: details.stateId,
         designYearId: details.designYearId,
+        agencyUniqueId: this.controlValue('agencyUniqueId') ?? '',
+        agencyName: this.controlValue('agencyName') ?? '',
+        slsCode: this.controlValue('slsCode') ?? '',
         ifscCode: this.controlValue('ifscCode') ?? '',
         accountNumber: this.controlValue('accountNumber') ?? '',
         confirmAccountNumber: this.controlValue('confirmAccountNumber') ?? '',
@@ -426,14 +472,21 @@ export class XviFcBankAccountComponent {
             return;
           }
 
-          this.fields.set(config.data);
+          // The IFSC lookup runs here (watchIfscLookup) instead of in the shared input, so a code
+          // missing from the bank list can switch the form to manual entry.
+          const fields = config.data.map((field) => {
+            if (field.key !== 'ifscCode') return field;
+            const { lookup: _lookup, ...ifscField } = field;
+            return ifscField;
+          });
+          this.fields.set(fields);
           // proofFile is deliberately excluded: it's managed by the bespoke selectedProof
           // signal/onProofSelected() below, not a dynamic-form control — a control for it here
           // would sit permanently unset (and permanently `required`-invalid), blocking form.valid
           // forever regardless of what's actually uploaded.
-          this.form = this.dynamicFormService.toFormGroup(
-            config.data.filter((field) => field.key !== BESPOKE_PROOF_FIELD_KEY),
-          );
+          this.form = this.dynamicFormService.toFormGroup(fields.filter((field) => field.key !== BESPOKE_PROOF_FIELD_KEY));
+          this.manualBankEntry.set(record?.ifscVerified === false);
+          this.watchIfscLookup();
 
           if (record) {
             this.existingRecord.set(record);
@@ -444,6 +497,9 @@ export class XviFcBankAccountComponent {
             );
             this.form.patchValue(
               {
+                agencyUniqueId: record.agencyUniqueId ?? '',
+                agencyName: record.agencyName ?? '',
+                slsCode: record.slsCode ?? '',
                 ifscCode: record.ifscCode,
                 'bankDetails.name': record.bankDetails.name,
                 'bankDetails.branch': record.bankDetails.branch,
@@ -496,15 +552,61 @@ export class XviFcBankAccountComponent {
   }
 
   /** Toggles editability for every field except those permanently backend-computed
-   *  (`FieldConfig.disabled`, e.g. `bankDetails.*` — always auto-filled by the IFSC lookup, never
-   *  hand-typed, regardless of the overall form's editable/locked state). */
+   *  (`FieldConfig.disabled`, e.g. `bankDetails.*` — auto-filled by the IFSC lookup), which stay
+   *  disabled unless the IFSC was not in the bank list and the ULB is typing the bank details. */
   private syncFormControlsState(): void {
-    const method = this.isEditable() ? 'enable' : 'disable';
+    const editable = this.isEditable();
+    const manual = this.manualBankEntry();
     const permanentlyDisabledKeys = new Set(this.fields().filter((field) => field.disabled).map((field) => field.key));
     Object.keys(this.form.controls).forEach((key) => {
-      if (permanentlyDisabledKeys.has(key)) return;
-      this.form.controls[key][method]({ emitEvent: false });
+      const enable = permanentlyDisabledKeys.has(key)
+        ? editable && manual && key.startsWith(BANK_DETAILS_KEY_PREFIX)
+        : editable;
+      this.form.controls[key][enable ? 'enable' : 'disable']({ emitEvent: false });
     });
+  }
+
+  /**
+   * Looks up each valid IFSC the ULB types. Found: fills the bank details (read-only). Not in the bank
+   * list (404): clears them and opens them for typing. Any change to the IFSC clears the old details first,
+   * so they can never belong to a different code.
+   */
+  private watchIfscLookup(): void {
+    const control = this.form.controls['ifscCode'];
+    if (!control) return;
+    control.valueChanges
+      .pipe(
+        debounceTime(IFSC_LOOKUP_DEBOUNCE_MS),
+        distinctUntilChanged(),
+        tap(() => this.setBankDetails(null, false)),
+        switchMap((value: string | null) => {
+          if (!value || !control.valid) return of(null);
+          this.isIfscLookupLoading.set(true);
+          return this.bankAccountService.lookupIfsc(value).pipe(
+            tap((res) => this.setBankDetails(res.bankDetails, false)),
+            catchError((error: unknown) => {
+              if (error instanceof HttpErrorResponse && error.status === 404) {
+                this.setBankDetails(null, true);
+              } else {
+                this.showApiError(error, 'Unable to fetch IFSC details. Please try again.');
+              }
+              return of(null);
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.isIfscLookupLoading.set(false));
+  }
+
+  private setBankDetails(details: XviFcBankDetails | null, manual: boolean): void {
+    const patch = Object.fromEntries(
+      BANK_DETAILS_KEYS.map((key) => [`${BANK_DETAILS_KEY_PREFIX}${key}`, details?.[key] ?? null]),
+    );
+    this.form.patchValue(patch, { emitEvent: false });
+    BANK_DETAILS_KEYS.forEach((key) => this.form.controls[`${BANK_DETAILS_KEY_PREFIX}${key}`]?.markAsUntouched());
+    this.manualBankEntry.set(manual);
+    this.syncFormControlsState();
   }
 
   private loadUlbDetails(): UlbDetails | null {

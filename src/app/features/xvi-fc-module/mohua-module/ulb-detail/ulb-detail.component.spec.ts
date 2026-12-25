@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, Navigation, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { MohuaStateDetailService } from '../state-detail/mohua-state-detail.service';
 import { MohuaUlbFormsService } from './mohua-ulb-forms.service';
@@ -64,7 +64,15 @@ const forms = {
     ],
   }),
   provisionalConfig: loaded({ type: 'provisional', documentYear: '2025-26', documents: [] }),
+  bankConfig: loaded({
+    meta: {},
+    data: [
+      { key: 'agencyUniqueId', label: 'Agency Unique ID', formFieldType: 'text', column: 'start' },
+      { key: 'ifscCode', label: 'IFSC Code', formFieldType: 'text', column: 'end' },
+    ],
+  }),
   bank: loaded({
+    agencyUniqueId: 'KAAGY0001',
     ifscCode: 'SBIN0041032',
     bankDetails: { name: 'State Bank of India', branch: 'Thekkatte', city: 'Udipi' },
     accountNumberMasked: '******3219',
@@ -91,7 +99,7 @@ describe('UlbDetailComponent', () => {
   let formsService: { load: jasmine.Spy; getUlbName: jasmine.Spy };
 
   /** `beforeCreate` runs once the testing module exists, e.g. to fake the navigation state. */
-  const create = (beforeCreate?: () => void) => {
+  const create = (beforeCreate?: () => void, query: Record<string, string> = {}) => {
     const paramMap = convertToParamMap({ stateId: 'state-1', ulbId: 'ulb-1', yearId: 'year-1' });
     TestBed.configureTestingModule({
       imports: [UlbDetailComponent],
@@ -105,7 +113,11 @@ describe('UlbDetailComponent', () => {
         },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap, parent: null }, paramMap: of(paramMap), parent: null },
+          useValue: {
+            snapshot: { paramMap, queryParamMap: convertToParamMap(query), parent: null },
+            paramMap: of(paramMap),
+            parent: null,
+          },
         },
       ],
     });
@@ -116,8 +128,11 @@ describe('UlbDetailComponent', () => {
   };
 
   const ELIGIBILITY_URL = '/xvifc/year-1/claims-submission/state-1/ulb-eligibility?batch=2';
-  const crumbLinks = (host: HTMLElement) =>
-    Array.from(host.querySelectorAll<HTMLAnchorElement>('.ud-crumb a')).map((a) => a.textContent?.trim());
+  /** The Back link's text and address when the page before is not known. */
+  const backLink = (host: HTMLElement) => {
+    const link = host.querySelector('a[data-cy="back-button"]');
+    return [link?.textContent?.trim(), link?.getAttribute('href')];
+  };
 
   beforeEach(() => {
     formsService = {
@@ -139,25 +154,34 @@ describe('UlbDetailComponent', () => {
     expect(fixture.nativeElement.querySelector('.ud-title')?.textContent).toContain('Agra Municipal Corporation');
   });
 
-  it('loads the ULB for the ids in the route and fills in the header and breadcrumb', () => {
+  it('loads the ULB for the ids in the route and fills in the header, State included', () => {
     const fixture = create();
 
     expect(formsService.load).toHaveBeenCalledOnceWith('ulb-1', 'year-1');
     expect(fixture.componentInstance.ulbName()).toBe('Kekri Municipality');
     expect(fixture.componentInstance.ulbCode()).toBe('800123');
     expect(fixture.componentInstance.stateName()).toBe('Rajasthan');
-    expect(fixture.nativeElement.querySelector('.ud-crumb')?.textContent).toContain('Rajasthan');
-    expect(crumbLinks(fixture.nativeElement)).toEqual(['All States', 'Rajasthan']);
+    expect(fixture.nativeElement.querySelector('.ud-meta')?.textContent).toMatch(/Rajasthan\s*·\s*Census code 800123/);
+    expect(fixture.nativeElement.querySelector('nav[aria-label="Breadcrumb"]')).toBeNull();
   });
 
-  it('returns to the ULB Eligibility page, filters included, when opened from it', () => {
+  it('links Back to the State when opened directly', () => {
+    expect(backLink(create().nativeElement)).toEqual(['Back to Rajasthan', '/review-state-submissions/state-1']);
+  });
+
+  it('links Back to the ULB Review tab of the claim letter it was opened from, in a new tab', () => {
+    const fixture = create(undefined, { claimLetter: 'c3' });
+    expect(backLink(fixture.nativeElement)).toEqual([
+      'Back to Claim Letter',
+      '/claims-submission/state-1/letter/c3?tab=ulbs',
+    ]);
+  });
+
+  it('links Back to the ULB Eligibility page, filters included, when opened from it and refreshed', () => {
     const fixture = create(() =>
       spyOn(TestBed.inject(Location), 'getState').and.returnValue({ ulbEligibilityUrl: ELIGIBILITY_URL }),
     );
-    const host = fixture.nativeElement as HTMLElement;
-    expect(crumbLinks(host)).toEqual(['All States', 'Rajasthan', 'Claim Eligibility']);
-    const crumb = Array.from(host.querySelectorAll<HTMLAnchorElement>('.ud-crumb a')).pop()!;
-    expect(crumb.getAttribute('href')).toBe(ELIGIBILITY_URL);
+    expect(backLink(fixture.nativeElement)).toEqual(['Back to Claim Eligibility', ELIGIBILITY_URL]);
   });
 
   it('ignores a passed URL that is not the ULB Eligibility page', () => {
@@ -166,28 +190,7 @@ describe('UlbDetailComponent', () => {
         ulbEligibilityUrl: 'https://example.com/ulb-eligibility',
       }),
     );
-    expect(crumbLinks(fixture.nativeElement)).toEqual(['All States', 'Rajasthan']);
-  });
-
-  it('goes back in history when the ULB Eligibility page is the previous page', () => {
-    let back!: jasmine.Spy;
-    const fixture = create(() => {
-      const router = TestBed.inject(Router);
-      spyOn(router, 'getCurrentNavigation').and.returnValue({
-        trigger: 'imperative',
-        extras: { state: { ulbEligibilityUrl: ELIGIBILITY_URL } },
-        previousNavigation: { finalUrl: router.parseUrl(ELIGIBILITY_URL) },
-      } as unknown as Navigation);
-      back = spyOn(TestBed.inject(Location), 'back');
-    });
-    const navigateByUrl = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
-    const host = fixture.nativeElement as HTMLElement;
-    expect(crumbLinks(host)).toEqual(['All States', 'Rajasthan']);
-    const crumb = host.querySelector('.ud-crumb button.ud-crumb__back') as HTMLButtonElement;
-    expect(crumb.textContent?.trim()).toBe('Claim Eligibility');
-    crumb.click();
-    expect(back).toHaveBeenCalled();
-    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(backLink(fixture.nativeElement)[0]).toBe('Back to Rajasthan');
   });
 
   it('counts uploaded documents out of the form’s documents, and shows no count before a record exists', () => {
@@ -269,6 +272,26 @@ describe('UlbDetailComponent', () => {
     expect(component.approval()?.text).toContain('Approved by State on');
   });
 
+  it("shows PMU's return instead of the State's approval while the form is back with the ULB", () => {
+    formsService.load.and.returnValue(
+      of({
+        ...forms,
+        bank: loaded({
+          ...(forms.bank.data as object),
+          currentFormStatus: 14,
+          returnInfo: { note: 'IFSC does not match the cheque', returnedAt: '2026-12-01T00:00:00.000Z' },
+        }),
+      }),
+    );
+    const component = create().componentInstance;
+
+    component.selectTab('PFMS_BANK_ACCOUNT');
+    expect(component.approval()).toEqual({
+      text: 'Returned by PMU on 1 Dec 2026 — IFSC does not match the cheque',
+      tone: 'orange',
+    });
+  });
+
   it('shows the bank account details, masked, on the PFMS tab', () => {
     const fixture = create();
 
@@ -279,6 +302,9 @@ describe('UlbDetailComponent', () => {
     expect(text).toContain('SBIN0041032');
     expect(text).toContain('******3219');
     expect(text).toContain('Udipi');
+    // PFMS agency details (TS-1442): label from formjson 33, value from the bank account.
+    expect(text).toContain('Agency Unique ID');
+    expect(text).toContain('KAAGY0001');
   });
 
   it('says a form has not been submitted when the ULB has no record for it', () => {
@@ -301,6 +327,17 @@ describe('UlbDetailComponent', () => {
     expect(fixture.componentInstance.selectedFailed()).toBeTrue();
     expect(fixture.nativeElement.querySelector('.ud-empty')?.textContent).toContain('Could not load');
     expect(fixture.nativeElement.querySelector('.ud-tabs')).not.toBeNull();
+  });
+
+  it('offers a retry on the PFMS tab when only its form config failed, rather than dropping the agency rows', () => {
+    formsService.load.and.returnValue(of({ ...forms, bankConfig: { data: null, failed: true } }));
+    const fixture = create();
+
+    fixture.componentInstance.selectTab('PFMS_BANK_ACCOUNT');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedFailed()).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.ud-empty')?.textContent).toContain('Could not load');
   });
 
   it('shows an error with Try again when the whole load fails', () => {

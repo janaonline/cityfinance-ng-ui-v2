@@ -47,7 +47,7 @@ interface ConditionGroup {
 }
 
 /** Condition ids whose value the State supplies -> its key in the form-status API's `stateConditions`. */
-const STATE_CONDITION_KEYS: Readonly<Record<string, keyof StateConditionsData>> = {
+const STATE_CONDITION_KEYS: Readonly<Record<string, Exclude<keyof StateConditionsData, 'ineligibleForms'>>> = {
   'sfc-status': 'sfcStatus',
   'elected-body': 'electedBody',
   'unspent-balance': 'fcUnspent',
@@ -80,6 +80,9 @@ const CONDITION_STATUS_DISPLAY: Readonly<Record<number, ConditionStatusDisplay>>
   8: { iconTier: 'success', buttonLabel: 'Submitted', showPreview: true },
   // Dynamic Year Access — automatic exemption for a genuinely new ULB (today: SLB only). Reuses
   12: { iconTier: 'success', buttonLabel: 'Exempted', showPreview: false },
+  // PMU's return (shown as MoHUA's) and approval: like a return, and like 5.
+  14: { iconTier: 'warning', buttonLabel: 'Reupload', showPreview: true },
+  15: { iconTier: 'success', buttonLabel: 'Approved by State', showPreview: true },
   // RETURNED_BY_SO: the MoHUA Section Officer returned the claim letter this form was in — shown like a State return.
   16: { iconTier: 'warning', buttonLabel: 'Reupload', showPreview: true },
 };
@@ -243,6 +246,9 @@ export class UlbFormsComponent implements OnInit {
   readonly ulbDetails = signal<UlbDetails | null>(this.loadUlbDetails());
   readonly sectionFormStatus = this.state.formStatus;
 
+  /** State forms PMU returned with "Mark ineligible" (TS-1490); empty hides the notice. */
+  readonly ineligibleStateForms = computed(() => this.sectionFormStatus()?.stateConditions?.ineligibleForms ?? []);
+
   readonly budgetDocument = signal<BudgetDocumentResponse | null>(null);
   readonly isBudgetDocLoading = signal(true);
   readonly isBudgetDocUploading = signal(false);
@@ -257,7 +263,9 @@ export class UlbFormsComponent implements OnInit {
       amount:
         allocation?.visible && allocation.amount !== null
           ? INR.format(allocation.amount)
-          : 'Allocation will be displayed once the State submits the ULB-wise allocation',
+          : allocation?.returned
+            ? 'Allocation returned to the State for correction'
+            : 'Allocation will be displayed once the State submits the ULB-wise allocation',
       tag: `${year}`,
       note: details ? `For ${details.ulbName}, ${details.stateName}` : '',
     };
@@ -421,6 +429,14 @@ export class UlbFormsComponent implements OnInit {
     if (!entry?.visible) return null;
     if (entry.amount !== null) return INR.format(entry.amount);
     return entry.value || null;
+  }
+
+  /** Badge for a State-filed condition PMU sent back to the State; null when it isn't returned. */
+  stateReturnLabelFor(condition: Condition): string | null {
+    const key = STATE_CONDITION_KEYS[condition.id];
+    const entry: StateConditionData | undefined = key ? this.sectionFormStatus()?.stateConditions?.[key] : undefined;
+    if (!entry?.returned) return null;
+    return entry.ineligible ? 'INELIGIBLE' : 'RETURNED TO STATE';
   }
 
   /** True when the State filed this ULB's elected body as "Not Constituted" — the row then tells the ULB whom to contact. */

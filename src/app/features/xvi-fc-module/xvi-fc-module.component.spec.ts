@@ -34,10 +34,11 @@ describe('XviFcModuleComponent', () => {
     role: ReturnType<typeof signal<Roles | null>>;
     yearId: ReturnType<typeof signal<XvifcYearId | null>>;
     sideMenuModel: ReturnType<typeof signal<SideBarModel>>;
+    isDataSubmissionShell: ReturnType<typeof signal<boolean>>;
   };
 
   let routerEvent$: Subject<unknown>;
-  let mockRouter: { events: Subject<unknown> };
+  let mockRouter: { events: Subject<unknown>; url: string };
   let mockActivatedRoute: { snapshot: ActivatedRouteSnapshot };
 
   const sidebarModel: SideBarModel = {
@@ -47,7 +48,7 @@ describe('XviFcModuleComponent', () => {
 
   beforeEach(async () => {
     routerEvent$ = new Subject<unknown>();
-    mockRouter = { events: routerEvent$ };
+    mockRouter = { events: routerEvent$, url: '/xvifc/y1/overview' };
     mockActivatedRoute = {
       snapshot: { some: 'snapshot' } as unknown as ActivatedRouteSnapshot,
     };
@@ -57,6 +58,7 @@ describe('XviFcModuleComponent', () => {
       role: signal<Roles | null>('STATE'),
       yearId: signal<XvifcYearId | null>('2026-27'),
       sideMenuModel: signal<SideBarModel>(sidebarModel),
+      isDataSubmissionShell: signal(false),
     };
 
     await TestBed.configureTestingModule({ imports: [HttpClientTestingModule, XviFcModuleComponent, AppMenuStubComponent, RouterOutlet], providers: [{ provide: MatDialogRef, useValue: { close: () => undefined } }, { provide: MAT_DIALOG_DATA, useValue: {} }, 
@@ -167,5 +169,15 @@ describe('XviFcModuleComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.classList.contains('xvifc-theme')).toBeTrue();
+  });
+
+  it('wears the sign-in theme only for an Excel Data Submission ULB', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('xvifc-shell--cf')).toBeFalse();
+
+    mockXvifcService.isDataSubmissionShell.set(true);
+    fixture.detectChanges();
+    expect(host.classList.contains('xvifc-shell--cf')).toBeTrue();
   });
 });

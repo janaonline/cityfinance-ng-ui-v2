@@ -1,0 +1,96 @@
+<button
+  type="button"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  [class]="label() ? 'erc-text' : 'erc-icon'"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="triggerLabel()"
+  data-cy="exemption-request-trigger"
+  (click)="open.set(true)"
+>
+  @if (label(); as text) {
+    {{ text }}
+  } @else {
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+  }
+</button>
+
+<!-- The clear backdrop makes any outside click, the trigger's included, only close the card. Esc closes it too. -->
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayPanelClass]="themeClass"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayViewportMargin]="8"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="open.set(false)"
+  (detach)="open.set(false)"
+>
+  <div
+    class="erc-card"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="titleId"
+    cdkTrapFocus
+    cdkTrapFocusAutoCapture
+    data-cy="exemption-request-card"
+  >
+    <div class="erc-head">
+      <h3 class="erc-title" [id]="titleId" tabindex="-1" cdkFocusInitial>
+        {{ title() }}
+      </h3>
+      <!-- Always here: without a document link, the focus trap has nothing else to hold on to. -->
+      <button
+        type="button"
+        class="erc-icon erc-close"
+        aria-label="Close"
+        data-cy="exemption-request-close"
+        (click)="open.set(false)"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    @if (autoExemption(); as auto) {
+      <dl class="erc-request erc-request--auto">
+        <dt>Reason</dt>
+        <!-- UTC: the date is saved as midnight UTC. -->
+        <dd>
+          New ULB{{ auto.constitutedOn ? ', constituted on' : '' }}
+          <span class="text-nowrap">{{ auto.constitutedOn | date: 'd MMM y' : 'UTC' }}</span>
+        </dd>
+        <dt>Exempt from</dt>
+        <dd>{{ auto.forms.join(', ') }}</dd>
+        <dt>Gazette no.</dt>
+        <dd>{{ auto.gazetteNumber ?? 'Not recorded' }}</dd>
+        <dt>Document</dt>
+        <dd><ng-container *ngTemplateOutlet="documentTpl; context: { $implicit: auto.document }" /></dd>
+      </dl>
+    } @else {
+      @for (request of requests(); track $index) {
+        <dl class="erc-request">
+          <dt>Ground</dt>
+          <dd>{{ request.ground }}</dd>
+          <dt>Details</dt>
+          <dd class="erc-details">{{ request.details }}</dd>
+          <dt>Document</dt>
+          <dd><ng-container *ngTemplateOutlet="documentTpl; context: { $implicit: request.document }" /></dd>
+        </dl>
+      }
+    }
+  </div>
+</ng-template>
+
+<ng-template #documentTpl let-file>
+  @if (file) {
+    <a class="erc-file" [href]="file.url" target="_blank" rel="noopener noreferrer">
+      <i class="bi bi-filetype-pdf" aria-hidden="true"></i>
+      <span>{{ file.name }}<span class="visually-hidden"> (opens in a new tab)</span></span>
+    </a>
+  } @else {
+    No document attached
+  }
+</ng-template>

@@ -3,6 +3,7 @@ import { joinWithAnd } from '../../common/utils/xvi-fc-text.utils';
 import {
   ClaimLetterApiErrorMap,
   ClaimLetterApiErrorResponse,
+  ClaimLetterClaimedBatch,
   ClaimLetterExemptionNote,
   ClaimLetterInstallment,
   ClaimLetterReturnedUlb,
@@ -14,14 +15,11 @@ import {
 /** Codes named in a refusal message; the rows themselves are marked one by one. */
 const MAX_NAMED_ULBS = 5;
 
-/** The backend's refusal wording: "2 selected ULBs are ineligible or have an invalid claimed amount:
- *  a, b." Past five codes, it names the first five ("..., including a, b, c, d and e."). */
-export function ineligibleUlbsMessage(identifiers: readonly string[]): string {
+/** The backend's refusal wording: "2 selected ULBs can't be claimed in the current batch: a, b." Past five
+ *  codes, it names the first five ("..., including a, b, c, d and e."). */
+export function refusedUlbsMessage(identifiers: readonly string[]): string {
   const n = identifiers.length;
-  const subject =
-    n === 1
-      ? '1 selected ULB is ineligible or has an invalid claimed amount'
-      : `${n} selected ULBs are ineligible or have an invalid claimed amount`;
+  const subject = `${n} selected ${n === 1 ? 'ULB' : 'ULBs'} can't be claimed in the current batch`;
   if (n <= MAX_NAMED_ULBS) return `${subject}: ${identifiers.join(', ')}.`;
   return `${subject}, including ${joinWithAnd(identifiers.slice(0, MAX_NAMED_ULBS))}.`;
 }
@@ -57,6 +55,14 @@ export function humanizeToken(token: string): string {
 /** The batch as the State sees it: "2", or "2-R1" for a letter built in a slot a returned letter held. */
 export function formatClaimLetterBatchLabel(batchNumber: number, resubmissionNumber: number): string {
   return resubmissionNumber > 0 ? `${batchNumber}-R${resubmissionNumber}` : String(batchNumber);
+}
+
+/** "Already in Claim Letter 2-R1 (Under Review by SO)."; the backend's own wording for a refused row. */
+export function inAnotherLetterText(claimed: ClaimLetterClaimedBatch): string {
+  if (claimed.batchNumber === null) return 'Already in another claim letter.';
+  const label = formatClaimLetterBatchLabel(claimed.batchNumber, claimed.resubmissionNumber ?? 0);
+  const status = claimed.statusLabel ? ` (${claimed.statusLabel})` : '';
+  return `Already in Claim Letter ${label}${status}.`;
 }
 
 /** A returned letter's ULBs that a new letter can start with, and how many were left out and why. */
@@ -167,32 +173,40 @@ export interface ClaimLetterExemptionBadge {
   text: string;
   /** Names the criteria. */
   tooltip: string;
+  /** Same colours as the Claim Eligibility page: amber under review, blue automatic. */
+  cssClass: string;
 }
+
+/** The badges in display order; each tooltip continues with the criteria. */
+const EXEMPTION_BADGES: readonly ClaimLetterExemptionBadge[] = [
+  {
+    status: 'UNDER_REVIEW',
+    text: 'Exemption under review',
+    tooltip: 'Exemption request under MoHUA review',
+    cssClass: 'text-bg-warning',
+  },
+  {
+    status: 'REJECTED',
+    text: 'Exemption rejected by MoHUA',
+    tooltip: 'Exemption request rejected by MoHUA',
+    cssClass: 'text-bg-danger',
+  },
+  {
+    status: 'AUTOMATIC',
+    text: 'Auto Exempted',
+    tooltip: 'Automatically exempt as a new ULB',
+    cssClass: 'text-bg-info',
+  },
+];
 
 /** One badge per status, under review first. */
 export function buildExemptionBadges(
   notes: readonly ClaimLetterExemptionNote[] | undefined,
 ): ClaimLetterExemptionBadge[] {
-  const badges: ClaimLetterExemptionBadge[] = [];
-  const labels = (status: ClaimLetterExemptionNote['status']) =>
-    (notes ?? []).filter((n) => n.status === status).map((n) => n.label);
-  const underReview = labels('UNDER_REVIEW');
-  if (underReview.length) {
-    badges.push({
-      status: 'UNDER_REVIEW',
-      text: 'Exemption under review',
-      tooltip: `Exemption request under MoHUA review: ${underReview.join(', ')}`,
-    });
-  }
-  const rejected = labels('REJECTED');
-  if (rejected.length) {
-    badges.push({
-      status: 'REJECTED',
-      text: 'Exemption rejected by MoHUA',
-      tooltip: `Exemption request rejected by MoHUA: ${rejected.join(', ')}`,
-    });
-  }
-  return badges;
+  return EXEMPTION_BADGES.flatMap((badge) => {
+    const labels = (notes ?? []).filter((n) => n.status === badge.status).map((n) => n.label);
+    return labels.length ? [{ ...badge, tooltip: `${badge.tooltip}: ${labels.join(', ')}` }] : [];
+  });
 }
 
 /** One decimal, like the table's difference badge. */
@@ -209,8 +223,6 @@ export interface BatchNarrativeInput {
   totalInstallmentAllocation: number;
   /** State-wide remainder at this batch's live claim total. */
   remainingAfterThisBatch: number;
-  /** Batches that could still be created after this one; 0 or less means none. */
-  slotsRemaining: number;
   installment: ClaimLetterInstallment;
   /** Passed in because this file has no DI access to `AmountDisplayModeService`. */
   formatAmount: (value: number) => string;
@@ -228,15 +240,13 @@ export function buildBatchNarrative(input: BatchNarrativeInput): string[] {
     input.totalInstallmentAllocation > 0
       ? formatPercent((input.liveClaimedTotal / input.totalInstallmentAllocation) * 100)
       : '0.0';
-  const slotsRemaining = Math.max(input.slotsRemaining, 0);
-  const batchWord = slotsRemaining === 1 ? 'batch' : 'batches';
 
   return [
     `This batch includes ${input.rowCount} of ${input.expectedUlbCount} eligible ULBs (${ulbPercent}%).`,
     `You're claiming ${input.formatAmount(input.liveClaimedTotal)} - ${claimPercent}% of the state's total ` +
       `Installment ${input.installment} allocation (${input.formatAmount(input.totalInstallmentAllocation)}).`,
-    `${input.formatAmount(input.remainingAfterThisBatch)} will remain available for other ULBs after this batch - ` +
-      `enough for ${slotsRemaining} more ${batchWord}.`,
+    // Unclaimed, not "available": on the last draft no later letter can use it.
+    `${input.formatAmount(input.remainingAfterThisBatch)} of the allocation will remain unclaimed after this batch.`,
   ];
 }
 

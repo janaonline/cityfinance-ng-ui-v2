@@ -3,16 +3,14 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  DestroyRef,
   Injector,
   computed,
   inject,
   input,
   linkedSignal,
-  output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -22,11 +20,7 @@ import { AmountDisplayModeService } from '../../../../../../core/services/amount
 import { DecimalLimitDirective } from '../../../../../../core/directives/decimal-limit.directive';
 import { ZeroOnStepChangeDirective } from '../../../../../../core/directives/zero-on-step-change.directive';
 import { decimalPlacesValidator } from '../../../../../../core/validators/decimal-places.validator';
-import {
-  resolveThemeClass,
-  themedDialogConfig,
-} from '../../../../../../shared/components/confirm-dialog/confirm-dialog.component';
-import { ConfirmDialogService } from '../../../../../../shared/components/confirm-dialog/confirm-dialog.service';
+import { resolveThemeClass } from '../../../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { InfoIconComponent } from '../../../../../../shared/components/info-icon/info-icon.component';
 import {
   CLAIM_LETTER_INSTALLMENT,
@@ -73,6 +67,13 @@ function sameSearchFields(a: readonly ClaimUlbRowSearchFields[], b: readonly Cla
   return a.length === b.length && a.every((row, i) => row[0] === b[i][0] && row[1] === b[i][1] && row[2] === b[i][2]);
 }
 
+function sameFlags(a: readonly boolean[], b: readonly boolean[]): boolean {
+  return a.length === b.length && a.every((flag, i) => flag === b[i]);
+}
+
+/** Hover text when the table knows a row is ineligible but not why (an older response). */
+const ULB_NO_LONGER_ELIGIBLE_TEXT = 'This ULB is no longer eligible.';
+
 /** Why the last save refused a row, by field. Kept off the controls, whose set errors a re-render
  *  drops (see the detail page). */
 export interface ClaimRowRejection {
@@ -93,6 +94,11 @@ interface ClaimUlbRowViewModel {
   allocationAmount: number | null;
   /** From the saved row or picked option; never re-derived here. */
   eligible: boolean | null;
+  /** Why this ULB can't be claimed: the last save's refusal, else the known reason; null when it can. The row is red
+   *  and shows it on hover. A failed State gate is the page's banner, not a reason on every row. */
+  refusal: string | null;
+  /** A refused ULB or amount: shown first, so it can't hide on a later page. */
+  flagged: boolean;
   exemptionBadges: ClaimLetterExemptionBadge[];
   /** Saved rows only; `liveDifferencePercentage` is the typing-time preview. */
   savedDifferencePercentage: number | null;
@@ -156,9 +162,6 @@ function claimedAmountErrorText(control: AbstractControl): string | null {
 })
 export class ClaimUlbTableComponent {
   private readonly dialog = inject(MatDialog);
-  private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly dialogConfig = themedDialogConfig();
-  private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly amountDisplay = inject(AmountDisplayModeService);
   private readonly themeClass = resolveThemeClass();
@@ -184,16 +187,14 @@ export class ClaimUlbTableComponent {
   readonly isFinalBatch = input(false);
   /** formjson 26 switch, passed to the picker for its note's wording. */
   readonly lastLetterNeedsAllUlbs = input(true);
-  /** Rows the last save refused, by ULB id: a refused ULB shows "Not accepted", a refused amount its
-   *  message. */
+  /** Rows the last save refused, by ULB id: a refused ULB is red with its reason on hover, a refused amount shows
+   *  its message. */
   readonly rejectedRows = input<ReadonlyMap<string, ClaimRowRejection>>(new Map());
   /** ULBs the SO returned with this letter, by ULB id: the row is red and its forms and remark show on hover. */
   readonly returnedUlbs = input<ReadonlyMap<string, ClaimLetterReturnedUlb>>(new Map());
-  /** A save is in flight: the rows it sent must not change under it, so adding and removing wait.
-   *  Separate from `canEdit`, which also decides whether the row controls are disabled. */
+  /** A save is in flight: the rows it sent must not change under it, so adding waits. Separate from
+   *  `canEdit`, which also decides whether the row controls are disabled. */
   readonly locked = input(false);
-  /** ULB ids taken out by the user (Remove or Remove all), so the page can forget their refusals. */
-  readonly ulbsRemoved = output<string[]>();
 
   /** Data for ULBs re-picked since `savedRows` last changed. Takes priority over saved data and can be reset because rows are rebuilt from `savedRows`. */
   readonly pickedUlbByUlbId = linkedSignal<readonly ClaimLetterUlbRow[], ReadonlyMap<string, ClaimLetterUlbOption>>({
@@ -224,11 +225,20 @@ export class ClaimUlbTableComponent {
   readonly rowViewModels = computed<ClaimUlbRowViewModel[]>(() => {
     const savedByUlbId = this.savedRowsByUlbId();
     const pickedByUlbId = this.pickedUlbByUlbId();
+    const rejectedByUlbId = this.rejectedRows();
     const claimAmountEditable = this.claimAmountEditable();
 
     return this.rowValues().map((value) => {
       const saved = value.ulbId ? savedByUlbId.get(value.ulbId) : undefined;
       const picked = value.ulbId ? pickedByUlbId.get(value.ulbId) : undefined;
+      const rejection = value.ulbId ? rejectedByUlbId.get(value.ulbId) : undefined;
+      const eligible = picked?.eligible ?? saved?.eligible ?? null;
+      const stateGateFailed = !picked && saved?.stateGatePassed === false;
+      const knownReason =
+        eligible === false && !stateGateFailed
+          ? (picked?.ineligibleReasonDetail ?? saved?.ineligibleReason ?? ULB_NO_LONGER_ELIGIBLE_TEXT)
+          : null;
+      const refusal = rejection?.ulbId ?? knownReason;
 
       const allocationAmount = picked?.allocationAmount ?? saved?.allocationAmount ?? null;
       const hasLiveInputs =
@@ -239,7 +249,9 @@ export class ClaimUlbTableComponent {
         censusCode: picked?.censusCode ?? saved?.censusCode ?? null,
         sbCode: picked?.sbCode ?? saved?.sbCode ?? null,
         allocationAmount,
-        eligible: picked?.eligible ?? saved?.eligible ?? null,
+        eligible,
+        refusal,
+        flagged: !!refusal || !!rejection?.claimedAmount,
         exemptionBadges: buildExemptionBadges(picked?.exemptionNotes ?? saved?.exemptionNotes),
         savedDifferencePercentage: claimAmountEditable ? (saved?.differencePercentage ?? null) : null,
         liveDifferencePercentage: hasLiveInputs
@@ -280,10 +292,16 @@ export class ClaimUlbTableComponent {
     () => this.rowViewModels().map((vm): ClaimUlbRowSearchFields => [vm.ulbName, vm.censusCode, vm.sbCode]),
     { equal: sameSearchFields },
   );
-  /** Row indexes A-Z by ULB name. The FormArray keeps the picked order, so the payload is unaffected. */
+  /** Equal across claim-amount edits too, for the same reason. */
+  private readonly rowFlags = computed(() => this.rowViewModels().map((vm) => vm.flagged), { equal: sameFlags });
+  /** Row indexes, refused rows first, then A-Z by ULB name. The FormArray keeps the picked order, so the payload is
+   *  unaffected. */
   private readonly sortedIndexes = computed(() => {
     const fields = this.rowSearchFields();
-    return fields.map((_, i) => i).sort((a, b) => compareUlbNames(fields[a][0], fields[b][0]) || a - b);
+    const flags = this.rowFlags();
+    return fields
+      .map((_, i) => i)
+      .sort((a, b) => Number(flags[b]) - Number(flags[a]) || compareUlbNames(fields[a][0], fields[b][0]) || a - b);
   });
   /** Row indexes in display order: the search over the A-Z order. */
   readonly displayIndexes = computed(() => {
@@ -292,8 +310,11 @@ export class ClaimUlbTableComponent {
     const fields = this.rowSearchFields();
     return this.sortedIndexes().filter((i) => fields[i].some((v) => !!v && v.toLowerCase().includes(term)));
   });
-  /** Back to page 1 on a new search. */
-  readonly tablePage = linkedSignal({ source: this.tableSearch, computation: () => 1 });
+  /** Back to page 1 on a new search, and after a save refuses rows (they are listed first). */
+  readonly tablePage = linkedSignal({
+    source: () => [this.tableSearch(), this.rejectedRows()] as const,
+    computation: () => 1,
+  });
   readonly tablePageCount = computed(() =>
     Math.max(1, Math.ceil(this.displayIndexes().length / CLAIM_ULB_TABLE_PAGE_SIZE)),
   );
@@ -362,41 +383,6 @@ export class ClaimUlbTableComponent {
       }
       rows.updateValueAndValidity();
     });
-  }
-
-  removeRow(index: number): void {
-    if (this.locked()) return;
-    const ulbId = this.rows().at(index).controls.ulbId.value;
-    this.rows().removeAt(index);
-    if (ulbId) this.ulbsRemoved.emit([ulbId]);
-  }
-
-  /** Confirms, then empties the table; nothing is saved until the page saves. */
-  removeAll(): void {
-    const count = this.rows().length;
-    if (!this.canEdit() || this.locked() || count === 0) return;
-
-    this.confirmDialogService
-      .confirm(
-        {
-          title: 'Remove all ULBs?',
-          message: `All ${count} ${count === 1 ? 'ULB' : 'ULBs'} will be removed from the table. Nothing is saved until you save.`,
-          confirmText: 'Remove all',
-          cancelText: 'Cancel',
-          confirmButtonColor: 'warn',
-          icon: 'bi-trash',
-        },
-        this.dialogConfig,
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((confirmed) => {
-        if (!confirmed || this.locked()) return;
-        const ulbIds = this.currentUlbIds();
-        this.rows().clear();
-        this.tableSearch.set('');
-        this.ulbsRemoved.emit(ulbIds);
-        this.cdr.markForCheck();
-      });
   }
 
   onTableSearch(event: Event): void {

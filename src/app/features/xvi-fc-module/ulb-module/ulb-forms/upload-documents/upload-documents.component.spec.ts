@@ -176,6 +176,22 @@ describe('UploadDocumentsComponent — required/optional document gating', () =>
     expect(component.allPassed()).toBe(false);
   });
 
+  it('never counts or blocks on a document the State is exempt from, even with an old failed upload', () => {
+    const exemptDoc: UploadDocumentDef = {
+      ...requiredDoc,
+      id: 'cash-flow',
+      title: 'Cash Flow',
+      required: false,
+      exempted: true,
+    };
+    component.config.set({ ...config, documents: [requiredDoc, exemptDoc] });
+    component.documents.set([fakeDoc(requiredDoc, 'passed'), fakeDoc(exemptDoc, 'failed')]);
+
+    expect(component.totalCount()).toBe(1);
+    expect(component.allPassed()).toBe(true);
+  });
+
+
   describe('checkFileValidity() for a document not configured for pdf', () => {
     const docxDoc: UploadDocumentDef = {
       id: 'other-doc',
@@ -363,6 +379,30 @@ describe('UploadDocumentsComponent — masks provisional STATE decisions during 
 
     const doc = component.documents().find((d) => d.id === 'auditors-report');
     expect(doc?.latestDecision).toBeNull();
+  }));
+
+  it("reopens a section PMU returned, telling the ULB it was MoHUA, with PMU's remark", fakeAsync(() => {
+    component.ngOnInit();
+    tick();
+    const doc = backendDoc('RETURNED_BY_PMU');
+    (doc.data as { returnInfo?: { note: string } }).returnInfo = { note: 'Balance sheet is unsigned' };
+    httpMock.expectOne((r) => r.url.includes('/by-ulb/ulb-1/year-1')).flush({ success: true, data: doc });
+    tick();
+
+    expect(component.sectionLocked()).toBeFalse();
+    expect(component.returnNotice()).toBe('Returned by MoHUA: Balance sheet is unsigned');
+  }));
+
+  it('locks a section PMU approved, with the MoHUA wording', fakeAsync(() => {
+    component.ngOnInit();
+    tick();
+    httpMock
+      .expectOne((r) => r.url.includes('/by-ulb/ulb-1/year-1'))
+      .flush({ success: true, data: backendDoc('UNDER_REVIEW_BY_SO') });
+    tick();
+
+    expect(component.sectionLocked()).toBeTrue();
+    expect(component.lockedBannerMessage()).toContain('under review by MoHUA');
   }));
 
   it('locks the section for a PENDING discretionary exemption request even before any document exists', fakeAsync(() => {

@@ -7,6 +7,15 @@ import { Login_Logout } from '../../core/util/logout.util';
 import { SideBarModel } from '../../shared/components/side-menu';
 import { filterDataHubItem } from '../dalgo/dalgo-menu.util';
 import { addReportItem } from '../property-tax-report/property-tax-report.access';
+import { isDataSubmissionUlb } from '../../core/auth/data-submission-access';
+import {
+  buildDataSubmissionSideMenu,
+  DATA_SUBMISSION_SEGMENT,
+} from './ulb-module/data-submission/data-submission-menu.util';
+import {
+  isInExcelDataSubmissionModule,
+  setExcelDataSubmissionModule,
+} from './ulb-module/data-submission/data-submission-module';
 import { XviFcSideMenuApiService } from './xvi-fc-side-menu.service';
 import { ROLES, Roles, XVIFC_LANDING_ROUTE, XvifcYearId } from './xvi-fc-side-menu.config';
 
@@ -15,6 +24,8 @@ export interface XvifcRouteContext {
   entityId: string;
   yearId: XvifcYearId;
   yearString: string;
+  /** An Excel Data Submission ULB inside that module (not XVI-FC Grants): own menu, navy theme. */
+  excelDataSubmission: boolean;
 }
 
 const EMPTY_SIDE_MENU_MODEL: SideBarModel = {
@@ -44,6 +55,12 @@ export class XvifcModuleService {
   readonly role = computed<Roles | null>(() => this.resolvedContext()?.role ?? null);
   readonly entityId = computed<string>(() => this.resolvedContext()?.entityId ?? '');
   readonly yearId = computed<XvifcYearId | null>(() => this.resolvedContext()?.yearId ?? null);
+  /**
+   * An Excel Data Submission ULB (DATA_SUBMISSION_STATE_CODES) working in that module: it gets its
+   * own side menu and the sign-in page's navy theme on every page of the shell. The same ULB in
+   * XVI-FC Grants keeps the teal theme and the full API menu.
+   */
+  readonly isDataSubmissionShell = computed(() => this.resolvedContext()?.excelDataSubmission ?? false);
 
   readonly sideMenuModel = signal<SideBarModel>(EMPTY_SIDE_MENU_MODEL);
   readonly isSideMenuLoading = signal(false);
@@ -107,7 +124,14 @@ export class XvifcModuleService {
 
     const entityId = this.resolveEntityId(snapshot);
     const yearString = this.resolveYearString();
-    return { role, entityId, yearId, yearString };
+    // Opening the upload page puts the shell in the Excel Data Submission module; year selection
+    // for XVI-FC Grants takes it out again (years-selection.component.ts).
+    if (this.deepestPath(snapshot) === DATA_SUBMISSION_SEGMENT) setExcelDataSubmissionModule(true);
+    const excelDataSubmission =
+      role === 'ULB' &&
+      isDataSubmissionUlb(this.authService.getCurrentUserSnapshot()) &&
+      isInExcelDataSubmissionModule();
+    return { role, entityId, yearId, yearString, excelDataSubmission };
   }
 
   /**
@@ -161,6 +185,12 @@ export class XvifcModuleService {
     return resolvedYearId;
   }
 
+  private deepestPath(snapshot: ActivatedRouteSnapshot): string | undefined {
+    let current = snapshot;
+    while (current.firstChild) current = current.firstChild;
+    return current.routeConfig?.path;
+  }
+
   private resolveYearString(): string {
     const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('xvifc_selectedYearString') : null;
     return stored ? stored.replace(/^FY-/, '') : '';
@@ -193,13 +223,21 @@ export class XvifcModuleService {
    * Loads sidebar items asynchronously whenever role/year context changes.
    */
   private async loadSideMenu(context: XvifcRouteContext): Promise<void> {
-    const requestKey = `${context.role}-${context.yearId}`;
+    const requestKey = `${context.role}-${context.yearId}-${context.excelDataSubmission}`;
 
     if (this.lastMenuRequestKey() === requestKey && this.sideMenuModel().topModel.length > 0) {
       return;
     }
 
     this.lastMenuRequestKey.set(requestKey);
+
+    // The Excel Data Submission module has a fixed menu of its own; the API menu is not used.
+    if (context.excelDataSubmission) {
+      this.sideMenuModel.set(buildDataSubmissionSideMenu(context.yearId));
+      this.isSideMenuLoading.set(false);
+      return;
+    }
+
     this.isSideMenuLoading.set(true);
 
     try {

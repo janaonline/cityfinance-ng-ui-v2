@@ -1,3 +1,4 @@
+import type { XviFcBankAccountFormConfig } from '../../ulb-module/ulb-forms/xvi-fc-bank-account/xvi-fc-bank-account.models';
 import type { UploadPageConfig } from '../../ulb-module/ulb-forms/upload-documents/upload-documents.component';
 import type { SlbFormData } from '../../ulb-module/ulb-forms/slb/slb.models';
 
@@ -12,10 +13,18 @@ export interface DecisionEntry {
   decidedBy?: { name: string | null } | null;
 }
 
+/** PMU's return, sent only while the form is at RETURNED_BY_PMU (14). */
+export interface PmuReturnInfo {
+  note: string | null;
+  returnedAt: string | null;
+}
+
 /** GET annual-account/by-ulb/:ulbId/:yearId?section=... — one section per call. */
 export interface AnnualDocument {
   docId: string;
   processingStatus: ProcessingStatus;
+  /** The latest decision on this document; `by` is MOHUA for a PMU or SO decision. */
+  stateDecision?: (DecisionEntry & { by?: 'STATE' | 'MOHUA' }) | null;
   currentUpload: {
     file: { originalName: string; sizeKb: number; fileUrl: string | null };
     uploadedAt: string;
@@ -28,6 +37,7 @@ export interface AnnualSection {
   form_status_id: number;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: PmuReturnInfo | null;
   documents: AnnualDocument[];
 }
 
@@ -40,7 +50,13 @@ export interface AnnualSectionResponse {
 
 /** GET bank-account?ulbId=&yearId= */
 export interface BankAccountRecord {
+  /** PFMS agency details (TS-1442); '' on forms submitted before they were added. */
+  agencyUniqueId?: string;
+  agencyName?: string;
+  slsCode?: string;
   ifscCode: string;
+  /** False when the IFSC was not in the bank list and the ULB typed the bank details itself. */
+  ifscVerified?: boolean;
   bankDetails: { name: string; branch: string; address?: string; city: string; state?: string };
   accountNumberMasked: string;
   proofFile: { originalName: string; fileUrl: string | null };
@@ -48,6 +64,7 @@ export interface BankAccountRecord {
   currentFormStatusLabel: string;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: PmuReturnInfo | null;
   /** Set when the record belongs to another year (the account is submitted once and reused every year). */
   designYearLabel?: string | null;
 }
@@ -58,6 +75,7 @@ export interface DurRecord {
   currentFormStatusLabel: string;
   stateDecision: DecisionEntry | null;
   mohuaDecision: DecisionEntry | null;
+  returnInfo?: PmuReturnInfo | null;
   documents: Array<{
     docId: string;
     label: string;
@@ -99,6 +117,8 @@ export interface UlbFormsData {
   auditedConfig: FormLoad<UploadPageConfig>;
   provisionalConfig: FormLoad<UploadPageConfig>;
   bank: FormLoad<BankAccountRecord>;
+  /** Formjson 33: labels of the PFMS agency rows (TS-1442). */
+  bankConfig: FormLoad<XviFcBankAccountFormConfig>;
   slb: FormLoad<SlbFormData>;
   dur: FormLoad<DurRecord>;
   statuses: FormLoad<UlbFormStatuses>;
