@@ -109,6 +109,16 @@ export class ReportSelectComponent {
     this.open.set(true);
   }
 
+  /**
+   * Closes on a click outside the panel. No backdrop: a backdrop would swallow that click, so the
+   * button the user aimed at (e.g. Run report) would need a second click. Clicks on this field's own
+   * trigger are left to toggle().
+   */
+  onOutsideClick(event: MouseEvent): void {
+    if (this.host.nativeElement.contains(event.target as Node)) return;
+    this.close();
+  }
+
   close(): void {
     this.open.set(false);
     this.search.set('');
