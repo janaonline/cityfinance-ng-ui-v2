@@ -3,7 +3,8 @@ import { Component, computed, DestroyRef, ElementRef, inject, signal, ViewChild 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { catchError, distinctUntilChanged, firstValueFrom, forkJoin, of, skip, startWith, switchMap, tap, timer } from 'rxjs';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { XVIFC_LS_KEYS } from '../../../shared/years-selection/years-selection.component';
 import { MatButtonModule } from '@angular/material/button';
@@ -55,6 +56,8 @@ const BESPOKE_PROOF_FIELD_KEY = 'proofFile';
 const BANK_DETAILS_KEY_PREFIX = 'bankDetails.';
 /** PFMS agency details (TS-1442), sent with the bank account and reloaded from it. */
 const PFMS_AGENCY_KEYS = ['agencyUniqueId', 'agencyName', 'slsCode'] as const;
+const BANK_DETAILS_KEYS = ['name', 'branch', 'address', 'city', 'state', 'micr'] as const;
+const IFSC_LOOKUP_DEBOUNCE_MS = 400;
 
 const LOCKED_BANNER_MESSAGE: Readonly<Partial<Record<FormStatusType, string>>> = {
   [FORM_STATUS.UNDER_REVIEW_BY_STATE]: 'This form has been submitted to State DMA and is now locked for review.',
@@ -116,8 +119,21 @@ export class XviFcBankAccountComponent {
   readonly selectedProof = signal<XviFcBankAccountProofFile | null>(null);
   readonly proofError = signal<string | null>(null);
   readonly submittedSuccessfully = signal(false);
+  /** True when the IFSC is not in the bank list (e.g. a new branch): the ULB types the bank details
+   *  itself and the API saves the form as "IFSC not verified" for the State to check against the proof. */
+  readonly manualBankEntry = signal(false);
+  readonly isIfscLookupLoading = signal(false);
 
   form: FormGroup = new FormGroup({});
+
+  /** The bankDetails.* inputs, editable, shown only while the ULB is typing the bank details by hand. */
+  readonly manualBankFields = computed(() =>
+    this.manualBankEntry() && this.isEditable()
+      ? this.fields()
+          .filter((field) => field.key.startsWith(BANK_DETAILS_KEY_PREFIX))
+          .map((field) => ({ ...field, disabled: false, disabledReason: undefined }))
+      : [],
+  );
 
   /** Fields rendered via `<app-dynamic-form>` — excludes the bespoke proof-file block and the
    *  bankDetails.* sub-fields (shown instead as a single summary card, see bankDetailsSummary()),
@@ -151,7 +167,8 @@ export class XviFcBankAccountComponent {
    *  record) has populated the bankDetails.* controls — null while unresolved. */
   bankDetailsSummary(): XviFcBankDetails | null {
     const name = this.controlValue('bankDetails.name');
-    if (!name) return null;
+    // While typing by hand the inputs themselves are shown instead.
+    if (!name || this.manualBankFields().length) return null;
     return {
       name,
       branch: this.controlValue('bankDetails.branch') ?? '',
@@ -447,14 +464,20 @@ export class XviFcBankAccountComponent {
             return;
           }
 
-          this.fields.set(config.data);
+          // The IFSC lookup runs here (watchIfscLookup) instead of in the shared input, so a code
+          // missing from the bank list can switch the form to manual entry.
+          const fields = config.data.map((field) => {
+            if (field.key !== 'ifscCode') return field;
+            const { lookup: _lookup, ...ifscField } = field;
+            return ifscField;
+          });
+          this.fields.set(fields);
           // proofFile is deliberately excluded: it's managed by the bespoke selectedProof
           // signal/onProofSelected() below, not a dynamic-form control — a control for it here
           // would sit permanently unset (and permanently `required`-invalid), blocking form.valid
           // forever regardless of what's actually uploaded.
-          this.form = this.dynamicFormService.toFormGroup(
-            config.data.filter((field) => field.key !== BESPOKE_PROOF_FIELD_KEY),
-          );
+          this.form = this.dynamicFormService.toFormGroup(fields.filter((field) => field.key !== BESPOKE_PROOF_FIELD_KEY));
+          this.manualBankEntry.set(record?.ifscVerified === false);
 
           if (record) {
             this.existingRecord.set(record);
@@ -479,6 +502,8 @@ export class XviFcBankAccountComponent {
               { emitEvent: false },
             );
           }
+          // After the saved IFSC is in place, so re-entering the same code keeps the saved bank details.
+          this.watchIfscLookup();
           this.syncFormControlsState();
         },
         error: (error) => {
@@ -520,15 +545,65 @@ export class XviFcBankAccountComponent {
   }
 
   /** Toggles editability for every field except those permanently backend-computed
-   *  (`FieldConfig.disabled`, e.g. `bankDetails.*` — always auto-filled by the IFSC lookup, never
-   *  hand-typed, regardless of the overall form's editable/locked state). */
+   *  (`FieldConfig.disabled`, e.g. `bankDetails.*` — auto-filled by the IFSC lookup), which stay
+   *  disabled unless the IFSC was not in the bank list and the ULB is typing the bank details. */
   private syncFormControlsState(): void {
-    const method = this.isEditable() ? 'enable' : 'disable';
+    const editable = this.isEditable();
+    const manual = this.manualBankEntry();
     const permanentlyDisabledKeys = new Set(this.fields().filter((field) => field.disabled).map((field) => field.key));
     Object.keys(this.form.controls).forEach((key) => {
-      if (permanentlyDisabledKeys.has(key)) return;
-      this.form.controls[key][method]({ emitEvent: false });
+      const enable = permanentlyDisabledKeys.has(key)
+        ? editable && manual && key.startsWith(BANK_DETAILS_KEY_PREFIX)
+        : editable;
+      this.form.controls[key][enable ? 'enable' : 'disable']({ emitEvent: false });
     });
+  }
+
+  /**
+   * Looks up each valid IFSC the ULB types. Found: fills the bank details (read-only). Not in the bank
+   * list (404): clears them and opens them for typing. Any change to the IFSC clears the old details first,
+   * so they can never belong to a different code. Starts from the current (saved) IFSC, so setting the same
+   * code again (e.g. trim on blur) changes nothing. Each change cancels the previous wait and lookup, so a
+   * slow answer for an older code never lands beside a newer one.
+   */
+  private watchIfscLookup(): void {
+    const control = this.form.controls['ifscCode'];
+    if (!control) return;
+    control.valueChanges
+      .pipe(
+        startWith(control.value as string | null),
+        distinctUntilChanged(),
+        skip(1),
+        tap(() => this.setBankDetails(null, false)),
+        switchMap((value: string | null) => {
+          if (!value || !control.valid) return of(null);
+          return timer(IFSC_LOOKUP_DEBOUNCE_MS).pipe(
+            tap(() => this.isIfscLookupLoading.set(true)),
+            switchMap(() => this.bankAccountService.lookupIfsc(value)),
+            tap((res) => this.setBankDetails(res.bankDetails, false)),
+            catchError((error: unknown) => {
+              if (error instanceof HttpErrorResponse && error.status === 404) {
+                this.setBankDetails(null, true);
+              } else {
+                this.showApiError(error, 'Unable to fetch IFSC details. Please try again.');
+              }
+              return of(null);
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.isIfscLookupLoading.set(false));
+  }
+
+  private setBankDetails(details: XviFcBankDetails | null, manual: boolean): void {
+    const patch = Object.fromEntries(
+      BANK_DETAILS_KEYS.map((key) => [`${BANK_DETAILS_KEY_PREFIX}${key}`, details?.[key] ?? null]),
+    );
+    this.form.patchValue(patch, { emitEvent: false });
+    BANK_DETAILS_KEYS.forEach((key) => this.form.controls[`${BANK_DETAILS_KEY_PREFIX}${key}`]?.markAsUntouched());
+    this.manualBankEntry.set(manual);
+    this.syncFormControlsState();
   }
 
   private loadUlbDetails(): UlbDetails | null {

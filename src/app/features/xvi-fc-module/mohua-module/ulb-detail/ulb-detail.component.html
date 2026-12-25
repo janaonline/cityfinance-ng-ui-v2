@@ -89,6 +89,12 @@
                   <div>
                     <span class="k">IFSC</span><span class="v">{{ account.ifscCode }}</span>
                   </div>
+                  @if (account.ifscVerified === false) {
+                    <div class="text-warning-emphasis small">
+                      <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>IFSC not verified: not in the
+                      bank list, details entered by the ULB.
+                    </div>
+                  }
                   <div>
                     <span class="k">Bank</span><span class="v">{{ account.bankDetails.name }}</span>
                   </div>
@@ -100,6 +106,18 @@
                   </div>
                   <div>
                     <span class="k">City</span><span class="v">{{ account.bankDetails.city }}</span>
+                  </div>
+                  <div>
+                    <span class="k">Address</span>
+                    <span class="v" [class.text-muted]="!account.bankDetails.address">{{ account.bankDetails.address || 'Not provided' }}</span>
+                  </div>
+                  <div>
+                    <span class="k">State</span>
+                    <span class="v" [class.text-muted]="!account.bankDetails.state">{{ account.bankDetails.state || 'Not provided' }}</span>
+                  </div>
+                  <div>
+                    <span class="k">MICR</span>
+                    <span class="v" [class.text-muted]="!account.bankDetails.micr">{{ account.bankDetails.micr || 'Not provided' }}</span>
                   </div>
                   <div>
                     <span class="k">Proof</span>
