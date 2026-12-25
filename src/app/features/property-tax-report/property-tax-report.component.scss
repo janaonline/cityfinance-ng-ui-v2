@@ -1,0 +1,528 @@
+:host {
+  --ptr-ink: #1b2a44;
+  --ptr-muted: #5b6b82;
+  --ptr-line: #dfe5ef;
+  --ptr-blue: #1f4e99;
+  --ptr-orange-line: #e8772e;
+  display: block;
+  color: var(--ptr-ink);
+}
+
+.ptr {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 24px 32px;
+}
+
+.ptr-blocked {
+  margin: 32px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--ptr-line);
+  border-radius: 8px;
+  background: #f8fafd;
+  color: var(--ptr-muted);
+}
+
+/* Filters */
+.ptr-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--ptr-line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ptr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  &__label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ptr-muted);
+  }
+}
+
+.ptr-filters__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ptr-btn {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ptr-blue);
+    outline-offset: 2px;
+  }
+
+  &--primary {
+    background: var(--ptr-blue);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      background: #183f7d;
+    }
+  }
+
+  &--link {
+    background: transparent;
+    color: var(--ptr-blue);
+    padding: 0 8px;
+  }
+}
+
+.ptr-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ptr-blue);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Heading */
+.ptr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+}
+
+.ptr-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ptr-muted);
+
+  &__current {
+    color: var(--ptr-ink);
+    font-weight: 600;
+  }
+}
+
+.ptr-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.ptr-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ptr-muted);
+}
+
+.ptr-error {
+  font-size: 13px;
+  color: #b42318;
+
+  &--block {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #f3c7c3;
+    border-radius: 8px;
+    background: #fef3f2;
+  }
+}
+
+.ptr-status {
+  padding: 24px 0;
+  color: var(--ptr-muted);
+}
+
+/* Table */
+.ptr-table-wrap {
+  overflow: auto;
+  // Lets the "Load more" row size itself to the visible table width (100cqw).
+  container-type: inline-size;
+  // Keeps the horizontal scrollbar on screen (site header, filters and title take ~350px).
+  max-height: max(320px, calc(100vh - 350px));
+
+  scroll-behavior: smooth;
+
+  // Always-visible scrollbars (macOS hides overlay scrollbars until you scroll).
+  &::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #eef2f9;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #9aa9c2;
+    border: 3px solid #eef2f9;
+    border-radius: 8px;
+
+    &:hover {
+      background: #6f819f;
+    }
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: #eef2f9;
+  }
+
+  // Firefox (no ::-webkit-scrollbar); Chrome ignores the rules above when these are set, so scope them.
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: auto;
+    scrollbar-color: #9aa9c2 #eef2f9;
+  }
+  border: 1px solid var(--ptr-line);
+  border-radius: 8px;
+  background: #fff;
+
+  &--busy {
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ptr-blue);
+    outline-offset: 2px;
+  }
+}
+
+.ptr-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--ptr-line);
+    background: #fff;
+    white-space: nowrap;
+  }
+
+  td {
+    text-align: right;
+    min-width: 96px;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef2f9;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+    color: var(--ptr-ink);
+  }
+
+  .c1,
+  .c2 {
+    position: sticky;
+    z-index: 1;
+    text-align: left;
+  }
+
+  .c1 {
+    left: 0;
+    width: 280px;
+    min-width: 280px;
+    max-width: 280px;
+    white-space: normal;
+    font-weight: 600;
+  }
+
+  .c2 {
+    left: 280px;
+    width: 160px;
+    min-width: 160px;
+    border-right: 1px solid var(--ptr-line);
+    color: var(--ptr-muted);
+    white-space: normal;
+  }
+
+  thead .c1,
+  thead .c2 {
+    z-index: 3;
+    text-align: left;
+  }
+
+  tr.ptr-row--open > * {
+    background: #f1f5fc;
+  }
+
+  tr.ptr-row--ulb > * {
+    background: #f8fafd;
+  }
+
+  tr.ptr-row--ulb .c1 {
+    font-weight: 400;
+  }
+
+  tr.ptr-row--info > * {
+    background: #f8fafd;
+    color: var(--ptr-muted);
+    font-weight: 400;
+  }
+
+  tr.ptr-row--total > * {
+    background: #fff4eb;
+    border-top: 2px solid var(--ptr-orange-line);
+    font-weight: 700;
+  }
+
+  .na {
+    color: #98a2b3;
+  }
+}
+
+.ptr-drill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--ptr-blue);
+    outline-offset: 2px;
+  }
+
+  &--static {
+    cursor: default;
+  }
+
+  &__icon {
+    width: 10px;
+  }
+}
+
+.ptr-city {
+  display: inline-block;
+  padding-left: 20px;
+}
+
+.chip {
+  display: inline-block;
+  margin: 1px 4px 1px 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+
+  &--rt {
+    background: #e3f4ea;
+    color: #17663a;
+  }
+
+  &--upload {
+    background: #e6effb;
+    color: #1f4e99;
+  }
+
+  &--form {
+    background: #fdf0e3;
+    color: #a14a0c;
+  }
+
+  &--afs {
+    background: #efeaf8;
+    color: #5b3c99;
+  }
+
+  &--other {
+    background: #eef1f5;
+    color: #475467;
+  }
+}
+
+.ptr-count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #e3ecfa;
+  color: var(--ptr-blue);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+
+  &--total {
+    background: #fde3cd;
+    color: #a14a0c;
+  }
+}
+
+/* "Load more" row, right after a state's ULBs. Its content stays pinned left while the years scroll sideways. */
+.ptr-table tr.ptr-row--more > td.ptr-more-cell {
+  padding: 0;
+  text-align: left;
+  background: #eaf0fa;
+  border-bottom: 2px solid #c9d7ef;
+}
+
+.ptr-more {
+  position: sticky;
+  left: 0;
+  display: flex;
+  flex-wrap: nowrap; // text, Load more and Back to top always on one line
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 100cqw;
+  padding: 10px 16px 10px 32px;
+  white-space: nowrap;
+
+  // Only the text gives way when the table is narrow ("…"); the buttons always stay whole.
+  &__text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    color: var(--ptr-ink);
+  }
+
+  &__hint {
+    color: var(--ptr-muted);
+  }
+
+  &__btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 16px;
+    border: 1px solid var(--ptr-blue);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ptr-blue);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--ptr-blue);
+      color: #fff;
+    }
+
+    &:disabled {
+      opacity: 0.7;
+      cursor: default;
+      text-decoration: none;
+    }
+
+    // Secondary: quieter than "Load more", same size so the two sit evenly.
+    &--top {
+      border-color: #9aa9c2;
+      color: var(--ptr-ink);
+      font-weight: 600;
+      text-decoration: none;
+
+      &:hover:not(:disabled) {
+        border-color: var(--ptr-ink);
+        background: var(--ptr-ink);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ptr-blue);
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* Reading notes under the table. */
+.ptr-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border-left: 4px solid var(--ptr-blue);
+  border-radius: 6px;
+  background: #f4f7fc;
+  color: var(--ptr-ink);
+  font-size: 14px;
+  line-height: 1.55;
+
+  p {
+    margin: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .ptr {
+    padding: 16px;
+  }
+
+  .ptr-table {
+    .c1 {
+      width: 180px;
+      min-width: 180px;
+      max-width: 180px;
+    }
+
+    .c2 {
+      left: 180px;
+      width: 120px;
+      min-width: 120px;
+    }
+  }
+}

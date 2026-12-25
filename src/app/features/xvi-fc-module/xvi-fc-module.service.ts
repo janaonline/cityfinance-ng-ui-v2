@@ -6,6 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Login_Logout } from '../../core/util/logout.util';
 import { SideBarModel } from '../../shared/components/side-menu';
 import { filterDataHubItem } from '../dalgo/dalgo-menu.util';
+import { addReportItem } from '../property-tax-report/property-tax-report.access';
 import { isDataSubmissionUlb } from '../../core/auth/data-submission-access';
 import {
   buildDataSubmissionSideMenu,
@@ -241,7 +242,7 @@ export class XvifcModuleService {
 
     try {
       const user = this.authService.getCurrentUserSnapshot();
-      const menu = filterDataHubItem(await this.buildSideMenuItems(context), user);
+      const menu = addReportItem(filterDataHubItem(await this.buildSideMenuItems(context), user), user);
       this.sideMenuModel.set({
         ...menu,
         bottomModel: [

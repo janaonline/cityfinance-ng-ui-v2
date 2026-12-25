@@ -29,7 +29,7 @@
         [attr.aria-label]="ariaLabel() + ' search'"
       />
     } @else if (multiple() && value().length) {
-      <span class="ds-tag" [title]="value().join(', ')">+ {{ value().length }} ...</span>
+      <span class="ds-trigger__value" [title]="value().join(', ')">{{ summary() }}</span>
     } @else if (value().length) {
       <span class="ds-trigger__value" [title]="value()[0]">{{ value()[0] }}</span>
     } @else {

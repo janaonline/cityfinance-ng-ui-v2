@@ -116,6 +116,12 @@ export const MOHUA_ROUTES: Routes = [
         redirectTo: 'overview',
       },
       ...MOHUA_DASHBOARD_ROUTES,
+      // MoHUA's own (not in MOHUA_DASHBOARD_ROUTES): DoE and PMU don't get the report, and the API refuses them.
+      {
+        path: 'report',
+        loadComponent: () =>
+          import('../../property-tax-report/property-tax-report.component').then((m) => m.PropertyTaxReportComponent),
+      },
       {
         path: 'roles-teams-unified-view',
         loadComponent: () =>
