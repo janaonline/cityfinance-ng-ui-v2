@@ -131,6 +131,34 @@
                 <span class="pfms-detail-label">IFSC Code</span>
                 <span class="pfms-detail-value">{{ bankAccountData()!.ifscCode }}</span>
               </div>
+              <!-- Every submitted bank detail, so a reviewer can check typed details (IFSC not verified) against the proof. -->
+              <div class="pfms-detail-row">
+                <span class="pfms-detail-label">Branch</span>
+                <span class="pfms-detail-value" [class.text-muted]="!bankAccountData()!.bankDetails.branch">{{ bankAccountData()!.bankDetails.branch || 'Not provided' }}</span>
+              </div>
+              <div class="pfms-detail-row">
+                <span class="pfms-detail-label">Address</span>
+                <span class="pfms-detail-value" [class.text-muted]="!bankAccountData()!.bankDetails.address">{{ bankAccountData()!.bankDetails.address || 'Not provided' }}</span>
+              </div>
+              <div class="pfms-detail-row">
+                <span class="pfms-detail-label">City</span>
+                <span class="pfms-detail-value" [class.text-muted]="!bankAccountData()!.bankDetails.city">{{ bankAccountData()!.bankDetails.city || 'Not provided' }}</span>
+              </div>
+              <div class="pfms-detail-row">
+                <span class="pfms-detail-label">State</span>
+                <span class="pfms-detail-value" [class.text-muted]="!bankAccountData()!.bankDetails.state">{{ bankAccountData()!.bankDetails.state || 'Not provided' }}</span>
+              </div>
+              <div class="pfms-detail-row">
+                <span class="pfms-detail-label">MICR</span>
+                <span class="pfms-detail-value" [class.text-muted]="!bankAccountData()!.bankDetails.micr">{{ bankAccountData()!.bankDetails.micr || 'Not provided' }}</span>
+              </div>
+              @if (bankAccountData()!.ifscVerified === false) {
+              <div class="alert alert-warning py-2 px-3 small mb-0 mt-2" role="status">
+                <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                IFSC not verified: it was not found in the bank list, so the ULB entered the bank details. Check them
+                against the proof document.
+              </div>
+              }
             </div>
 
             <div class="doc-row mb-3">
