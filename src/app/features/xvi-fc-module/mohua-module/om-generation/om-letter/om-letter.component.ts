@@ -15,7 +15,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import FileSaver from 'file-saver';
 import type { JSONContent } from '@tiptap/core';
 import { Observable, filter, finalize, map, of, switchMap, take } from 'rxjs';
@@ -35,6 +35,8 @@ import {
   letterFieldId,
 } from '../../../state-module/claim-letter/components/letter-field/claim-letter-letter-field.component';
 import { formatRupeesInCrore } from '../../claims-submission/claims-submission.models';
+import { BackButtonComponent } from '../../../shared/back-navigation/back-button.component';
+import { BackNavigationService } from '../../../shared/back-navigation/back-navigation.service';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
 import { OmDocumentComponent, OmEditor } from '../om-document/om-document.component';
@@ -74,7 +76,7 @@ const GENERATE_ERROR = 'Could not generate the Office Memorandum. Please try aga
 @Component({
   selector: 'app-om-letter',
   imports: [
-    RouterLink,
+    BackButtonComponent,
     MatButtonModule,
     MatCardModule,
     MatTooltipModule,
@@ -97,6 +99,7 @@ export class OmLetterComponent implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly utilityService = inject(UtilityService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly backNavigation = inject(BackNavigationService);
   /** Must be resolved in this field-initializer injection context — see themedDialogConfig's own doc. */
   private readonly dialogConfig = themedDialogConfig();
 
@@ -204,11 +207,15 @@ export class OmLetterComponent implements OnInit {
     if (this.pending || this.saving) event.preventDefault();
   }
 
+  /** For the Back button, which asks before it goes back in history. */
+  readonly canGoBack = (): Observable<boolean> => this.canLeave();
+
   /**
    * Route guard: leaving the page saves the last edit first and waits for it; if it fails (or the text is in
    * conflict) the SO is asked before the edit is lost.
    */
   canLeave(): Observable<boolean> {
+    if (this.backNavigation.isGoingBack) return of(true); // the Back button has asked already
     this.flushDocument();
     return this.saveState$.pipe(
       // toObservable replays the last value its effect saw, which can predate the save just started: read the signal.

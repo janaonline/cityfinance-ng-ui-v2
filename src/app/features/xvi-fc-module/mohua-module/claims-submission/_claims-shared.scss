@@ -38,22 +38,6 @@ $cs-amber-soft: #fff1e0;
   vertical-align: middle;
 }
 
-.cs-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-bottom: 0.9rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #0f5b4a;
-  text-decoration: none;
-
-  &:hover,
-  &:focus-visible {
-    text-decoration: underline;
-  }
-}
-
 .cs-table-wrap {
   border: 1px solid $cs-line;
   border-radius: 12px;

@@ -26,15 +26,13 @@
         </a>
       }
     </div>
-  } @else if (cameFromApp) {
-    <!-- A RouterLink would still navigate on click, so going back in history is a plain button. -->
-    <button type="button" class="cs-back ue-back" (click)="goBack()">
-      <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
-    </button>
   } @else {
-    <a class="cs-back" [routerLink]="['claims-submission', stateId()]" [relativeTo]="mohuaRoute">
-      <i class="bi bi-arrow-left" aria-hidden="true"></i> Back
-    </a>
+    <app-back-button
+      class="mb-3"
+      [parentLink]="['claims-submission', stateId()]"
+      [relativeTo]="mohuaRoute"
+      [parentName]="parentName()"
+    />
   }
 
   @if (data(); as d) {
@@ -445,6 +443,12 @@
                         [label]="conditionText(row, ci)"
                         [ulbName]="row.name"
                         [requests]="[request]"
+                      />
+                    } @else if (row.autoExemptCells?.[ci] && row.autoExemption) {
+                      <app-exemption-request-card
+                        [label]="conditionText(row, ci)"
+                        [ulbName]="row.name"
+                        [autoExemption]="row.autoExemption"
                       />
                     } @else {
                       {{ conditionText(row, ci) }}

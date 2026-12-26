@@ -71,6 +71,12 @@ describe('PmuRowReviewDetailComponent — PMU review vs MoHUA view-only', () => 
     return fixture;
   };
 
+  /** The Back link's text and address when the page before is not known. */
+  const backLink = (fixture: ReturnType<typeof create>) => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[data-cy="back-button"]');
+    return [link?.textContent?.trim(), link?.getAttribute('href')];
+  };
+
   const text = (fixture: ReturnType<typeof create>) => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   describe('Elected Body status summary cards', () => {
@@ -108,13 +114,13 @@ describe('PmuRowReviewDetailComponent — PMU review vs MoHUA view-only', () => 
       expect(fixture.componentInstance.colSpan()).toBe(3 + 4); // ULB name + census code + status, plus the 4 elected-body columns
     });
 
-    it('keeps the "then approve or reject" wording and the PMU breadcrumb', () => {
+    it('keeps the "then approve or reject" wording and goes back to the PMU worklist', () => {
       const fixture = create({ viewOnly: false, canAct: true });
 
       expect(text(fixture)).toContain('then approve or reject');
-      expect(fixture.componentInstance.breadcrumbLinks().map((link) => link.label)).toEqual([
-        'Review State Submissions',
-        'Elected Body Status',
+      expect(backLink(fixture)).toEqual([
+        'Back to Review State Submissions',
+        jasmine.stringMatching(/^\/xvifc\/year-1\/review-state-submissions\?.*form=/),
       ]);
     });
   });
@@ -138,14 +144,10 @@ describe('PmuRowReviewDetailComponent — PMU review vs MoHUA view-only', () => 
       expect(text(fixture)).toContain('800123');
     });
 
-    it('links back to the MoHUA overview and the state, not to the PMU worklist', () => {
+    it('links back to the state, not to the PMU worklist', () => {
       const fixture = create({ viewOnly: true, canAct: false });
 
-      expect(fixture.componentInstance.breadcrumbLinks()).toEqual([
-        { label: 'All States', routerLink: ['/xvifc', 'year-1', 'overview'] },
-        { label: 'Rajasthan', routerLink: ['/xvifc', 'year-1', 'review-state-submissions', 'state-1'] },
-        { label: 'Elected Body Status' },
-      ]);
+      expect(backLink(fixture)).toEqual(['Back to Rajasthan', '/xvifc/year-1/review-state-submissions/state-1']);
     });
   });
 });
