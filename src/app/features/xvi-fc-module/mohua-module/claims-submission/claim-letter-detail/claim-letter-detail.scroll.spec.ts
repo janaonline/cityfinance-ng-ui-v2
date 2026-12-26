@@ -132,6 +132,8 @@ describe('ClaimLetterDetailComponent: scrolling a long letter', () => {
   });
 
   const scrollToRow = async (row: number) => {
+    // Jasmine's report above the page grows with every spec, and pushes it out of the window in a complete run.
+    host().scrollIntoView({ behavior: 'instant' });
     while (rows().length < row) {
       const shown = rows().length;
       pane().scrollTop = pane().scrollHeight;
