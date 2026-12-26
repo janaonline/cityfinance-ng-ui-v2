@@ -1,7 +1,8 @@
-import { HttpClient, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { saveAs } from 'file-saver';
 import { Observable, firstValueFrom, map } from 'rxjs';
+import { SUPPRESS_ERROR_TOAST } from '../../core/security/custom-http.interceptor';
 import { environment } from '../../../environments/environment';
 
 const FALLBACK_FILE_NAME = 'Property_Tax_Collection.xlsx';
@@ -59,20 +60,22 @@ export function fileNameFromDisposition(header: string | null): string {
 export class PropertyTaxReportService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.api.url2}property-tax/report`;
+  /** The Report page shows every error inline (with Retry), so the global error toast would repeat it. */
+  private readonly inlineErrors = () => ({ context: new HttpContext().set(SUPPRESS_ERROR_TOAST, true) });
 
   getFilterOptions(): Observable<PropertyTaxFilterOptions> {
     return this.http
-      .get<{ data: PropertyTaxFilterOptions }>(`${this.baseUrl}/filter-options`)
+      .get<{ data: PropertyTaxFilterOptions }>(`${this.baseUrl}/filter-options`, this.inlineErrors())
       .pipe(map((response) => ({ years: response.data?.years ?? [], states: response.data?.states ?? [] })));
   }
 
   getSummary(filters: PropertyTaxReportFilters): Observable<PropertyTaxSummary> {
     return this.http
-      .post<{ data: PropertyTaxSummary }>(`${this.baseUrl}/summary`, body(filters))
+      .post<{ data: PropertyTaxSummary }>(`${this.baseUrl}/summary`, body(filters), this.inlineErrors())
       .pipe(map((response) => response.data));
   }
 
-  /** One page of a state's ULBs, highest collection in the latest year first. */
+  /** One page of a state's ULBs, highest collection first in the state's ranking year (`sortYear`). */
   getUlbs(
     filters: PropertyTaxReportFilters,
     state: string,
@@ -80,14 +83,22 @@ export class PropertyTaxReportService {
     limit: number,
   ): Observable<PropertyTaxUlbPage> {
     return this.http
-      .post<{ data: PropertyTaxUlbPage }>(`${this.baseUrl}/ulbs`, { ...body(filters), state, offset, limit })
+      .post<{ data: PropertyTaxUlbPage }>(
+        `${this.baseUrl}/ulbs`,
+        { ...body(filters), state, offset, limit },
+        this.inlineErrors(),
+      )
       .pipe(map((response) => response.data));
   }
 
   /** Builds the Excel for the filters and saves it. */
   async download(filters: PropertyTaxReportFilters): Promise<void> {
     const response: HttpResponse<Blob> = await firstValueFrom(
-      this.http.post(`${this.baseUrl}/download`, body(filters), { observe: 'response', responseType: 'blob' }),
+      this.http.post(`${this.baseUrl}/download`, body(filters), {
+        ...this.inlineErrors(),
+        observe: 'response',
+        responseType: 'blob',
+      }),
     );
     if (!response.body) throw new Error('The report came back empty.');
     saveAs(response.body, fileNameFromDisposition(response.headers.get('Content-Disposition')));

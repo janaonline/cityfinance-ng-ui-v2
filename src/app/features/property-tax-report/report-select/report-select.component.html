@@ -21,7 +21,7 @@
         class="ds-trigger__search"
         type="text"
         autocomplete="off"
-        [placeholder]="multiple() || !value().length ? placeholder() : value()[0]"
+        [placeholder]="!value().length ? placeholder() : multiple() ? summary() : value()[0]"
         [value]="search()"
         (input)="onSearch($any($event.target).value)"
         (click)="$event.stopPropagation()"
@@ -91,13 +91,19 @@
           [class.ds-option--selected]="isSelected(row)"
           [attr.aria-selected]="isSelected(row)"
           [title]="row.label"
+          [style.max-width.px]="panelWidth()"
           tabindex="-1"
           (mouseenter)="activeIndex.set(i)"
           (mousedown)="$event.preventDefault()"
           (click)="pick(row)"
           (keydown.enter)="pick(row)"
         >
-          {{ row.label }}
+          <span class="ds-option__label">{{ row.label }}</span>
+          @if (isSelected(row)) {
+            <svg class="ds-option__tick" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M6.2 11.6 2.8 8.2l1.1-1.1 2.3 2.3 5.9-5.9 1.1 1.1z" fill="currentColor" />
+            </svg>
+          }
         </div>
       </cdk-virtual-scroll-viewport>
     }

@@ -280,10 +280,37 @@ describe('PropertyTaxReportComponent', () => {
     expect(text()).toContain('Retry');
   });
 
+  it('shows only "Loading ULBs" while a state\u2019s first page loads (no "Showing 0 of 0")', async () => {
+    await create();
+    const pending = new Subject<PropertyTaxUlbPage>();
+    reports.getUlbs.and.returnValue(pending);
+    const opening = component.toggleState('Kerala');
+    fixture.detectChanges();
+    const more = (fixture.nativeElement as HTMLElement).querySelector('.ptr-more')!.textContent!.replace(/\s+/g, ' ');
+    expect(more).toContain('Loading ULBs in Kerala');
+    expect(more).not.toContain('Showing');
+    pending.next(page(25, 30));
+    pending.complete();
+    await opening;
+  });
+
+  it('names the number of picked states in the breadcrumb and title', async () => {
+    await create();
+    component.setStates(['Kerala', 'Telangana']);
+    await component.run();
+    fixture.detectChanges();
+    expect(component.title()).toBe('Property tax collection, 2 states');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.ptr-crumbs')!.textContent).toContain('2 states');
+  });
+
   it('formats amounts in Indian style with two decimals', async () => {
     await create();
     expect(component.formatAmount(123456.789)).toBe('1,23,456.79');
     expect(component.formatAmount(null)).toBe('N/A');
+    expect(component.formatAmount(0.004)).toBe('<0.01'); // a real amount, not zero
+    expect(component.formatAmount(0)).toBe('0.00');
+    expect(component.ulbCount(1)).toBe('1 ULB');
+    expect(component.ulbCount(2)).toBe('2 ULBs');
     expect(component.chip('Annual Financial Statement').short).toBe('AFS');
     expect(component.chip('Something else').cls).toBe('chip--other');
   });
