@@ -357,6 +357,10 @@
     width: 160px;
     min-width: 160px;
     border-right: 1px solid var(--ptr-line);
+    // A solid edge, so year figures sliding under the sticky columns don't leave half-hidden digits that
+    // read like values.
+    box-shadow: 4px 0 6px -2px rgba(16, 40, 80, 0.18);
+    clip-path: inset(0 -10px 0 0);
     color: var(--ptr-muted);
     white-space: normal;
   }

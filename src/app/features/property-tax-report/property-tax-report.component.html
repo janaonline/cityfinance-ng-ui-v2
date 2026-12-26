@@ -58,6 +58,9 @@
             } @else {
               <span class="ptr-crumbs__current">{{ singleState() }}</span>
             }
+          } @else if (pickedStatesCount()) {
+            <span class="ptr-crumbs__sep" aria-hidden="true">›</span>
+            <span class="ptr-crumbs__current">{{ pickedStatesCount() }} states</span>
           }
         </nav>
         <h1 class="ptr-title">{{ title() }}</h1>
@@ -65,7 +68,7 @@
           <p class="ptr-subtitle">
             {{ yearRange() }} · ₹ Crore
             @if (!singleState()) {
-              · select a State to show its ULBs
+              · click a State to show its ULBs
             }
           </p>
         }
@@ -146,12 +149,12 @@
                       >
                         <span class="ptr-drill__icon" aria-hidden="true">{{ isExpanded(state.name) ? '▾' : '▸' }}</span>
                         <span>{{ state.name }}</span>
-                        <span class="ptr-count">{{ state.ulbCount }} ULBs</span>
+                        <span class="ptr-count">{{ ulbCount(state.ulbCount) }}</span>
                       </button>
                     } @else {
                       <span class="ptr-drill ptr-drill--static">
                         <span>{{ state.name }}</span>
-                        <span class="ptr-count">{{ state.ulbCount }} ULBs</span>
+                        <span class="ptr-count">{{ ulbCount(state.ulbCount) }}</span>
                       </span>
                     }
                   </th>
@@ -183,19 +186,44 @@
                     <tr class="ptr-row--more">
                       <td class="ptr-more-cell" [attr.colspan]="data.years.length + 2">
                         <div class="ptr-more">
-                          <span class="ptr-more__text">
-                            Showing <strong>{{ bar.shown }}</strong> of <strong>{{ bar.total }}</strong> ULBs
-                            @if (isMohua()) {
-                              in <strong>{{ bar.state }}</strong>
-                            }
-                            @if (bar.sortYear) {
-                              <span class="ptr-more__hint">&nbsp;· highest collection in {{ bar.sortYear }} first</span>
-                            }
-                          </span>
+                          @if (bar.loading && !bar.shown) {
+                            <!-- First page: the count is not known yet. -->
+                            <span class="ptr-more__text">
+                              <span class="ptr-spinner ptr-spinner--small" aria-hidden="true"></span>
+                              Loading ULBs
+                              @if (isMohua()) {
+                                in <strong>{{ bar.state }}</strong>
+                              }
+                              …
+                            </span>
+                          } @else {
+                            <span
+                              class="ptr-more__text"
+                              [title]="
+                                'Showing ' +
+                                bar.shown +
+                                ' of ' +
+                                bar.total +
+                                ' ULBs in ' +
+                                bar.state +
+                                (bar.sortYear ? ' · highest collection in ' + bar.sortYear + ' first' : '')
+                              "
+                            >
+                              Showing <strong>{{ bar.shown }}</strong> of <strong>{{ bar.total }}</strong> ULBs
+                              @if (isMohua()) {
+                                in <strong>{{ bar.state }}</strong>
+                              }
+                              @if (bar.sortYear) {
+                                <span class="ptr-more__hint"
+                                  >&nbsp;· highest collection in {{ bar.sortYear }} first</span
+                                >
+                              }
+                            </span>
+                          }
                           @if (bar.error) {
                             <span class="ptr-error" role="alert">{{ bar.error }}</span>
                             <button type="button" class="ptr-more__btn" (click)="loadUlbs(bar.state)">Retry</button>
-                          } @else if (bar.remaining > 0 || bar.loading) {
+                          } @else if (bar.remaining > 0 || (bar.loading && bar.shown)) {
                             <button
                               type="button"
                               class="ptr-more__btn"
@@ -236,7 +264,8 @@
               @if (showTotal()) {
                 <tr class="ptr-row--total">
                   <th scope="row" class="c1">
-                    {{ totalLabel() }} <span class="ptr-count ptr-count--total">{{ data.total.ulbCount }} ULBs</span>
+                    {{ totalLabel() }}
+                    <span class="ptr-count ptr-count--total">{{ ulbCount(data.total.ulbCount) }}</span>
                   </th>
                   <td class="c2"></td>
                   @for (value of data.total.values; track $index) {
@@ -254,7 +283,7 @@
           @if (isMohua()) {
             click a State to show or hide its ULBs.
           }
-          ULBs load {{ pageSize }} at a time, highest collection first (in the latest year that has figures); use
+          ULBs load {{ pageSize }} at a time, highest collection first (in the year with figures for the most ULBs); use
           <strong>Load more ULBs</strong> under a State's list to see the rest. The Excel download has every ULB. Scroll
           sideways for more years; State/ULB and Source stay fixed.
         </p>
