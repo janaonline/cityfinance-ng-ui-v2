@@ -1,4 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
 
 import { IUserLoggedInDetails } from '../../core/models/login/userLoggedInDetails';
@@ -13,26 +15,48 @@ import {
 } from './property-tax-report.service';
 import { ReportSelectComponent } from './report-select/report-select.component';
 
-/** ULBs loaded per request when a state is expanded (and per "Load more"). */
-export const ULB_PAGE_SIZE = 25;
+/** A state's ULB list longer than this ends with a "Back to top" row. */
+export const BACK_TO_TOP_MIN_ROWS = 20;
 
 const NO_FILTERS: PropertyTaxReportFilters = { states: [], cities: [], years: [] };
 
 interface StateUlbs {
   rows: PropertyTaxUlbRow[];
-  total: number;
-  sortYear: string | null;
   loading: boolean;
   error: string;
 }
 
-/** Short label and chip colour per source label (the full label is the chip's title). */
-const SOURCE_CHIPS: Record<string, { short: string; cls: string }> = {
-  'Real-Time API': { short: 'Real-time', cls: 'chip--rt' },
-  'ULB Data Hub (Excel Upload)': { short: 'Data Hub upload', cls: 'chip--upload' },
-  'XVFC Property Tax Form': { short: 'XVFC form', cls: 'chip--form' },
-  'Annual Financial Statement': { short: 'AFS', cls: 'chip--afs' },
-};
+/** The column the table is sorted by: the State / ULB name, or a year (its index in `years`). */
+export type SortKey = 'name' | number;
+export interface TableSort {
+  key: SortKey;
+  dir: 'asc' | 'desc';
+}
+/** A to Z by name, until a column heading is clicked. */
+export const DEFAULT_SORT: TableSort = { key: 'name', dir: 'asc' };
+
+const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+/**
+ * Sorts rows (states or ULBs) by the column: names A to Z or Z to A; a year's figures low to high or high to
+ * low, N/A always last. Rows that tie stay A to Z.
+ */
+export function sortRows<T extends { name: string; values: (number | null)[] }>(
+  rows: readonly T[],
+  sort: TableSort,
+): T[] {
+  const sign = sort.dir === 'asc' ? 1 : -1;
+  const byName = (a: T, b: T) => nameOrder.compare(a.name, b.name);
+  return [...rows].sort((a, b) => {
+    if (sort.key === 'name') return sign * byName(a, b);
+    const va = a.values[sort.key] ?? null;
+    const vb = b.values[sort.key] ?? null;
+    if (va === vb) return byName(a, b);
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return sign * (va - vb) || byName(a, b);
+  });
+}
 
 const amountFormat = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -44,7 +68,7 @@ const amountFormat = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, 
  */
 @Component({
   selector: 'app-property-tax-report',
-  imports: [ReportSelectComponent],
+  imports: [MatTooltipModule, NgTemplateOutlet, ReportSelectComponent],
   templateUrl: './property-tax-report.component.html',
   styleUrl: './property-tax-report.component.scss',
 })
@@ -52,8 +76,6 @@ export class PropertyTaxReportComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly reports = inject(PropertyTaxReportService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  readonly pageSize = ULB_PAGE_SIZE;
 
   /** Set when the page can't be used at all (no access, or the options failed to load). */
   readonly blockedMessage = signal('');
@@ -73,6 +95,7 @@ export class PropertyTaxReportComponent implements OnInit {
   readonly error = signal('');
   readonly ulbs = signal<Record<string, StateUlbs>>({});
   readonly expanded = signal<ReadonlySet<string>>(new Set());
+  readonly sort = signal<TableSort>(DEFAULT_SORT);
 
   readonly downloading = signal(false);
   readonly downloadError = signal('');
@@ -111,28 +134,14 @@ export class PropertyTaxReportComponent implements OnInit {
     return years.length === 1 ? years[0] : `${years[0]} to ${years[years.length - 1]}`;
   });
   readonly totalLabel = computed(() => (this.isMohua() && !this.applied().states.length ? 'All India total' : 'Total'));
-  /** "Load more" rows: one after each open state's ULBs that has more to load (or is loading / failed). */
-  readonly moreBars = computed(() => {
-    const entries = this.ulbs();
-    return (this.summary()?.states ?? [])
-      .filter((s) => this.expanded().has(s.name) && entries[s.name])
-      .map((s) => {
-        const e = entries[s.name];
-        return {
-          state: s.name,
-          shown: e.rows.length,
-          total: e.total,
-          remaining: Math.max(0, e.total - e.rows.length),
-          sortYear: e.sortYear,
-          loading: e.loading,
-          error: e.error,
-        };
-      })
-      .filter((bar) => bar.loading || !!bar.error || bar.remaining > 0);
+  readonly sortedStates = computed(() => sortRows(this.summary()?.states ?? [], this.sort()));
+  /** Each loaded state's ULBs, in the table's sort order. */
+  readonly sortedUlbs = computed(() => {
+    const sort = this.sort();
+    return Object.fromEntries(
+      Object.entries(this.ulbs()).map(([state, entry]) => [state, sortRows(entry.rows, sort)]),
+    ) as Partial<Record<string, PropertyTaxUlbRow[]>>;
   });
-  moreFor(state: string) {
-    return this.moreBars().find((bar) => bar.state === state) ?? null;
-  }
 
   readonly showTotal = computed(() => (this.summary()?.states.length ?? 0) > 1);
 
@@ -165,6 +174,34 @@ export class PropertyTaxReportComponent implements OnInit {
       return;
     }
     await this.run();
+  }
+
+  /** A column heading: sorts by it (names A to Z, figures high to low first); again reverses the order. */
+  sortBy(key: SortKey): void {
+    const current = this.sort();
+    if (current.key === key) {
+      this.sort.set({ key, dir: current.dir === 'asc' ? 'desc' : 'asc' });
+    } else {
+      this.sort.set({ key, dir: key === 'name' ? 'asc' : 'desc' });
+    }
+  }
+
+  ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
+    const sort = this.sort();
+    if (sort.key !== key) return 'none';
+    return sort.dir === 'asc' ? 'ascending' : 'descending';
+  }
+
+  sortIcon(key: SortKey): string {
+    const sort = this.sort();
+    if (sort.key !== key) return '↕';
+    return sort.dir === 'asc' ? '▲' : '▼';
+  }
+
+  /** A state's footer row: while its ULBs load or failed, or "Back to top" under a long list. */
+  showFooter(state: string): boolean {
+    const entry = this.ulbs()[state];
+    return !!entry && (entry.loading || !!entry.error || entry.rows.length > BACK_TO_TOP_MIN_ROWS);
   }
 
   setStates(states: string[]): void {
@@ -237,28 +274,20 @@ export class PropertyTaxReportComponent implements OnInit {
     if (!this.ulbs()[state]) await this.loadUlbs(state);
   }
 
-  /** Loads the next page of a state's ULBs. */
+  /** Loads every ULB of a state. */
   async loadUlbs(state: string): Promise<void> {
     const filters = this.applied();
-    const current = this.ulbs()[state] ?? { rows: [], total: 0, sortYear: null, loading: false, error: '' };
-    if (current.loading) return;
-    this.patchUlbs(state, { ...current, loading: true, error: '' });
+    const current = this.ulbs()[state];
+    if (current?.loading) return;
+    this.patchUlbs(state, { rows: current?.rows ?? [], loading: true, error: '' });
     try {
-      const page = await firstValueFrom(this.reports.getUlbs(filters, state, current.rows.length, ULB_PAGE_SIZE));
+      const list = await firstValueFrom(this.reports.getUlbs(filters, state));
       if (this.applied() !== filters) return;
-      // The API's data can refresh between pages and shift rows; never show a ULB twice.
-      const shown = new Set(current.rows.map((row) => row.id));
-      this.patchUlbs(state, {
-        rows: [...current.rows, ...page.rows.filter((row) => !shown.has(row.id))],
-        total: page.total,
-        sortYear: page.sortYear,
-        loading: false,
-        error: '',
-      });
+      this.patchUlbs(state, { rows: list.rows, loading: false, error: '' });
     } catch (error) {
       console.error(`ULBs of ${state} could not be loaded:`, error);
       if (this.applied() === filters) {
-        this.patchUlbs(state, { ...current, loading: false, error: 'These ULBs could not be loaded.' });
+        this.patchUlbs(state, { rows: current?.rows ?? [], loading: false, error: 'These ULBs could not be loaded.' });
       }
     }
   }
@@ -280,11 +309,6 @@ export class PropertyTaxReportComponent implements OnInit {
   /** A new run starts the table at its first year and first row (not where the last run was scrolled to). */
   private scrollTableToStart(): void {
     this.host.nativeElement.querySelector<HTMLElement>('.ptr-table-wrap')?.scrollTo({ top: 0, left: 0 });
-  }
-
-  remaining(state: string): number {
-    const entry = this.ulbs()[state];
-    return entry ? Math.max(0, entry.total - entry.rows.length) : 0;
   }
 
   async download(): Promise<void> {
@@ -315,10 +339,6 @@ export class PropertyTaxReportComponent implements OnInit {
   /** "1 ULB", "2 ULBs". */
   ulbCount(count: number): string {
     return `${count} ${count === 1 ? 'ULB' : 'ULBs'}`;
-  }
-
-  chip(source: string): { short: string; cls: string } {
-    return SOURCE_CHIPS[source] ?? { short: source, cls: 'chip--other' };
   }
 
   private patchUlbs(state: string, entry: StateUlbs): void {

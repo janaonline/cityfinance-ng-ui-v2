@@ -35,17 +35,14 @@ export interface PropertyTaxUlbRow {
   lgdCode: string;
   name: string;
   values: YearValues;
-  /** Sources the values came from, in priority order; empty when the ULB has no value. */
+  /** Sources the values came from (shown only in the Excel download). */
   sources: string[];
 }
 
-export interface PropertyTaxUlbPage {
+export interface PropertyTaxStateUlbs {
   state: string;
   years: string[];
   total: number;
-  offset: number;
-  /** Year the ULBs are ranked by (latest selected year with data for the state); null when none has data. */
-  sortYear: string | null;
   rows: PropertyTaxUlbRow[];
 }
 
@@ -75,16 +72,11 @@ export class PropertyTaxReportService {
       .pipe(map((response) => response.data));
   }
 
-  /** One page of a state's ULBs, highest collection first in the state's ranking year (`sortYear`). */
-  getUlbs(
-    filters: PropertyTaxReportFilters,
-    state: string,
-    offset: number,
-    limit: number,
-  ): Observable<PropertyTaxUlbPage> {
-    const request = { ...body(filters), state, offset, limit };
+  /** Every ULB of a state that matches the filters, A to Z. */
+  getUlbs(filters: PropertyTaxReportFilters, state: string): Observable<PropertyTaxStateUlbs> {
+    const request = { ...body(filters), state };
     return this.http
-      .post<{ data: PropertyTaxUlbPage }>(`${this.baseUrl}/ulbs`, request, this.inlineErrors())
+      .post<{ data: PropertyTaxStateUlbs }>(`${this.baseUrl}/ulbs`, request, this.inlineErrors())
       .pipe(map((response) => response.data));
   }
 
