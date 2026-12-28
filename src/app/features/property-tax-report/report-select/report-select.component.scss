@@ -1,0 +1,176 @@
+// Report page palette (see property-tax-report.component.scss).
+$border: #c9d2e1;
+$border-hover: #9fb0c9;
+$focus-border: #1f4e99;
+$focus-ring: rgb(31 78 153 / 20%);
+$text: #1b2a44;
+$placeholder: #4a5466;
+$icon: #6b7486;
+$font: inherit;
+
+:host {
+  display: inline-block;
+  width: 200px;
+  vertical-align: middle;
+}
+
+.ds-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 1px 28px 1px 10px;
+  border: 1px solid $border;
+  border-radius: 6px;
+  background: #fff;
+  color: $text;
+  font-family: $font;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+
+  &:hover {
+    border-color: $border-hover;
+  }
+
+  &:focus-visible,
+  &--open {
+    border-color: $focus-border;
+    box-shadow: 0 0 0 2px $focus-ring;
+    outline: none;
+  }
+
+  &--disabled {
+    background: #f5f5f5;
+    color: rgb(0 0 0 / 25%);
+    cursor: not-allowed;
+
+    &:hover {
+      border-color: $border;
+    }
+  }
+
+  &__content {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  &__placeholder {
+    color: $placeholder;
+  }
+
+  &__value {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__search {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: $text;
+    font: inherit;
+
+    &::placeholder {
+      color: $placeholder;
+    }
+  }
+
+  &__icon,
+  &__clear {
+    position: absolute;
+    top: 50%;
+    right: 11px;
+    display: inline-flex;
+    margin-top: -6px;
+    color: $icon;
+    line-height: 1;
+  }
+
+  &__clear {
+    padding: 0;
+    border: 0;
+    background: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s;
+
+    &:hover {
+      color: rgb(0 0 0 / 45%);
+    }
+  }
+
+  &--has-value:hover &__clear,
+  &--has-value:focus-within &__clear {
+    opacity: 1;
+  }
+}
+
+// The dropdown renders in the CDK overlay container; component styles still apply to its markup.
+.ds-panel {
+  box-sizing: border-box;
+  padding: 4px 0;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow:
+    0 3px 6px -4px rgb(0 0 0 / 12%),
+    0 6px 16px 0 rgb(0 0 0 / 8%),
+    0 9px 28px 8px rgb(0 0 0 / 5%);
+  font-family: $font;
+  font-size: 14px;
+  color: $text;
+
+  &__viewport {
+    width: 100%;
+  }
+
+  &__empty {
+    padding: 5px 12px;
+    color: $placeholder;
+  }
+}
+
+.ds-option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 5px 12px;
+  line-height: 22px;
+  cursor: pointer;
+
+  &__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  // A tick on every picked option, so a multi-select shows what is picked while the list is open.
+  &__tick {
+    flex-shrink: 0;
+    color: #1f4e99;
+  }
+
+  &--active {
+    background: #f5f5f5;
+  }
+
+  &--selected {
+    background: #e3ecfa;
+    font-weight: 600;
+  }
+}
