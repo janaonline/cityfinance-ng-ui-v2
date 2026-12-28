@@ -87,6 +87,30 @@ describe('ReportSelectComponent', () => {
     expect(component.open()).toBeFalse();
   });
 
+  it('closes on an outside click without a backdrop, so that click still reaches the page', () => {
+    create({});
+    component.show();
+    fixture.detectChanges();
+    expect(document.querySelector('.cdk-overlay-backdrop')).toBeNull();
+
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    const clicked = jasmine.createSpy('clicked');
+    button.addEventListener('click', clicked);
+    button.click();
+    fixture.detectChanges();
+    expect(component.open()).toBeFalse();
+    expect(clicked).toHaveBeenCalledTimes(1);
+    button.remove();
+  });
+
+  it('leaves a click on its own field to the toggle', () => {
+    create({});
+    component.show();
+    component.onOutsideClick({ target: fixture.nativeElement.querySelector('.ds-trigger') } as unknown as MouseEvent);
+    expect(component.open()).toBeTrue();
+  });
+
   it('does not open while disabled', () => {
     create({ disabled: true });
     component.show();

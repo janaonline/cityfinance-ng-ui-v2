@@ -32,6 +32,9 @@
       </div>
       <div class="ptr-filters__actions">
         <button type="button" class="ptr-btn ptr-btn--primary" [disabled]="loading()" (click)="run()">
+          @if (loading()) {
+            <span class="ptr-spinner ptr-spinner--small" aria-hidden="true"></span>
+          }
           Run report
         </button>
         <button type="button" class="ptr-btn ptr-btn--link" [disabled]="loading()" (click)="reset()">Reset</button>
@@ -72,10 +75,19 @@
           type="button"
           class="ptr-btn ptr-btn--primary ptr-btn--download"
           [disabled]="downloading() || loading() || !summary()"
+          [attr.aria-busy]="downloading()"
           (click)="download()"
         >
-          {{ downloading() ? 'Preparing report…' : 'Download Report' }}
+          @if (downloading()) {
+            <span class="ptr-spinner ptr-spinner--small" aria-hidden="true"></span>
+            Preparing report…
+          } @else {
+            Download Report
+          }
         </button>
+        @if (downloading()) {
+          <span class="ptr-download-status" role="status">Building the Excel, this can take a few seconds…</span>
+        }
         @if (downloadError()) {
           <span class="ptr-error" role="alert">{{ downloadError() }}</span>
         }
@@ -88,140 +100,153 @@
         <button type="button" class="ptr-link" (click)="run()">Retry</button>
       </div>
     } @else if (loading() && !summary()) {
-      <div class="ptr-status" role="status">Loading the report…</div>
+      <div class="ptr-status ptr-status--loading" role="status">
+        <span class="ptr-spinner" aria-hidden="true"></span>
+        Loading the report…
+      </div>
     } @else if (summary()) {
       @let data = summary()!;
-      <div
-        class="ptr-table-wrap"
-        role="region"
-        aria-label="Property tax table, scrolls sideways for more years"
-        tabindex="0"
-        [class.ptr-table-wrap--busy]="loading()"
-        [attr.aria-busy]="loading()"
-      >
-        <table class="ptr-table">
-          <thead>
-            <tr>
-              <th scope="col" class="c1">State / ULB</th>
-              <th scope="col" class="c2">Source</th>
-              @for (year of data.years; track year) {
-                <th scope="col" class="yr">{{ year }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (state of data.states; track state.name) {
-              <tr [class.ptr-row--open]="isExpanded(state.name)" [attr.data-state]="state.name">
-                <th scope="row" class="c1">
-                  @if (isMohua()) {
-                    <button
-                      type="button"
-                      class="ptr-drill"
-                      [attr.aria-expanded]="isExpanded(state.name)"
-                      (click)="toggleState(state.name)"
-                    >
-                      <span class="ptr-drill__icon" aria-hidden="true">{{ isExpanded(state.name) ? '▾' : '▸' }}</span>
-                      <span>{{ state.name }}</span>
-                      <span class="ptr-count">{{ state.ulbCount }} ULBs</span>
-                    </button>
-                  } @else {
-                    <span class="ptr-drill ptr-drill--static">
-                      <span>{{ state.name }}</span>
-                      <span class="ptr-count">{{ state.ulbCount }} ULBs</span>
-                    </span>
-                  }
-                </th>
-                <td class="c2">—</td>
-                @for (value of state.values; track $index) {
-                  <td [class.na]="value === null">{{ formatAmount(value) }}</td>
+      <div class="ptr-results">
+        @if (loading()) {
+          <div class="ptr-updating" role="status">
+            <span class="ptr-updating__box">
+              <span class="ptr-spinner" aria-hidden="true"></span>
+              Updating the report…
+            </span>
+          </div>
+        }
+        <div
+          class="ptr-table-wrap"
+          role="region"
+          aria-label="Property tax table, scrolls sideways for more years"
+          tabindex="0"
+          [class.ptr-table-wrap--busy]="loading()"
+          [attr.aria-busy]="loading()"
+        >
+          <table class="ptr-table">
+            <thead>
+              <tr>
+                <th scope="col" class="c1">State / ULB</th>
+                <th scope="col" class="c2">Source</th>
+                @for (year of data.years; track year) {
+                  <th scope="col" class="yr">{{ year }}</th>
                 }
               </tr>
-              @if (isExpanded(state.name)) {
-                @let entry = ulbs()[state.name];
-                @for (ulb of entry?.rows ?? []; track ulb.id) {
-                  <tr class="ptr-row--ulb">
-                    <th scope="row" class="c1">
-                      <span class="ptr-city">{{ ulb.name }}</span>
-                    </th>
-                    <td class="c2">
-                      @for (source of ulb.sources; track source) {
-                        <span [class]="'chip ' + chip(source).cls" [title]="source">{{ chip(source).short }}</span>
-                      } @empty {
-                        <span class="na">N/A</span>
-                      }
-                    </td>
-                    @for (value of ulb.values; track $index) {
-                      <td [class.na]="value === null">{{ formatAmount(value) }}</td>
+            </thead>
+            <tbody>
+              @for (state of data.states; track state.name) {
+                <tr [class.ptr-row--open]="isExpanded(state.name)" [attr.data-state]="state.name">
+                  <th scope="row" class="c1">
+                    @if (isMohua()) {
+                      <button
+                        type="button"
+                        class="ptr-drill"
+                        [attr.aria-expanded]="isExpanded(state.name)"
+                        (click)="toggleState(state.name)"
+                      >
+                        <span class="ptr-drill__icon" aria-hidden="true">{{ isExpanded(state.name) ? '▾' : '▸' }}</span>
+                        <span>{{ state.name }}</span>
+                        <span class="ptr-count">{{ state.ulbCount }} ULBs</span>
+                      </button>
+                    } @else {
+                      <span class="ptr-drill ptr-drill--static">
+                        <span>{{ state.name }}</span>
+                        <span class="ptr-count">{{ state.ulbCount }} ULBs</span>
+                      </span>
                     }
-                  </tr>
-                }
-                @if (moreFor(state.name); as bar) {
-                  <tr class="ptr-row--more">
-                    <td class="ptr-more-cell" [attr.colspan]="data.years.length + 2">
-                      <div class="ptr-more">
-                        <span class="ptr-more__text">
-                          Showing <strong>{{ bar.shown }}</strong> of <strong>{{ bar.total }}</strong> ULBs
-                          @if (isMohua()) {
-                            in <strong>{{ bar.state }}</strong>
+                  </th>
+                  <td class="c2">—</td>
+                  @for (value of state.values; track $index) {
+                    <td [class.na]="value === null">{{ formatAmount(value) }}</td>
+                  }
+                </tr>
+                @if (isExpanded(state.name)) {
+                  @let entry = ulbs()[state.name];
+                  @for (ulb of entry?.rows ?? []; track ulb.id) {
+                    <tr class="ptr-row--ulb">
+                      <th scope="row" class="c1">
+                        <span class="ptr-city">{{ ulb.name }}</span>
+                      </th>
+                      <td class="c2">
+                        @for (source of ulb.sources; track source) {
+                          <span [class]="'chip ' + chip(source).cls" [title]="source">{{ chip(source).short }}</span>
+                        } @empty {
+                          <span class="na">N/A</span>
+                        }
+                      </td>
+                      @for (value of ulb.values; track $index) {
+                        <td [class.na]="value === null">{{ formatAmount(value) }}</td>
+                      }
+                    </tr>
+                  }
+                  @if (moreFor(state.name); as bar) {
+                    <tr class="ptr-row--more">
+                      <td class="ptr-more-cell" [attr.colspan]="data.years.length + 2">
+                        <div class="ptr-more">
+                          <span class="ptr-more__text">
+                            Showing <strong>{{ bar.shown }}</strong> of <strong>{{ bar.total }}</strong> ULBs
+                            @if (isMohua()) {
+                              in <strong>{{ bar.state }}</strong>
+                            }
+                            @if (bar.sortYear) {
+                              <span class="ptr-more__hint">&nbsp;· highest collection in {{ bar.sortYear }} first</span>
+                            }
+                          </span>
+                          @if (bar.error) {
+                            <span class="ptr-error" role="alert">{{ bar.error }}</span>
+                            <button type="button" class="ptr-more__btn" (click)="loadUlbs(bar.state)">Retry</button>
+                          } @else if (bar.remaining > 0 || bar.loading) {
+                            <button
+                              type="button"
+                              class="ptr-more__btn"
+                              [disabled]="bar.loading"
+                              (click)="loadUlbs(bar.state)"
+                            >
+                              {{
+                                bar.loading
+                                  ? 'Loading ULBs…'
+                                  : 'Load ' + (bar.remaining < pageSize ? bar.remaining : pageSize) + ' more ULBs'
+                              }}
+                              @if (!bar.loading) {
+                                <span aria-hidden="true">↓</span>
+                              }
+                            </button>
                           }
-                          @if (bar.sortYear) {
-                            <span class="ptr-more__hint">&nbsp;· highest collection in {{ bar.sortYear }} first</span>
-                          }
-                        </span>
-                        @if (bar.error) {
-                          <span class="ptr-error" role="alert">{{ bar.error }}</span>
-                          <button type="button" class="ptr-more__btn" (click)="loadUlbs(bar.state)">Retry</button>
-                        } @else if (bar.remaining > 0 || bar.loading) {
                           <button
                             type="button"
-                            class="ptr-more__btn"
-                            [disabled]="bar.loading"
-                            (click)="loadUlbs(bar.state)"
+                            class="ptr-more__btn ptr-more__btn--top"
+                            [attr.aria-label]="'Back to the top of ' + bar.state"
+                            [title]="'Back to the top of ' + bar.state"
+                            (click)="scrollToState(bar.state)"
                           >
-                            {{
-                              bar.loading
-                                ? 'Loading ULBs…'
-                                : 'Load ' + (bar.remaining < pageSize ? bar.remaining : pageSize) + ' more ULBs'
-                            }}
-                            @if (!bar.loading) {
-                              <span aria-hidden="true">↓</span>
-                            }
+                            <span aria-hidden="true">↑</span> Back to top
                           </button>
-                        }
-                        <button
-                          type="button"
-                          class="ptr-more__btn ptr-more__btn--top"
-                          [attr.aria-label]="'Back to the top of ' + bar.state"
-                          [title]="'Back to the top of ' + bar.state"
-                          (click)="scrollToState(bar.state)"
-                        >
-                          <span aria-hidden="true">↑</span> Back to top
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                        </div>
+                      </td>
+                    </tr>
+                  }
                 }
+              } @empty {
+                <tr class="ptr-row--info">
+                  <th scope="row" class="c1">No ULBs match these filters.</th>
+                  <td class="c2"></td>
+                  <td [attr.colspan]="data.years.length"></td>
+                </tr>
               }
-            } @empty {
-              <tr class="ptr-row--info">
-                <th scope="row" class="c1">No ULBs match these filters.</th>
-                <td class="c2"></td>
-                <td [attr.colspan]="data.years.length"></td>
-              </tr>
-            }
-            @if (showTotal()) {
-              <tr class="ptr-row--total">
-                <th scope="row" class="c1">
-                  {{ totalLabel() }} <span class="ptr-count ptr-count--total">{{ data.total.ulbCount }} ULBs</span>
-                </th>
-                <td class="c2"></td>
-                @for (value of data.total.values; track $index) {
-                  <td [class.na]="value === null">{{ formatAmount(value) }}</td>
-                }
-              </tr>
-            }
-          </tbody>
-        </table>
+              @if (showTotal()) {
+                <tr class="ptr-row--total">
+                  <th scope="row" class="c1">
+                    {{ totalLabel() }} <span class="ptr-count ptr-count--total">{{ data.total.ulbCount }} ULBs</span>
+                  </th>
+                  <td class="c2"></td>
+                  @for (value of data.total.values; track $index) {
+                    <td [class.na]="value === null">{{ formatAmount(value) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
       <div class="ptr-info">
         <p>
