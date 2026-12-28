@@ -112,10 +112,10 @@ export function resolveDocumentActions(
     }
     if (doc.processingStatus === 'PASSED') {
       if (doc.latestDecision?.status === 'APPROVED') return [];
+      if (doc.passedReplacementsExhausted) return [];
       if (doc.latestDecision?.status === 'RETURNED') {
         return gated('reupload') ? [build('reupload', false)] : [];
       }
-      if (doc.passedReplacementsExhausted) return [];
       return gated('delete') ? [build('delete', false)] : [];
     }
     return [];
