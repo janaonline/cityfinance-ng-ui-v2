@@ -82,12 +82,9 @@ export class PropertyTaxReportService {
     offset: number,
     limit: number,
   ): Observable<PropertyTaxUlbPage> {
+    const request = { ...body(filters), state, offset, limit };
     return this.http
-      .post<{ data: PropertyTaxUlbPage }>(
-        `${this.baseUrl}/ulbs`,
-        { ...body(filters), state, offset, limit },
-        this.inlineErrors(),
-      )
+      .post<{ data: PropertyTaxUlbPage }>(`${this.baseUrl}/ulbs`, request, this.inlineErrors())
       .pipe(map((response) => response.data));
   }
 
