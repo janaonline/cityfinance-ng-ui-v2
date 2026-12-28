@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, Input } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { FormGroup } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -475,6 +476,32 @@ describe('XviFcBankAccountComponent', () => {
 
     expect(component.bankDetailsSummary()).toBeNull();
   });
+
+  it('fills and locks the bank details when the IFSC lookup finds the code', fakeAsync(() => {
+    service.lookupIfsc.and.returnValue(of({ ifscCode: 'SBIN0001234', bankDetails: record().bankDetails }));
+    createComponent();
+
+    component.form.controls['ifscCode'].setValue('SBIN0001234');
+    tick(400);
+
+    expect(component.manualBankEntry()).toBeFalse();
+    expect(component.form.controls['bankDetails.name'].value).toBe('State Bank of India');
+    expect(component.form.controls['bankDetails.name'].disabled).toBeTrue();
+  }));
+
+  it('opens the bank details for typing when the IFSC is not in the bank list (404)', fakeAsync(() => {
+    service.lookupIfsc.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    service.getBankAccount.and.returnValue(of(record({ currentFormStatus: FORM_STATUS.RETURNED_BY_STATE })));
+    createComponent();
+
+    component.form.controls['ifscCode'].setValue('UTIB0006760');
+    tick(400);
+
+    expect(component.manualBankEntry()).toBeTrue();
+    expect(component.form.controls['bankDetails.name'].value).toBeNull();
+    expect(component.form.controls['bankDetails.name'].enabled).toBeTrue();
+    expect(component.manualBankFields().map((field) => field.key)).toContain('bankDetails.name');
+  }));
 
   it('hides submit and cancel buttons for a submitted non-editable record', () => {
     service.getBankAccount.and.returnValue(

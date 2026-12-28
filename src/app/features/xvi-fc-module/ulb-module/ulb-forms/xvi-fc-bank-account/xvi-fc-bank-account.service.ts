@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map } from 'rxjs';
 import { environment } from '../../../../../../environments/environment';
+import { SUPPRESS_ERROR_TOAST } from '../../../../../core/security/custom-http.interceptor';
 import { FileService, S3SignedUrlRequestItem, S3UrlResult } from '../../../../../shared/dynamic-form/components/file/file.service';
 import {
   ApiResponse,
@@ -40,6 +41,8 @@ export class XviFcBankAccountService {
     return this.http
       .get<ApiResponse<XviFcIfscLookupResponse> | XviFcIfscLookupResponse>(
         `${this.baseUrl}xvi-fc/bank-account/ifsc/${encodeURIComponent(ifscCode)}`,
+        // The form handles every lookup error itself (a 404 opens the bank details for typing).
+        { context: new HttpContext().set(SUPPRESS_ERROR_TOAST, true) },
       )
       .pipe(map((res) => this.unwrap(res)));
   }

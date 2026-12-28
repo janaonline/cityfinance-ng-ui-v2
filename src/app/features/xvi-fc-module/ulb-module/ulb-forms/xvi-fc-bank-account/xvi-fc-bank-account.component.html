@@ -69,27 +69,55 @@
       </div>
       }
 
-      @if (startFields().length || endFields().length) {
-      <!-- Paired rows: the n-th agency field sits beside the n-th bank field, so the two columns stay level however
-           long a help text is. On a phone the agency block comes first, then the bank block. -->
-      <div class="pfms-grid">
-        <h2 class="pfms-grid__heading pfms-grid__heading--start">
+      <!-- PFMS agency details on top, the bank account below; each section lays its fields two a line from md up
+           (one on a phone). The IFSC takes its own line so its lookup result sits right under it. -->
+      @if (startFields().length) {
+      <section class="pfms-section" aria-labelledby="pfms-agency-title">
+        <h2 id="pfms-agency-title" class="pfms-section__heading">
           <i class="bi bi-building" aria-hidden="true"></i>PFMS agency details
         </h2>
-        @for (item of startFields(); track item.key; let i = $index) {
-        <div class="pfms-grid__cell pfms-grid__cell--start" [style.--pfms-row]="i + 2">
-          <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+        <div class="pfms-section__fields">
+          @for (item of startFields(); track item.key) {
+          <div class="pfms-section__cell">
+            <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+          </div>
+          }
         </div>
-        }
-        <h2 class="pfms-grid__heading pfms-grid__heading--end">
+      </section>
+      }
+      @if (endFields().length) {
+      <section class="pfms-section" aria-labelledby="pfms-bank-title">
+        <h2 id="pfms-bank-title" class="pfms-section__heading">
           <i class="bi bi-bank" aria-hidden="true"></i>Bank account
         </h2>
-        @for (item of endFields(); track item.key; let i = $index) {
-        <div class="pfms-grid__cell pfms-grid__cell--end" [style.--pfms-row]="i + 2">
-          <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+        <div class="pfms-section__fields">
+          @for (item of endFields(); track item.key) {
+          <div class="pfms-section__cell" [class.pfms-section__cell--line]="item.key === 'ifscCode'">
+            <ng-container *ngTemplateOutlet="fieldTpl; context: { $implicit: item }" />
+          </div>
+          }
         </div>
-        }
-      </div>
+      </section>
+      }
+
+      <!-- IFSC not in the bank list (TS-1537): the ULB types the bank details in one card below the bank account
+           section, two fields a line. -->
+      @if (manualBankFields().length) {
+      <section class="manual-bank rounded-2 p-3 mb-3" aria-labelledby="manual-bank-title">
+        <h3 id="manual-bank-title" class="manual-bank__title mb-2">
+          <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Bank details
+        </h3>
+        <p class="manual-bank__notice small mb-3" role="status" aria-live="polite">
+          <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+          We couldn't find this IFSC in the bank list. It may be a new branch. Check it against your cancelled
+          cheque and enter the bank details below. Your State DMA will verify them against the proof.
+        </p>
+        <div class="manual-bank__fields">
+          @for (bankField of manualBankFields(); track bankField.key) {
+          <app-dynamic-form class="d-block mb-3" [field]="bankField" [group]="form" mode="edit"></app-dynamic-form>
+          }
+        </div>
+      </section>
       }
 
       @for (item of fullWidthFields(); track item.key) {
@@ -100,15 +128,38 @@
       <app-dynamic-form class="d-block" [class.mb-3]="!item.hintText" [field]="item" [group]="form"
         [mode]="isEditable() ? 'edit' : 'view'"></app-dynamic-form>
       @if (item.hintText && isEditable()) {
-      <p class="field-hint small text-muted mb-3">{{ item.hintText }}</p>
+      <!-- The hint sits up in the empty error line; while the error shows there, it drops below it. -->
+      <p class="field-hint small text-muted mb-3"
+        [class.field-hint--after-error]="form.get(item.key)?.invalid && form.get(item.key)?.touched">
+        {{ item.hintText }}
+      </p>
       }
       @if (item.key === 'ifscCode') {
+      @if (isIfscLookupLoading()) {
+      <div class="d-flex align-items-center gap-2 text-muted small mb-3" role="status" aria-live="polite">
+        <span class="spinner-border spinner-border-sm flex-shrink-0" aria-hidden="true"></span>
+        Looking up the bank details...
+      </div>
+      }
+      @if (manualBankFields().length) {
+      <p class="manual-bank__hint small mb-3">
+        <i class="bi bi-arrow-down-circle me-1" aria-hidden="true"></i>Not found in the bank list. Enter the bank
+        details below.
+      </p>
+      }
       @if (bankDetailsSummary(); as bank) {
       <div class="bank-details rounded-2 p-3 mb-3" role="status" aria-live="polite">
         <div class="bank-details__name d-flex align-items-center gap-2 mb-2">
+          @if (manualBankEntry()) {
+          <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
+          } @else {
           <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+          }
           <span>{{ bank.name }}</span>
         </div>
+        @if (manualBankEntry()) {
+        <p class="small text-muted mb-2">IFSC not found in the bank list. These details were entered by the ULB.</p>
+        }
         <p class="small mb-1"><strong>Branch:</strong> {{ bank.branch }}</p>
         <p class="small mb-1"><strong>Address:</strong> {{ bank.address }}</p>
         <p class="small mb-1"><strong>City:</strong> {{ bank.city }}</p>
