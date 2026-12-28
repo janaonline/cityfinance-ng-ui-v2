@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 
+import { CopUlbOption } from '../cop-registration.models';
 import { CopRegistrationService } from '../cop-registration.service';
 import {
   COP_TEST_KA,
@@ -19,6 +20,15 @@ describe('CopStep2Component', () => {
   let component: CopStep2Component;
   let api: jasmine.SpyObj<CopRegistrationService>;
 
+  /** The ULB lookup: Pune for Maharashtra, Bengaluru for Karnataka. */
+  const ulbsOf = (ids: string[]) =>
+    of(
+      [
+        { _id: COP_TEST_ULB_PUNE, name: 'Pune Municipal Corporation', state: COP_TEST_MH },
+        { _id: COP_TEST_ULB_BLR, name: 'Bruhat Bengaluru Mahanagara Palike', state: COP_TEST_KA },
+      ].filter((u) => ids.includes(u.state)),
+    );
+
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => el().textContent ?? '';
 
@@ -33,14 +43,7 @@ describe('CopStep2Component', () => {
 
   beforeEach(async () => {
     api = jasmine.createSpyObj('CopRegistrationService', ['getUlbs', 'completeProfile']);
-    api.getUlbs.and.callFake((ids: string[]) =>
-      of(
-        [
-          { _id: COP_TEST_ULB_PUNE, name: 'Pune Municipal Corporation', state: COP_TEST_MH },
-          { _id: COP_TEST_ULB_BLR, name: 'Bruhat Bengaluru Mahanagara Palike', state: COP_TEST_KA },
-        ].filter((u) => ids.includes(u.state)),
-      ),
-    );
+    api.getUlbs.and.callFake(ulbsOf);
     api.completeProfile.and.returnValue(of({ email: 'asha@example.com', replyDays: 15 }));
 
     await TestBed.configureTestingModule({
@@ -232,6 +235,102 @@ describe('CopStep2Component', () => {
     component.submit();
     flush();
     expect(component.blockErrors('STATE_1')).toEqual({ ulbIds: 'Select ULBs of the chosen State.' });
+  }));
+
+  it('unticks ULBs of a State that is no longer chosen at once, before the new list arrives', () => {
+    fillState1();
+    const pending = new Subject<CopUlbOption[]>();
+    api.getUlbs.and.returnValue(pending);
+
+    component.blocks.STATE_1.controls.stateIds.setValue([COP_TEST_KA]);
+    expect(component.blocks.STATE_1.controls.ulbIds.value).toEqual([]);
+  });
+
+  it('keeps the ticks when a ULB lookup fails, and Retry loads the list again', fakeAsync(() => {
+    component.addBlock();
+    component.addBlock();
+    component.addBlock();
+    fixture.detectChanges();
+    flush();
+    const others = component.blocks.OTHERS.controls;
+    others.stateIds.setValue([COP_TEST_MH]);
+    others.ulbIds.setValue([COP_TEST_ULB_PUNE]);
+
+    api.getUlbs.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    others.stateIds.setValue([COP_TEST_MH, COP_TEST_KA]);
+    fixture.detectChanges();
+
+    // A failure is not an empty list: Pune (Maharashtra is still chosen) stays ticked.
+    expect(others.ulbIds.value).toEqual([COP_TEST_ULB_PUNE]);
+    expect(text()).toContain('The ULB list could not load.');
+    const retry = el().querySelector<HTMLButtonElement>('#cop-wb-others .cop-retry')!;
+    expect(retry.textContent?.trim()).toBe('Retry');
+
+    api.getUlbs.and.callFake(ulbsOf);
+    retry.click();
+    fixture.detectChanges();
+    expect(api.getUlbs).toHaveBeenCalledWith([COP_TEST_MH, COP_TEST_KA]);
+    expect(text()).not.toContain('The ULB list could not load.');
+    expect(others.ulbIds.value).toEqual([COP_TEST_ULB_PUNE]);
+    expect(text()).toContain('Bruhat Bengaluru Mahanagara Palike');
+  }));
+
+  it('does not add or remove blocks while submitting, and drops errors for a block no longer shown', fakeAsync(() => {
+    fillState1();
+    component.addBlock();
+    fixture.detectChanges();
+    flush();
+    component.blocks.STATE_2.patchValue({ description: 'Partly filled.' });
+    const pending = new Subject<never>();
+    api.completeProfile.and.returnValue(pending);
+    // Valid enough to send: State 2 is checked by the API here.
+    spyOn(component as unknown as { check: () => object }, 'check').and.returnValue({});
+
+    component.submit();
+    fixture.detectChanges();
+    expect(el().querySelector<HTMLButtonElement>('.cop-add')!.disabled).toBeTrue();
+    expect(el().querySelector<HTMLButtonElement>('#cop-wb-state_2 .cop-remove')!.disabled).toBeTrue();
+    component.removeBlock('STATE_2');
+    component.addBlock();
+    expect(component.open()).toEqual(['STATE_1', 'STATE_2']);
+
+    // Should a block still go away meanwhile, its errors from the answer are not kept.
+    component.open.set(['STATE_1']);
+    pending.error(
+      new HttpErrorResponse({
+        status: 400,
+        error: {
+          code: 'COP_INVALID_FIELDS',
+          message: 'Check State 2.',
+          data: { errors: { 'workBlocks.STATE_2.ulbIds': 'Select at least one ULB.' } },
+        },
+      }),
+    );
+    flush();
+    expect(component.errors()['workBlocks.STATE_2.ulbIds']).toBeUndefined();
+  }));
+
+  it('ties each error to its answer for screen readers', fakeAsync(() => {
+    component.linkedin.setValue('https://example.com/asha');
+    component.submit();
+    fixture.detectChanges();
+    flush();
+    fixture.detectChanges();
+
+    const linkedin = el().querySelector<HTMLInputElement>('#cop-linkedin')!;
+    expect(linkedin.getAttribute('aria-invalid')).toBe('true');
+    expect(linkedin.getAttribute('aria-describedby')).toContain('cop-linkedin-err');
+    expect(el().querySelector('#cop-linkedin-err')?.textContent).toContain('Enter a LinkedIn link');
+
+    // An empty required box is announced as required (aria-required) rather than invalid, by Material.
+    const desc = el().querySelector<HTMLTextAreaElement>('#cop-wb-state_1-desc')!;
+    expect(desc.getAttribute('aria-describedby')).toContain('cop-wb-state_1-desc-err');
+    const areas = el().querySelector('#cop-wb-state_1 .cop-checks')!;
+    expect(areas.getAttribute('aria-invalid')).toBe('true');
+    expect(areas.getAttribute('aria-describedby')).toBe('cop-wb-state_1-area-err');
+    const ulbList = el().querySelector('#cop-wb-state_1 .cop-pick-list')!;
+    expect(ulbList.getAttribute('aria-invalid')).toBe('true');
+    expect(ulbList.getAttribute('aria-describedby')).toContain('cop-wb-state_1-ulb-err');
   }));
 
   it('reports a link that stopped working', fakeAsync(() => {

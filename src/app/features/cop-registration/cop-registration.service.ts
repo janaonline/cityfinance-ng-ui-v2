@@ -54,9 +54,12 @@ export class CopRegistrationService {
     return this.post<CopRegisterResult>('', payload);
   }
 
-  /** Whose Step 2 link this is (for the greeting); fails when the link is used, replaced or expired. */
+  /**
+   * Whose Step 2 link this is (for the greeting); fails when the link is used, replaced or expired. A POST
+   * body, so the token is never part of a request URL (which servers and proxies log).
+   */
   getProfile(token: string): Observable<CopProfileHolder> {
-    return this.get<CopProfileHolder>('profile', new HttpParams().set('token', token));
+    return this.post<CopProfileHolder>('profile/lookup', { token });
   }
 
   /** "Do this later": emails the Step 2 link now. */

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, ReactiveFormsModule } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { finalize } from 'rxjs';
 
 import { MaterialModule } from '../../../material.module';
@@ -119,12 +120,17 @@ export class CopStep2Component {
     return this.errors()[key] ?? '';
   }
 
+  /** Marks the LinkedIn and note boxes invalid (red, aria-invalid) while they show an error. */
+  readonly linkedinMatcher: ErrorStateMatcher = { isErrorState: () => !!this.errorFor('linkedin') };
+  readonly noteMatcher: ErrorStateMatcher = { isErrorState: () => !!this.errorFor('note') };
+
   // ─── Optional blocks ─────────────────────────────────────────────────────────
 
   /** "Add State 2" opens the next closed block (State 2, State 3, then Others). */
   addBlock(): void {
     const next = this.nextBlock();
-    if (!next) return;
+    // Blocks do not change while a submit is on its way: its answer refers to the blocks that were sent.
+    if (!next || this.submitting()) return;
     this.open.update((o) => [...o, next.slot]);
     setTimeout(() =>
       this.host.nativeElement
@@ -137,6 +143,7 @@ export class CopStep2Component {
 
   /** Closes and empties a block. */
   removeBlock(slot: CopWorkBlockSlot): void {
+    if (this.submitting()) return;
     this.blocks[slot].reset();
     this.clearErrors(BLOCK_FIELDS.map((f) => this.key(slot, f)));
     this.open.update((o) => o.filter((s) => s !== slot));
@@ -221,14 +228,25 @@ export class CopStep2Component {
       this.linkFailed.emit(body.code);
       return;
     }
-    const fieldErrors = body.data?.errors;
-    if (fieldErrors && Object.keys(fieldErrors).length) {
+    const fieldErrors = this.currentFieldErrors(body.data?.errors);
+    if (Object.keys(fieldErrors).length) {
       this.setErrors(fieldErrors);
       this.fail();
       return;
     }
     this.formError.set(message || 'Your profile could not be submitted. Try again.');
     this.scrollToFirstError();
+  }
+
+  /** The API's field errors, without those for a work block that is no longer on the page. */
+  private currentFieldErrors(errors: Record<string, string> | undefined): ErrorMap {
+    const out: ErrorMap = {};
+    for (const [key, message] of Object.entries(errors ?? {})) {
+      const slot = /^workBlocks\.([A-Z_0-9]+)\./.exec(key)?.[1] as CopWorkBlockSlot | undefined;
+      if (slot && !this.isOpen(slot)) continue;
+      out[key] = message;
+    }
+    return out;
   }
 
   /** The same checks as the API, so most mistakes are shown without a round trip. */

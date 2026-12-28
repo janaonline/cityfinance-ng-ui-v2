@@ -424,4 +424,78 @@ describe('CopStep1Component', () => {
     expect(changed).toHaveBeenCalled();
     expect(component.otp.mobile().status).toBe('verified'); // nothing else is lost
   }));
+
+  it('empties both consents again when the new wording arrives, even if ticked while the old one showed', () => {
+    fillValid();
+    expect(component.form.controls.displayConsent.value).toBeTrue();
+
+    fixture.componentRef.setInput('options', { ...OPTIONS, consent: { ...OPTIONS.consent, version: 'v-next' } });
+    fixture.detectChanges();
+
+    expect(component.form.controls.displayConsent.value).toBeFalse();
+    expect(component.form.controls.storeConsent.value).toBeFalse();
+    expect(component.errorFor('displayConsent')).toContain('consent wording has changed');
+  });
+
+  it('Enter does not send another OTP while one is being sent, or during the resend wait', fakeAsync(() => {
+    fillValid();
+    const pending = new Subject<SendOtpResponse>();
+    otpAuth.sendOtp.and.returnValue(pending);
+    fixture.detectChanges();
+    const mobile = el().querySelector<HTMLInputElement>('#cop-mobile')!;
+    const enter = () => mobile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+    enter();
+    expect(component.otp.mobile().status).toBe('sending');
+    enter();
+    component.sendOtp('mobile');
+    expect(otpAuth.sendOtp).toHaveBeenCalledTimes(1);
+
+    pending.next({ success: true, message: 'OTP sent successfully' });
+    expect(component.otp.mobile().resendIn).toBe(30);
+    enter();
+    component.sendOtp('mobile');
+    expect(otpAuth.sendOtp).toHaveBeenCalledTimes(1);
+
+    tick(31_000);
+    component.sendOtp('mobile'); // "Resend OTP" once the wait is over
+    expect(otpAuth.sendOtp).toHaveBeenCalledTimes(2);
+    flush();
+  }));
+
+  it('an error the API gave for any answer goes away when that answer changes', fakeAsync(() => {
+    api.register.and.returnValue(
+      apiError(400, {
+        code: 'COP_INVALID_FIELDS',
+        message: 'Check your answers.',
+        data: {
+          fields: ['name', 'expertiseOther', 'qualificationDetail'],
+          errors: { name: 'Name refused.', expertiseOther: 'Other refused.', qualificationDetail: 'Detail refused.' },
+        },
+      }),
+    );
+    fillAndVerify();
+    component.form.patchValue({ qualification: 'Retired Government Officer', qualificationDetail: 'Joint Secretary' });
+    component.toggleExpertise(OPTIONS.otherArea, true);
+    component.form.controls.expertiseOther.setValue('Valuation');
+    component.submit();
+    flush();
+    expect(component.errorFor('name')).toBe('Name refused.');
+    expect(component.errorFor('expertiseOther')).toBe('Other refused.');
+    expect(component.errorFor('qualificationDetail')).toBe('Detail refused.');
+
+    // Corrected: the old message goes, so the person can submit again.
+    component.form.controls.name.setValue('Asha R Rao');
+    expect(component.errorFor('name')).toBe('');
+    // No longer applies: the question is gone, and so is its error.
+    component.toggleExpertise(OPTIONS.otherArea, false);
+    expect(component.errorFor('expertiseOther')).toBe('');
+    component.form.controls.qualification.setValue('Cost Accountant');
+    expect(component.errorFor('qualificationDetail')).toBe('');
+
+    api.register.and.returnValue(of({ email: 'asha@example.com', name: 'Asha Rao', profileToken: 't' }));
+    component.submit();
+    flush();
+    expect(api.register).toHaveBeenCalledTimes(2);
+  }));
 });

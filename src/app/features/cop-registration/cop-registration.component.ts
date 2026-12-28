@@ -73,9 +73,16 @@ export class CopRegistrationComponent implements OnInit {
   readonly holder = signal<CopProfileHolder | null>(null);
 
   readonly linkError = signal<string>('');
+  /** A link check failed for another reason (connection, server): the link is kept for "Try again". */
+  readonly lookupError = signal('');
   readonly done = signal<CopProfileResult | null>(null);
   readonly sendingLink = signal(false);
   readonly midError = signal('');
+
+  /** The link being checked, kept so a failed check can be retried (the address bar no longer has it). */
+  private pendingToken = '';
+  /** Bumped by every link check, so only the latest one may change the page. */
+  private lookupGeneration = 0;
 
   ngOnInit(): void {
     this.loadOptions();
@@ -108,21 +115,28 @@ export class CopRegistrationComponent implements OnInit {
   // ─── The choice after Step 1 ─────────────────────────────────────────────────
 
   continueNow(): void {
+    // While "Do this later" is sending, its answer would replace Step 2 (and the answers in it).
+    if (this.sendingLink()) return;
     this.show('step2');
   }
 
   /** "Do this later": email the Step 2 link now. */
   doLater(): void {
+    const token = this.profileToken();
     this.sendingLink.set(true);
     this.midError.set('');
-    this.api.sendLinkLater(this.profileToken()).subscribe({
+    // The answer belongs to this choice screen: ignore it if the page has moved on (another link opened).
+    const stillHere = () => this.screen() === 'mid' && this.profileToken() === token;
+    this.api.sendLinkLater(token).subscribe({
       next: (res) => {
         this.sendingLink.set(false);
+        if (!stillHere()) return;
         this.holder.update((h) => (h ? { ...h, email: res.email } : h));
         this.show('midEmailed');
       },
       error: () => {
         this.sendingLink.set(false);
+        if (!stillHere()) return;
         this.midError.set('We could not email the link. Try again, or continue to your profile now.');
       },
     });
@@ -154,22 +168,45 @@ export class CopRegistrationComponent implements OnInit {
     const win = this.document.defaultView;
     const match = PROFILE_FRAGMENT.exec(win?.location.hash ?? '');
     if (!win || !match) return;
-    const token = match[1];
     // Take the token out of the address bar, so it is not copied, bookmarked or shared by mistake.
     win.history.replaceState(win.history.state, '', win.location.pathname + win.location.search);
+    this.openLink(match[1]);
+  }
 
+  /** "Try again" after a link check that failed for a reason other than the link itself. */
+  retryLink(): void {
+    if (this.pendingToken) this.openLink(this.pendingToken);
+  }
+
+  /**
+   * Checks a link and opens Step 2 for its holder. Only the latest check may change the page: an earlier
+   * answer that arrives late is ignored, so it cannot replace a newer link or its holder.
+   */
+  private openLink(token: string): void {
+    const generation = ++this.lookupGeneration;
+    this.pendingToken = token;
+    this.lookupError.set('');
     this.openingLink.set(true);
     this.api.getProfile(token).subscribe({
       next: (holder) => {
+        if (generation !== this.lookupGeneration) return;
         this.openingLink.set(false);
+        this.pendingToken = '';
         this.profileToken.set(token);
         this.holder.set(holder);
         this.show('step2', true);
       },
       error: (err: HttpErrorResponse) => {
+        if (generation !== this.lookupGeneration) return;
         this.openingLink.set(false);
         const code = (err.error as CopApiError | null)?.code;
-        this.onLinkFailed(code === COP_ERROR_CODES.LINK_EXPIRED ? code : COP_ERROR_CODES.LINK_INVALID);
+        if (code === COP_ERROR_CODES.LINK_EXPIRED || code === COP_ERROR_CODES.LINK_INVALID) {
+          this.pendingToken = '';
+          this.onLinkFailed(code);
+          return;
+        }
+        // Not an answer about the link (no connection, server error): the link may still work.
+        this.lookupError.set('Could not open your profile. Check your connection and try again.');
       },
     });
   }

@@ -11,11 +11,12 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { catchError, distinctUntilChanged, of, startWith, switchMap, tap } from 'rxjs';
+import { ErrorStateMatcher } from '@angular/material/core';
+import { Subject, catchError, distinctUntilChanged, map, of, startWith, switchMap, tap } from 'rxjs';
 
 import { MaterialModule } from '../../../material.module';
 import { CopPickItem, CopPickListComponent } from '../cop-pick-list/cop-pick-list.component';
-import { COP_LIMITS, CopStateOption, CopWorkBlockSlot } from '../cop-registration.models';
+import { COP_LIMITS, CopStateOption, CopUlbOption, CopWorkBlockSlot } from '../cop-registration.models';
 import { CopRegistrationService } from '../cop-registration.service';
 
 /** The answers of one work block. */
@@ -65,6 +66,8 @@ export class CopWorkBlockComponent implements OnInit {
   readonly areaOptions = input<string[]>([]);
   readonly otherArea = input('Other');
   readonly errors = input<Partial<Record<CopWorkBlockField, string>>>({});
+  /** True while Step 2 is being submitted: the block cannot be removed then. */
+  readonly locked = input(false);
   readonly remove = output<void>();
 
   readonly limits = COP_LIMITS;
@@ -76,27 +79,40 @@ export class CopWorkBlockComponent implements OnInit {
   readonly stateItems = computed<CopPickItem[]>(() => this.states().map((s) => ({ value: s._id, label: s.name })));
   readonly idBase = computed(() => `cop-wb-${this.slot().toLowerCase()}`);
 
+  /** Marks the State select, "Please specify" and the description invalid while they show an error. */
+  readonly stateMatcher: ErrorStateMatcher = { isErrorState: () => !!this.errors().stateIds };
+  readonly otherMatcher: ErrorStateMatcher = { isErrorState: () => !!this.errors().areasOther };
+  readonly descMatcher: ErrorStateMatcher = { isErrorState: () => !!this.errors().description };
+
+  /** The State of each ULB seen so far, so ticks can be checked against the States the moment they change. */
+  private readonly ulbState = new Map<string, string>();
+  /** State selections to look up: a change of State(s), or "Retry" after a failed lookup. */
+  private readonly lookups = new Subject<string[]>();
+
   ngOnInit(): void {
     const c = this.form().controls;
-    c.stateIds.valueChanges
+
+    this.lookups
       .pipe(
-        startWith(c.stateIds.value),
-        distinctUntilChanged((a, b) => a.join() === b.join()),
         tap(() => this.ulbsError.set('')),
         switchMap((stateIds) => {
-          if (!stateIds.length) return of([]);
+          if (!stateIds.length) return of<CopUlbOption[] | null>([]);
           this.ulbsLoading.set(true);
+          // A failed lookup is null, not an empty list: it must not untick anything.
           return this.api.getUlbs(stateIds).pipe(
-            catchError(() => {
-              this.ulbsError.set('The ULB list could not load. Choose the State again.');
-              return of([]);
-            }),
+            map((list): CopUlbOption[] | null => list),
+            catchError(() => of(null)),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((list) => {
         this.ulbsLoading.set(false);
+        if (!list) {
+          this.ulbsError.set('The ULB list could not load. Check your connection and choose Retry.');
+          return;
+        }
+        list.forEach((u) => this.ulbState.set(u._id, u.state));
         const items = list.map((u) => ({ value: u._id, label: u.name }));
         this.ulbs.set(items);
         // Keep only the ticked ULBs that belong to the State(s) now chosen.
@@ -104,6 +120,33 @@ export class CopWorkBlockComponent implements OnInit {
         const kept = c.ulbIds.value.filter((id) => still.has(id));
         if (kept.length !== c.ulbIds.value.length) c.ulbIds.setValue(kept);
       });
+
+    c.stateIds.valueChanges
+      .pipe(
+        startWith(c.stateIds.value),
+        distinctUntilChanged((a, b) => a.join() === b.join()),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((stateIds) => {
+        // Untick ULBs of a State that is no longer chosen at once, not when the new list arrives: until then
+        // the answers could be sent with ULBs from the previous State.
+        this.keepUlbsOf(stateIds);
+        this.lookups.next(stateIds);
+      });
+  }
+
+  /** "Retry" after a failed ULB lookup: looks up the State(s) chosen now. */
+  retryUlbs(): void {
+    this.lookups.next(this.form().controls.stateIds.value);
+  }
+
+  private keepUlbsOf(stateIds: string[]): void {
+    const chosen = new Set(stateIds);
+    const belongs = (ulbId: string) => chosen.has(this.ulbState.get(ulbId) ?? '');
+    this.ulbs.update((items) => items.filter((i) => belongs(i.value)));
+    const ulbIds = this.form().controls.ulbIds;
+    const kept = ulbIds.value.filter(belongs);
+    if (kept.length !== ulbIds.value.length) ulbIds.setValue(kept);
   }
 
   /** State 1, 2 or 3: exactly one State, from a select. */
