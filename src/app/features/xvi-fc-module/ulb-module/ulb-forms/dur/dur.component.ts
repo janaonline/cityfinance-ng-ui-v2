@@ -124,9 +124,8 @@ interface DurDocument {
   failedUploadsInARow: number;
   manualReviewRejectionCount: number;
   uploadBlockedUntil: Date | null;
-  // Times a PASSED upload of this document was replaced. At MAX_PASSED_REPLACEMENTS the passed
-  // document is locked; a return of the form resets it to 0 (server-side).
-  passedReplacementsUsed: number;
+  // How many times this PASSED file may still be replaced, worked out by the server: 0 unless the form is returned.
+  passedReplacementsLeft: number;
 }
 
 function emptyDoc(id: DurDocId): DurDocument {
@@ -154,7 +153,7 @@ function emptyDoc(id: DurDocId): DurDocument {
     failedUploadsInARow: 0,
     manualReviewRejectionCount: 0,
     uploadBlockedUntil: null,
-    passedReplacementsUsed: 0,
+    passedReplacementsLeft: 0,
   };
 }
 
@@ -182,10 +181,7 @@ const MAX_MANUAL_REVIEW_ATTEMPTS = 3;
 const MIN_FAILED_UPLOADS_FOR_MANUAL_REVIEW = 2;
 const MANUAL_REVIEW_COOLDOWN_HOURS = 24;
 const MANUAL_REVIEW_SUPPORT_EMAIL = '16fc.grant@cityfinance.in';
-/** Mirrors the backend's MAX_PASSED_REPLACEMENTS (common/utils/manual-review-cooldown.util.ts):
- *  0 = a passed document is locked as soon as it passes, until the form is returned. */
-const MAX_PASSED_REPLACEMENTS = 0;
-/** Returned by the State (4), MoHUA (6), PMU (14) or the SO (16): a passed file from before the return is replaceable freely. */
+/** Returned by the State (4), MoHUA (6), PMU (14) or the SO (16): each passed file may be replaced a limited number of times. */
 const DUR_RETURNED_STATUS_IDS = new Set([4, 6, 14, 16]);
 
 type DurDecision = { status: 'APPROVED' | 'RETURNED'; note: string | null };
@@ -252,6 +248,9 @@ export class DurComponent implements OnInit, OnDestroy {
   readonly mohuaDecision = signal<{ status: 'APPROVED' | 'RETURNED'; note: string | null } | null>(null);
   /** PMU's return remark; the API sends it only while the form is at 14. */
   readonly returnInfo = signal<{ note: string | null } | null>(null);
+  /** Replacements of each passed file allowed after a return (server's limit, for the messages). */
+  readonly passedReplacementsLimit = signal(0);
+  readonly isReturned = computed(() => DUR_RETURNED_STATUS_IDS.has(this.currentFormStatusId()));
   readonly effectiveDecision = computed(() => durEffectiveDecision(this.currentFormStatusId(), this.stateDecision()));
   /** The State's exemption request for this DUR (display only; the form's status is unchanged). */
   readonly exemptionStatus = signal<DiscretionaryExemptionStatus | null>(null);
@@ -338,18 +337,18 @@ export class DurComponent implements OnInit, OnDestroy {
     return doc.postRejectionAttemptsUsed >= MAX_MANUAL_REVIEW_ATTEMPTS;
   }
 
-  /** Replacements of this PASSED document still allowed. */
-  passedReplacementsLeft(doc: DurDocument): number {
-    return Math.max(MAX_PASSED_REPLACEMENTS - doc.passedReplacementsUsed, 0);
+  /** A passed document that can't be replaced: the form isn't returned, or the limit is used up. */
+  passedReplacementsExhausted(doc: DurDocument): boolean {
+    return doc.status === 'passed' && doc.passedReplacementsLeft === 0;
   }
 
-  /** A passed document on a form that isn't returned, with no replacements left — mirrors the backend's cap. */
-  passedReplacementsExhausted(doc: DurDocument): boolean {
-    return (
-      doc.status === 'passed' &&
-      !DUR_RETURNED_STATUS_IDS.has(this.currentFormStatusId()) &&
-      this.passedReplacementsLeft(doc) === 0
-    );
+  /** Tells the ULB how many times it can still replace this passed file. */
+  replacementNote(doc: DurDocument): string | null {
+    const left = doc.passedReplacementsLeft;
+    if (doc.status !== 'passed' || left === 0 || !this.canUpload()) return null;
+    return left === this.passedReplacementsLimit()
+      ? `You can replace this file up to ${left} times before you submit.`
+      : `You can replace this file ${left} more ${left === 1 ? 'time' : 'times'} before you submit.`;
   }
 
   readonly maxManualReviewAttempts = MAX_MANUAL_REVIEW_ATTEMPTS;
@@ -374,10 +373,10 @@ export class DurComponent implements OnInit, OnDestroy {
     return docs.some((d) => d.status === 'processing' && !this.isProcessingTimedOut(d));
   }
 
-  /** True for a passed document sitting on a returned form — the same condition that
+  /** True for a passed document on a returned form that can still be replaced - the same condition that
    *  makes resolveDocumentActions() offer "Re-upload" instead of "Delete" (see toRuntimeState). */
   needsReupload(doc: DurDocument): boolean {
-    return doc.status === 'passed' && this.effectiveDecision()?.status === 'RETURNED';
+    return doc.status === 'passed' && doc.passedReplacementsLeft > 0 && this.effectiveDecision()?.status === 'RETURNED';
   }
 
   toRuntimeState(doc: DurDocument): DocumentRuntimeState {
@@ -416,17 +415,14 @@ export class DurComponent implements OnInit, OnDestroy {
     if (doc && this.isUploadBlocked(doc) && blockableActions.includes(event.action)) return;
 
     switch (event.action) {
+      // DUR has no separate "clear the file" step — the doc slot always needs a document, so
+      // "delete" means picking a new file that overwrites it in place via confirm-upload.
       case 'upload':
       case 'reupload':
-        if (!this.canUpload()) return;
-        this.triggerUpload(event.docKey as DurDocId);
-        return;
-      // DUR has no separate "clear the file" step — the doc slot always needs a document, so
-      // "delete" means picking a new file that overwrites it in place via confirm-upload. A passed
-      // file is locked (no Delete shown) unless the form was returned, where replacing is free.
       case 'delete':
         if (!this.canUpload()) return;
-        this.triggerUpload(event.docKey as DurDocId);
+        if (doc?.status === 'passed') void this.confirmReplacePassed(doc);
+        else this.triggerUpload(event.docKey as DurDocId);
         return;
       case 'retry':
         if (!this.canUpload()) return;
@@ -519,6 +515,38 @@ export class DurComponent implements OnInit, OnDestroy {
     this.fileInputRef.nativeElement.click();
   }
 
+  /** Replacing a passed file uses up one of a limited number of replacements, so ask before the file picker opens. */
+  private async confirmReplacePassed(doc: DurDocument): Promise<void> {
+    const leftAfter = doc.passedReplacementsLeft - 1;
+    const data: UlbFormsDialogData = {
+      title: 'Replace this file?',
+      icon: { name: 'warning_amber', color: '#e53935' },
+      description:
+        "This file has already passed the checks. The new file will be checked again, and you can't go back to the current one. " +
+        (leftAfter > 0
+          ? `After this, you can replace it ${leftAfter} more ${leftAfter === 1 ? 'time' : 'times'} before you submit.`
+          : 'This is the last time you can replace it. After this, the file is locked.'),
+      buttons: [
+        { label: 'Cancel', result: 'cancel', variant: 'stroked' },
+        { label: 'Replace file', result: 'replace', variant: 'flat', color: 'warn' },
+      ],
+    };
+
+    const result = await firstValueFrom(
+      this.dialog
+        .open<UlbFormsDialogComponent, UlbFormsDialogData, string>(UlbFormsDialogComponent, {
+          data,
+          disableClose: true,
+          width: '500px',
+          maxWidth: '95vw',
+          maxHeight: '90vh',
+          panelClass: ULB_FORMS_DIALOG_PANEL_CLASS,
+        })
+        .afterClosed(),
+    );
+    if (result === 'replace') this.triggerUpload(doc.id);
+  }
+
   async onFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -529,10 +557,13 @@ export class DurComponent implements OnInit, OnDestroy {
     const existingDoc = this.documents().find((d) => d.id === docId);
     if (existingDoc && this.isAwaitingManualReview(existingDoc)) return;
     if (existingDoc && this.isUploadBlocked(existingDoc)) return;
+    // The server keeps a passed file until the new one is saved, so a failed attempt must not hide it.
+    const passedDoc = existingDoc?.status === 'passed' ? existingDoc : null;
 
     const validationMsg = await this.checkFileValidity(file, docId);
     if (validationMsg) {
-      this.setDocError(docId, validationMsg);
+      if (passedDoc) this.utilityService.triggerSnackbar(validationMsg, 'snackbar-danger', { persistent: true });
+      else this.setDocError(docId, validationMsg);
       return;
     }
 
@@ -548,7 +579,7 @@ export class DurComponent implements OnInit, OnDestroy {
               failedUploadsInARow: d.failedUploadsInARow,
               manualReviewRejectionCount: d.manualReviewRejectionCount,
               uploadBlockedUntil: d.uploadBlockedUntil,
-              passedReplacementsUsed: d.passedReplacementsUsed,
+              passedReplacementsLeft: d.passedReplacementsLeft,
             }
           : d,
       ),
@@ -628,8 +659,24 @@ export class DurComponent implements OnInit, OnDestroy {
       this.startPolling();
     } catch (err) {
       console.error('[dur-upload] failed', err);
-      this.setDocError(docId);
+      if (passedDoc) await this.restorePassedDoc(passedDoc, err);
+      else this.setDocError(docId);
     }
+  }
+
+  /** Puts the passed file's card back after a failed replacement, then re-reads the form in case it changed. */
+  private async restorePassedDoc(passedDoc: DurDocument, err: unknown): Promise<void> {
+    this.documents.update((docs) => docs.map((d) => (d.id === passedDoc.id ? passedDoc : d)));
+    // The interceptor already shows API errors, but not a lost connection or a failed S3 upload.
+    if (!(err instanceof HttpErrorResponse)) {
+      const connectionError = (err as { error?: { message?: string } } | null)?.error?.message;
+      this.utilityService.triggerSnackbar(
+        connectionError ?? 'Upload failed. Your earlier file is unchanged.',
+        'snackbar-danger',
+        { persistent: true },
+      );
+    }
+    await this.loadExistingData();
   }
 
   async retryUpload(docId: DurDocId): Promise<void> {
@@ -777,6 +824,7 @@ export class DurComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const docsBefore = this.documents();
     try {
       const result = await firstValueFrom(this.http.get<unknown>(`${API}xvi-fc/dur/by-ulb/${ulbId}/${designYearId}`));
       // `id` is null when no DUR exists yet but the State has filed an exemption request for it.
@@ -787,6 +835,7 @@ export class DurComponent implements OnInit, OnDestroy {
         stateDecision: { status: 'APPROVED' | 'RETURNED'; note: string | null } | null;
         mohuaDecision: { status: 'APPROVED' | 'RETURNED'; note: string | null } | null;
         returnInfo?: { note: string | null } | null;
+        passedReplacementsLimit?: number;
         documents: Array<{
           docId: DurDocId;
           processingStatus: 'NOT_STARTED' | 'PROCESSING' | 'PASSED' | 'FAILED';
@@ -810,7 +859,7 @@ export class DurComponent implements OnInit, OnDestroy {
           failedUploadsInARow?: number;
           manualReviewRejectionCount: number;
           uploadBlockedUntil: string | null;
-          passedReplacementsUsed?: number;
+          passedReplacementsLeft?: number;
         }>;
         exemptionStatus?: DiscretionaryExemptionStatus | null;
         exemptionMohuaRemarks?: string | null;
@@ -826,9 +875,12 @@ export class DurComponent implements OnInit, OnDestroy {
       this.stateDecision.set(status.stateDecision);
       this.mohuaDecision.set(status.mohuaDecision);
       this.returnInfo.set(status.returnInfo ?? null);
+      this.passedReplacementsLimit.set(status.passedReplacementsLimit ?? 0);
 
       this.documents.update((docs) =>
-        docs.map((doc) => {
+        docs.map((doc, i) => {
+          // Still uploading, or changed since this request was sent: the card is newer than the response.
+          if (doc.status === 'uploading' || doc !== docsBefore[i]) return doc;
           const saved = status.documents.find((d) => d.docId === doc.id);
           if (!saved?.currentUpload) return doc;
           const cu = saved.currentUpload;
@@ -838,6 +890,7 @@ export class DurComponent implements OnInit, OnDestroy {
             fileName: cu.file.originalName,
             sizeKb: cu.file.sizeKb,
             fileUrl: cu.file.fileUrl ?? null,
+            localPreviewUrl: cu.uploadId === doc.uploadId ? doc.localPreviewUrl : null,
             versionLabel: cu.versionLabel,
             version: cu.version,
             uploadId: cu.uploadId,
@@ -853,7 +906,7 @@ export class DurComponent implements OnInit, OnDestroy {
             failedUploadsInARow: saved.failedUploadsInARow ?? 0,
             manualReviewRejectionCount: saved.manualReviewRejectionCount ?? 0,
             uploadBlockedUntil: saved.uploadBlockedUntil ? new Date(saved.uploadBlockedUntil) : null,
-            passedReplacementsUsed: saved.passedReplacementsUsed ?? 0,
+            passedReplacementsLeft: saved.passedReplacementsLeft ?? 0,
           };
         }),
       );
@@ -921,7 +974,7 @@ export class DurComponent implements OnInit, OnDestroy {
               failedUploadsInARow?: number;
               manualReviewRejectionCount: number;
               uploadBlockedUntil: string | null;
-              passedReplacementsUsed?: number;
+              passedReplacementsLeft?: number;
             }>;
           }>(result);
           if (!status?.documents) return;
@@ -948,7 +1001,7 @@ export class DurComponent implements OnInit, OnDestroy {
                 (remote.failedUploadsInARow ?? 0) === doc.failedUploadsInARow &&
                 (remote.manualReviewRejectionCount ?? 0) === doc.manualReviewRejectionCount &&
                 newUploadBlockedUntil?.getTime() === doc.uploadBlockedUntil?.getTime() &&
-                (remote.passedReplacementsUsed ?? 0) === doc.passedReplacementsUsed &&
+                (remote.passedReplacementsLeft ?? 0) === doc.passedReplacementsLeft &&
                 remote.manualReviewDecision?.status === doc.manualReviewDecision?.status;
               if (unchanged) return doc;
 
@@ -966,7 +1019,7 @@ export class DurComponent implements OnInit, OnDestroy {
                 failedUploadsInARow: remote.failedUploadsInARow ?? 0,
                 manualReviewRejectionCount: remote.manualReviewRejectionCount ?? 0,
                 uploadBlockedUntil: newUploadBlockedUntil,
-                passedReplacementsUsed: remote.passedReplacementsUsed ?? 0,
+                passedReplacementsLeft: remote.passedReplacementsLeft ?? 0,
               };
             }),
           );

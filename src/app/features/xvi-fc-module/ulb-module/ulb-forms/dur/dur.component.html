@@ -214,10 +214,19 @@
                               @if (passedReplacementsExhausted(doc)) {
                                 <p class="attempts-remaining-note mt-2 mb-0">
                                   <i class="bi bi-lock-fill align-middle" aria-hidden="true"></i>
-                                  This document has passed validation and is locked. Email
-                                  <a href="mailto:{{ manualReviewSupportEmail }}">{{ manualReviewSupportEmail }}</a> if
-                                  it needs to change.
+                                  @if (isReturned()) {
+                                    You have replaced this file {{ passedReplacementsLimit() }} times, which is the
+                                    limit. If the file is correct, submit the form. If it still needs to change, email
+                                    <a href="mailto:{{ manualReviewSupportEmail }}">{{ manualReviewSupportEmail }}</a
+                                    >.
+                                  } @else {
+                                    This document has passed validation and is locked. Email
+                                    <a href="mailto:{{ manualReviewSupportEmail }}">{{ manualReviewSupportEmail }}</a>
+                                    if it needs to change.
+                                  }
                                 </p>
+                              } @else if (replacementNote(doc)) {
+                                <p class="attempts-remaining-note mt-2 mb-0">{{ replacementNote(doc) }}</p>
                               }
                             </div>
                           }

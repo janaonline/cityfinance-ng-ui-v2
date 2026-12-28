@@ -328,6 +328,14 @@ export const NAV_MENU_ITEMS: NavMenuItem[] = [
         apps: ['v2'],
       },
       {
+        id: 'digitization.afs-standardization',
+        order: 24,
+        label: 'AFS Standardization',
+        hostApp: 'v2',
+        path: '/ocr/afs-standardization',
+        apps: ['v2'],
+      },
+      {
         id: 'digitization.afs-xl-files',
         order: 25,
         label: 'AFS Excel Files',
