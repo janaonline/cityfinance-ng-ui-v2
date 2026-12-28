@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, convertToParamMap } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { MenuItem } from '../../shared/components/side-menu';
 import { Login_Logout } from '../../core/util/logout.util';
 import { SIDE_MENU_ITEMS } from './temp';
 import { XvifcModuleService } from './xvi-fc-module.service';
@@ -159,6 +160,62 @@ describe('XvifcModuleService', () => {
       await settle();
       expect(service.isDataSubmissionShell()).toBeFalse();
       expect(getSideMenuSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Report side-menu item', () => {
+    const YEAR = '69de2593f75f68f3bda51421';
+
+    /** Labels and links of every menu item, groups flattened. */
+    function flatten(items: readonly MenuItem[]): MenuItem[] {
+      return items.flatMap((item) => [item, ...flatten(item.items ?? [])]);
+    }
+
+    // The shape of the menus the API sends: an Overview and a Data Hub row (the Report row goes after Data Hub).
+    beforeEach(() => {
+      getSideMenuSpy.and.callFake(({ role, yearId }: { role: string; yearId: string }) =>
+        of({
+          topModel: [
+            { label: 'Overview', routerLink: ['/xvifc', role, yearId, 'overview'] },
+            { label: 'Data Hub', routerLink: ['/xvifc', role, yearId, 'data-hub'] },
+          ],
+          bottomModel: [],
+        }),
+      );
+    });
+
+    async function menuFor(routeRole: string, user: { role: string; stateName?: string }): Promise<MenuItem[]> {
+      mockAuthService.getCurrentUserSnapshot.and.returnValue(user);
+      service.syncContextFromRoute(createRouteSnapshot({ role: routeRole, yearId: YEAR }));
+      TestBed.tick();
+      await Promise.resolve();
+      await Promise.resolve();
+      return flatten(service.sideMenuModel().topModel);
+    }
+
+    const reportItems = (items: MenuItem[]) => items.filter((item) => item.label === 'Report');
+
+    it('adds Report for MoHUA, linking to the MoHUA report route', async () => {
+      const items = await menuFor('MOHUA', { role: 'MoHUA' });
+      expect(items.map((item) => item.label)).toEqual(['Overview', 'Data Hub', 'Report']);
+      expect(reportItems(items)[0].routerLink).toEqual(['/xvifc', 'MOHUA', YEAR, 'report']);
+    });
+
+    it('adds Report for a State user in a Data Hub state', async () => {
+      const items = await menuFor('STATE', { role: 'STATE', stateName: 'Kerala' });
+      expect(items.map((item) => item.label)).toEqual(['Overview', 'Data Hub', 'Report']);
+      expect(reportItems(items)[0].routerLink).toEqual(['/xvifc', 'STATE', YEAR, 'report']);
+    });
+
+    it('leaves Report out for a State user outside the Data Hub states', async () => {
+      const items = await menuFor('STATE', { role: 'STATE', stateName: 'Tripura' });
+      expect(reportItems(items)).toEqual([]);
+    });
+
+    it('leaves Report out for DoE, PMU and ULB users', async () => {
+      expect(reportItems(await menuFor('DOE', { role: 'XVIFC_DOE' }))).toEqual([]);
+      expect(reportItems(await menuFor('MOHUA_PMU', { role: 'MOHUA_PMU' }))).toEqual([]);
+      expect(reportItems(await menuFor('ULB', { role: 'ULB', stateName: 'Kerala' }))).toEqual([]);
     });
   });
 

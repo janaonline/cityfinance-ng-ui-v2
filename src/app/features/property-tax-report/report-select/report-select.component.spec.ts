@@ -160,4 +160,50 @@ describe('ReportSelectComponent', () => {
     key('Escape');
     expect(component.open()).toBeFalse();
   });
+
+  it('the field toggles the list open and closed', () => {
+    create({});
+    component.toggle();
+    expect(component.open()).toBeTrue();
+    component.toggle();
+    expect(component.open()).toBeFalse();
+  });
+
+  it('ArrowUp moves up but not past the first row; Enter opens a closed list; Tab closes it', () => {
+    create({ multiple: true });
+    const key = (k: string) => component.onKeydown(new KeyboardEvent('keydown', { key: k }));
+    key('Enter'); // opens
+    expect(component.open()).toBeTrue();
+    key('ArrowDown');
+    key('ArrowDown');
+    expect(component.activeIndex()).toBe(2);
+    key('ArrowUp');
+    expect(component.activeIndex()).toBe(1);
+    key('ArrowUp');
+    key('ArrowUp');
+    expect(component.activeIndex()).toBe(0);
+    key('Tab');
+    expect(component.open()).toBeFalse();
+  });
+
+  it('Escape on a closed list and Enter with no matching row do nothing', () => {
+    create({});
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    component.onKeydown(escape);
+    expect(escape.defaultPrevented).toBeFalse();
+
+    component.show();
+    component.onSearch('no such state');
+    component.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(emitted).toEqual([]);
+    expect(component.open()).toBeTrue();
+  });
+
+  it('other keys are left alone', () => {
+    create({});
+    const other = new KeyboardEvent('keydown', { key: 'a', cancelable: true });
+    component.onKeydown(other);
+    expect(other.defaultPrevented).toBeFalse();
+    expect(component.open()).toBeFalse();
+  });
 });

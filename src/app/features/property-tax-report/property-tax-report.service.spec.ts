@@ -43,11 +43,11 @@ describe('PropertyTaxReportService', () => {
     expect(await result).toEqual(summary);
   });
 
-  it('asks for one page of a state’s ULBs', () => {
-    void firstValueFrom(service.getUlbs(filters, 'Kerala', 25, 25));
+  it('asks for every ULB of a state (no paging)', () => {
+    void firstValueFrom(service.getUlbs(filters, 'Kerala'));
     const req = http.expectOne(`${base}/ulbs`);
-    expect(req.request.body).toEqual({ ...filters, state: 'Kerala', offset: 25, limit: 25 });
-    req.flush({ success: true, data: { state: 'Kerala', years: [], total: 0, offset: 25, sortYear: null, rows: [] } });
+    expect(req.request.body).toEqual({ ...filters, state: 'Kerala' });
+    req.flush({ success: true, data: { state: 'Kerala', years: [], total: 0, rows: [] } });
   });
 
   it('downloads the Excel for the filters', async () => {
@@ -65,7 +65,7 @@ describe('PropertyTaxReportService', () => {
   it('turns off the global error toast on every call, since the page shows its own errors', () => {
     void firstValueFrom(service.getFilterOptions());
     void firstValueFrom(service.getSummary(filters));
-    void firstValueFrom(service.getUlbs(filters, 'Kerala', 0, 25));
+    void firstValueFrom(service.getUlbs(filters, 'Kerala'));
     void service.download(filters).catch(() => undefined);
     for (const path of ['filter-options', 'summary', 'ulbs', 'download']) {
       const req = http.expectOne(`${base}/${path}`);
@@ -79,5 +79,17 @@ describe('PropertyTaxReportService', () => {
       'Property_Tax_Collection_2026-12-24.xlsx',
     );
     expect(fileNameFromDisposition(null)).toBe('Property_Tax_Collection.xlsx');
+  });
+
+  it('treats a filter-options response without data as empty lists', async () => {
+    const result = firstValueFrom(service.getFilterOptions());
+    http.expectOne(`${base}/filter-options`).flush({ success: true });
+    expect(await result).toEqual({ years: [], states: [] });
+  });
+
+  it('fails the download when the Excel comes back empty', async () => {
+    const result = service.download(filters);
+    http.expectOne(`${base}/download`).flush(null);
+    await expectAsync(result).toBeRejectedWithError('The report came back empty.');
   });
 });
