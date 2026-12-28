@@ -164,6 +164,16 @@ describe('resolveDocumentActions', () => {
       expect(result).toEqual([{ action: 'reupload', label: 'Re-upload', icon: 'bi-upload', disabled: false }]);
     });
 
+    it('shows nothing on a RETURNED passed document once its replacements are used up (DUR)', () => {
+      const doc = baseDoc({
+        hasFile: true,
+        processingStatus: 'PASSED',
+        latestDecision: { status: 'RETURNED' },
+        passedReplacementsExhausted: true,
+      });
+      expect(resolveDocumentActions('ULB', 4, ULB_GATES, doc)).toEqual([]);
+    });
+
     it('shows Delete only for a passed, undecided document', () => {
       const result = resolveDocumentActions('ULB', 2, ULB_GATES, baseDoc({ hasFile: true, processingStatus: 'PASSED' }));
       expect(result).toEqual([{ action: 'delete', label: 'Delete', icon: 'bi-trash', disabled: false }]);

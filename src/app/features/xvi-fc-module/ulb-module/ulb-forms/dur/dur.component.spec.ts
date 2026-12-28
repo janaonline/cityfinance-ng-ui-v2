@@ -1,11 +1,18 @@
-import { LOCKED_BANNER_MESSAGE, durEffectiveDecision } from './dur.component';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
+import { UtilityService } from '../../../../../core/services/utility.service';
+import { FileService } from '../../../../../shared/dynamic-form/components/file/file.service';
+import { DurComponent, LOCKED_BANNER_MESSAGE, durEffectiveDecision } from './dur.component';
 
-// No component test harness exists yet for DurComponent (a large, dependency-heavy component) -
-// this covers just the LOCKED_BANNER_MESSAGE map the dynamic year access exemption fix touched,
-// rather than standing up a full TestBed just for one new entry.
 describe('DurComponent LOCKED_BANNER_MESSAGE', () => {
   it('shows an exemption-specific message for EXEMPTED_ACKNOWLEDGED (12)', () => {
-    expect(LOCKED_BANNER_MESSAGE[12]).toBe('Your ULB has been exempted from this requirement. No submission is needed.');
+    expect(LOCKED_BANNER_MESSAGE[12]).toBe(
+      'Your ULB has been exempted from this requirement. No submission is needed.',
+    );
   });
 
   it('still has the pre-existing messages for the other locked statuses', () => {
@@ -33,5 +40,237 @@ describe('durEffectiveDecision', () => {
 
   it('locks 15 with the MoHUA wording, as 5', () => {
     expect(LOCKED_BANNER_MESSAGE[15]).toBe(LOCKED_BANNER_MESSAGE[5]);
+  });
+});
+
+describe('DurComponent replacing a passed file', () => {
+  const GATES = ['upload', 'reupload', 'retry', 'delete'].map((action) => ({
+    docKey: null,
+    scope: 'document',
+    role: 'ULB',
+    action,
+    statusIds: [1, 2, 4, 6, 14, 16],
+  }));
+  let dialogResult: string;
+  let dialog: { open: jasmine.Spy };
+  let snackbar: jasmine.Spy;
+  let post: jasmine.Spy;
+  let get: jasmine.Spy;
+
+  const savedDoc = (docId: string, left: number, versionLabel = 'v2') => ({
+    docId,
+    processingStatus: 'PASSED',
+    manualReviewDecision: null,
+    passedReplacementsLeft: left,
+    currentUpload: {
+      uploadId: `${docId}-${versionLabel}`,
+      versionLabel,
+      uploadedAt: '2026-12-22T14:17:00.000Z',
+      file: { originalName: `${docId}.pdf`, sizeKb: 268, fileUrl: 'https://files.example.com/x.pdf' },
+      ocrInfo: { validationStatus: 'PASS', failedChecks: [] },
+    },
+  });
+
+  /** Both files passed; the tied file has `left` replacements left and the untied file has none. */
+  async function render(status: number, left: number, tiedVersion = 'v2') {
+    const form = {
+      id: 'dur1',
+      currentFormStatus: status,
+      currentFormStatusLabel: '',
+      stateDecision: { status: status === 4 ? 'RETURNED' : 'APPROVED', note: null },
+      mohuaDecision: null,
+      passedReplacementsLimit: 3,
+      documents: [savedDoc('tiedGrant', left, tiedVersion), savedDoc('untiedGrant', 0)],
+    };
+    get.and.callFake((url: string) =>
+      of({ data: url.includes('action-gates') ? GATES : url.includes('form-config') ? { data: [] } : form }),
+    );
+    const params = convertToParamMap({ yearId: 'y1', entityId: 'u1' });
+    TestBed.configureTestingModule({
+      imports: [DurComponent],
+      providers: [
+        { provide: HttpClient, useValue: { get, post } },
+        { provide: Router, useValue: { navigate: () => undefined } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params }, parent: null } },
+        {
+          provide: AuthPermissionService,
+          useValue: { canUploadDocuments: () => true, canSubmitToStateDma: () => true },
+        },
+        { provide: UtilityService, useValue: { triggerSnackbar: snackbar } },
+        { provide: FileService, useValue: { getSignedUrls: () => of([{ url: 'https://s3.example.com', path: 'k' }]) } },
+      ],
+    }).overrideProvider(MatDialog, { useValue: dialog });
+    const fixture = TestBed.createComponent(DurComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    const card = () => fixture.nativeElement.querySelector('.dur-upload-row') as HTMLElement;
+    const picker = spyOn(fixture.nativeElement.querySelector('input[type=file]') as HTMLInputElement, 'click');
+    return {
+      fixture,
+      component,
+      card,
+      picker,
+      note: () => card().querySelector('.attempts-remaining-note')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
+      reupload: () => card().querySelector<HTMLButtonElement>('.doc-action-btn--reupload'),
+      /** Confirms the popup, then picks `file` for the tied grant. */
+      replaceWith: async (file: File) => {
+        card().querySelector<HTMLButtonElement>('.doc-action-btn--reupload')!.click();
+        await fixture.whenStable();
+        await component.onFileSelected({ target: { files: [file] } } as unknown as Event);
+        fixture.detectChanges();
+      },
+    };
+  }
+
+  const pdf = () => new File(['%PDF-'], 'new.pdf', { type: 'application/pdf' });
+  const passFileCheck = (component: DurComponent) =>
+    spyOn(component as unknown as { checkFileValidity: () => Promise<null> }, 'checkFileValidity').and.resolveTo(null);
+
+  beforeEach(() => {
+    dialogResult = 'replace';
+    dialog = { open: jasmine.createSpy('open').and.callFake(() => ({ afterClosed: () => of(dialogResult) })) };
+    snackbar = jasmine.createSpy('triggerSnackbar');
+    post = jasmine.createSpy('post');
+    get = jasmine.createSpy('get');
+    spyOn(localStorage, 'getItem').and.callFake((key) => (key === 'userData' ? '{"state":"s1","ulb":"u1"}' : null));
+    spyOn(console, 'error');
+  });
+
+  for (const [left, text] of [
+    [3, 'You can replace this file up to 3 times before you submit.'],
+    [2, 'You can replace this file 2 more times before you submit.'],
+    [1, 'You can replace this file 1 more time before you submit.'],
+  ] as const) {
+    it(`shows Re-upload and how many replacements are left: ${left}`, async () => {
+      const page = await render(4, left);
+
+      expect(page.note()).toBe(text);
+      expect(page.reupload()).not.toBeNull();
+      expect(page.card().classList).toContain('dur-upload-row--needs-reupload');
+    });
+  }
+
+  for (const status of [4, 6, 14, 16]) {
+    it(`at ${status}, hides Re-upload and the highlight once the limit is used up`, async () => {
+      const page = await render(status, 0);
+
+      expect(page.note()).toBe(
+        'You have replaced this file 3 times, which is the limit. If the file is correct, submit the form. ' +
+          'If it still needs to change, email 16fc.grant@cityfinance.in.',
+      );
+      expect(page.reupload()).toBeNull();
+      expect(page.card().classList).not.toContain('dur-upload-row--needs-reupload');
+      expect(page.component.allPassed()).toBeTrue();
+    });
+  }
+
+  it('keeps the locked note on a form that is not returned', async () => {
+    const page = await render(2, 0);
+
+    expect(page.note()).toBe(
+      'This document has passed validation and is locked. Email 16fc.grant@cityfinance.in if it needs to change.',
+    );
+    expect(page.reupload()).toBeNull();
+  });
+
+  for (const [left, text] of [
+    [3, 'After this, you can replace it 2 more times before you submit.'],
+    [2, 'After this, you can replace it 1 more time before you submit.'],
+    [1, 'This is the last time you can replace it. After this, the file is locked.'],
+  ] as const) {
+    it(`asks before replacing, with ${left} left`, async () => {
+      const page = await render(4, left);
+      page.reupload()!.click();
+      await page.fixture.whenStable();
+
+      expect(dialog.open.calls.mostRecent().args[1].data.description).toContain(text);
+      expect(page.picker).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('does not open the file picker on Cancel', async () => {
+    dialogResult = 'cancel';
+    const page = await render(4, 3);
+    page.reupload()!.click();
+    await page.fixture.whenStable();
+
+    expect(dialog.open).toHaveBeenCalledTimes(1);
+    expect(page.picker).not.toHaveBeenCalled();
+  });
+
+  it('keeps the passed file when the new file fails the file check', async () => {
+    const page = await render(4, 3);
+    await page.replaceWith(new File(['x'], 'notes.txt', { type: 'text/plain' }));
+
+    expect(snackbar.calls.mostRecent().args[0]).toBe('Please upload a PDF file only.');
+    expect(page.card().textContent).toContain('tiedGrant.pdf');
+    expect(page.component.allPassed()).toBeTrue();
+  });
+
+  it('keeps the passed file when the S3 upload fails', async () => {
+    const page = await render(4, 3);
+    passFileCheck(page.component);
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 500 }));
+    await page.replaceWith(pdf());
+
+    expect(snackbar.calls.mostRecent().args[0]).toBe('Upload failed. Your earlier file is unchanged.');
+    expect(post).not.toHaveBeenCalled();
+    expect(page.card().textContent).toContain('tiedGrant.pdf');
+    expect(page.component.allPassed()).toBeTrue();
+  });
+
+  it('keeps Submit off while the other file is still uploading, when a replacement fails', async () => {
+    const page = await render(4, 3);
+    passFileCheck(page.component);
+    page.component.documents.update((docs) =>
+      docs.map((d) => (d.id === 'untiedGrant' ? { ...d, status: 'uploading' as const } : d)),
+    );
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 500 }));
+    await page.replaceWith(pdf());
+
+    expect(page.component.documents().map((d) => d.status)).toEqual(['passed', 'uploading']);
+    expect(page.component.canConfirmSubmit()).toBeFalse();
+    expect(page.component.hasProcessingDocs()).toBeTrue();
+    expect(page.card().textContent).toContain('tiedGrant.pdf');
+  });
+
+  it('re-reads the form after an API refusal, and leaves the message to the interceptor', async () => {
+    const page = await render(4, 1);
+    passFileCheck(page.component);
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 200 }));
+    // Another tab used the last replacement meanwhile.
+    post.and.callFake(() => {
+      const form = {
+        id: 'dur1',
+        currentFormStatus: 4,
+        stateDecision: { status: 'RETURNED', note: null },
+        mohuaDecision: null,
+        passedReplacementsLimit: 3,
+        documents: [savedDoc('tiedGrant', 0, 'v5'), savedDoc('untiedGrant', 0)],
+      };
+      get.and.returnValue(of({ data: form }));
+      return throwError(() => new HttpErrorResponse({ status: 409 }));
+    });
+    await page.replaceWith(pdf());
+
+    expect(snackbar).not.toHaveBeenCalled();
+    expect(page.card().textContent).toContain('v5');
+    expect(page.reupload()).toBeNull();
+    expect(page.component.allPassed()).toBeTrue();
+  });
+
+  it('shows the connection message when the request never reached the server', async () => {
+    const page = await render(4, 3);
+    passFileCheck(page.component);
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 200 }));
+    // The interceptor turns a lost connection into this plain object and shows nothing itself.
+    post.and.returnValue(throwError(() => ({ error: { message: 'Failed to connect with Server' } })));
+    await page.replaceWith(pdf());
+
+    expect(snackbar.calls.mostRecent().args[0]).toBe('Failed to connect with Server');
+    expect(page.component.allPassed()).toBeTrue();
   });
 });
