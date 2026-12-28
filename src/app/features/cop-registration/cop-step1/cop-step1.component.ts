@@ -6,10 +6,12 @@ import {
   ElementRef,
   WritableSignal,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -262,14 +264,15 @@ export class CopStep1Component {
       const before = this.followUp();
       this.qualification.set(q);
       const now = this.followUp();
-      this.toggleRequired(c.icaiMembershipNo, q === CHARTERED_ACCOUNTANT, [Validators.required, regexOn(/^\d{6}$/)]);
+      this.toggleRequired('icaiMembershipNo', q === CHARTERED_ACCOUNTANT, [Validators.required, regexOn(/^\d{6}$/)]);
       if (before !== now) {
         // A different question starts empty (an education answer is not a designation).
         c.qualificationDetail.setValue('', { emitEvent: false });
-        this.toggleRequired(c.qualificationDetail, !!now, [
+        this.clearServerError('qualificationDetail');
+        this.toggleRequired('qualificationDetail', !!now, [
           trimmedText(L.qualificationDetail.min, L.qualificationDetail.max),
         ]);
-        this.toggleRequired(c.institution, now === 'EDUCATION', [trimmedText(L.institution.min, L.institution.max)]);
+        this.toggleRequired('institution', now === 'EDUCATION', [trimmedText(L.institution.min, L.institution.max)]);
       }
     });
 
@@ -277,7 +280,7 @@ export class CopStep1Component {
     c.expertise.valueChanges.pipe(takeUntilDestroyed()).subscribe((areas) => {
       const other = areas.includes(this.options().otherArea);
       if (other !== !!c.expertiseOther.validator) {
-        this.toggleRequired(c.expertiseOther, other, [trimmedText(L.areasOther.min, L.areasOther.max)]);
+        this.toggleRequired('expertiseOther', other, [trimmedText(L.areasOther.min, L.areasOther.max)]);
       }
     });
 
@@ -318,10 +321,26 @@ export class CopStep1Component {
         this.incomplete.set(false);
       });
     }
-    for (const key of ['city', 'displayConsent', 'storeConsent'] as const) {
+    // Any error the API gave for an answer goes away as soon as that answer changes, so a corrected answer
+    // never stays blocked by an old message.
+    for (const key of FIELDS) {
       (c[key] as AbstractControl).valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.clearServerError(key));
     }
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.refreshAttention());
+
+    // A tick always refers to the consent wording on screen: when new wording arrives (after the API refused
+    // an outdated version), both boxes are emptied again, even if they were ticked while the old wording showed.
+    let shownVersion: string | null = null;
+    effect(() => {
+      const version = this.options().consent.version;
+      if (shownVersion !== null && version !== shownVersion) {
+        untracked(() => {
+          this.form.patchValue({ displayConsent: false, storeConsent: false });
+          this.setServerError('displayConsent', 'The consent wording has changed. Read it and agree again.');
+        });
+      }
+      shownVersion = version;
+    });
 
     this.destroyRef.onDestroy(() => Object.values(this.resendTimers).forEach((t) => t?.unsubscribe()));
   }
@@ -363,12 +382,19 @@ export class CopStep1Component {
     this.form.controls.mobile.setValue(digits.slice(0, 10));
   }
 
-  private toggleRequired(ctrl: FormControl<string>, applies: boolean, validators: ValidatorFn[]): void {
+  private toggleRequired(
+    key: 'icaiMembershipNo' | 'qualificationDetail' | 'institution' | 'expertiseOther',
+    applies: boolean,
+    validators: ValidatorFn[],
+  ): void {
+    const ctrl = this.form.controls[key];
     if (applies) {
       ctrl.setValidators(validators);
     } else {
       ctrl.clearValidators();
       ctrl.setValue('', { emitEvent: false });
+      // A question that no longer applies cannot keep an error from the API.
+      this.clearServerError(key);
     }
     ctrl.updateValueAndValidity({ emitEvent: false });
   }
@@ -392,7 +418,17 @@ export class CopStep1Component {
 
   // ─── OTP ─────────────────────────────────────────────────────────────────────
 
+  /**
+   * Whether an OTP may be sent now: the same rule as the Send / Resend buttons, also applied to Enter. Not
+   * while one is being sent or checked, not during the resend wait, and not once the contact is verified.
+   */
+  canSendOtp(channel: CopChannel): boolean {
+    const s = this.otp[channel]();
+    return s.status === 'idle' || (s.status === 'sent' && s.resendIn === 0);
+  }
+
   sendOtp(channel: CopChannel): void {
+    if (!this.canSendOtp(channel)) return;
     const ctrl = this.form.controls[channel];
     ctrl.markAsTouched();
     if (ctrl.invalid) return;

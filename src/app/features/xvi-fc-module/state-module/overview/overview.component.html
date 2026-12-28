@@ -13,7 +13,9 @@
     [initialSelectedGrantId]="'basic'"
     [isLoading]="isLoading"
     [selectedYear]="selectedYear"
-  />
+  >
+    <app-mohua-advisory-card overviewAfterName />
+  </app-overview-card>
 
   @if (isLoading) {
     <section class="yearwise-card mt-4">

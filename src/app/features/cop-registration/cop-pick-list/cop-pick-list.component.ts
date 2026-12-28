@@ -23,6 +23,8 @@ let nextId = 0;
         [placeholder]="'Search ' + noun()"
         [attr.aria-label]="'Search ' + noun()"
         [attr.aria-controls]="id + '-list'"
+        [attr.aria-invalid]="invalid() ? 'true' : null"
+        [attr.aria-describedby]="describedBy() || null"
         [value]="query()"
         (input)="query.set($any($event.target).value)"
         (keydown.enter)="$event.preventDefault()"
@@ -34,6 +36,7 @@ let nextId = 0;
         [id]="id + '-list'"
         [attr.aria-labelledby]="labelledBy() || null"
         [attr.aria-describedby]="describedBy() || null"
+        [attr.aria-invalid]="invalid() ? 'true' : null"
       >
         @if (loading()) {
           <div class="cop-pick-empty">Loading…</div>

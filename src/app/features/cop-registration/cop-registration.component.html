@@ -45,11 +45,18 @@
             <p class="mb-3">{{ optionsError() }}</p>
             <button mat-flat-button type="button" class="cop-btn-primary" (click)="loadOptions()">Try again</button>
           </div>
-        } @else if (!options() || openingLink()) {
-          <p class="text-muted mb-0" role="status">
-            {{ openingLink() ? 'Opening your profile…' : 'Loading the form…' }}
-          </p>
+        } @else if (!options()) {
+          <p class="text-muted mb-0" role="status">Loading the form…</p>
         } @else {
+          <!-- Checking a link keeps the screen below (and any answers in it) until the check has an answer. -->
+          @if (openingLink()) {
+            <p class="text-muted" role="status">Opening your profile…</p>
+          } @else if (lookupError()) {
+            <div class="cop-load-error mb-3" role="alert">
+              <p class="mb-3">{{ lookupError() }}</p>
+              <button mat-flat-button type="button" class="cop-btn-primary" (click)="retryLink()">Try again</button>
+            </div>
+          }
           @switch (screen()) {
             @case ('step1') {
               <app-cop-step1
@@ -67,7 +74,13 @@
                 <p><b>Step 2: Complete your profile.</b> Do you want to do this now or later?</p>
                 <p>MoHUA reviews your profile only after you complete it.</p>
                 <div class="cop-choice">
-                  <button mat-flat-button type="button" class="cop-btn-primary" (click)="continueNow()">
+                  <button
+                    mat-flat-button
+                    type="button"
+                    class="cop-btn-primary"
+                    [disabled]="sendingLink()"
+                    (click)="continueNow()"
+                  >
                     Do this now
                   </button>
                   <button
@@ -96,13 +109,16 @@
             }
 
             @case ('step2') {
-              <app-cop-step2
-                [options]="options()!"
-                [token]="profileToken()"
-                [holder]="holder()"
-                (saved)="onSaved($event)"
-                (linkFailed)="onLinkFailed($event)"
-              />
+              <!-- One form per link: another link (another applicant) gets a fresh, empty Step 2. -->
+              @for (token of [profileToken()]; track token) {
+                <app-cop-step2
+                  [options]="options()!"
+                  [token]="token"
+                  [holder]="holder()"
+                  (saved)="onSaved($event)"
+                  (linkFailed)="onLinkFailed($event)"
+                />
+              }
             }
 
             @case ('done') {

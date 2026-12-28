@@ -11,7 +11,7 @@
   </legend>
 
   @if (!required()) {
-    <button type="button" class="cop-remove" (click)="remove.emit()">
+    <button type="button" class="cop-remove" [disabled]="locked()" (click)="remove.emit()">
       <mat-icon aria-hidden="true">close</mat-icon> Remove {{ title() }}
     </button>
   }
@@ -27,11 +27,11 @@
         [selected]="f.controls.stateIds.value"
         [invalid]="!!err.stateIds"
         [labelledBy]="idBase() + '-st-label'"
-        [describedBy]="idBase() + '-st-hint'"
+        [describedBy]="idBase() + '-st-hint' + (err.stateIds ? ' ' + idBase() + '-st-err' : '')"
         (selectedChange)="setList('stateIds', $event)"
       />
       @if (err.stateIds) {
-        <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.stateIds }}</p>
+        <p class="cop-error small fw-semibold mt-1 mb-0" [id]="idBase() + '-st-err'">{{ err.stateIds }}</p>
       }
     </div>
   } @else {
@@ -43,6 +43,8 @@
           [value]="f.controls.stateIds.value.length ? f.controls.stateIds.value[0] : ''"
           (valueChange)="onSingleState($event)"
           [required]="required()"
+          [errorStateMatcher]="stateMatcher"
+          [aria-describedby]="err.stateIds ? idBase() + '-st-err' : ''"
         >
           <mat-option value="">Select</mat-option>
           @for (s of states(); track s._id) {
@@ -52,7 +54,7 @@
         <mat-hint>Choose one.</mat-hint>
       </mat-form-field>
       @if (err.stateIds) {
-        <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.stateIds }}</p>
+        <p class="cop-error small fw-semibold mt-1 mb-0" [id]="idBase() + '-st-err'">{{ err.stateIds }}</p>
       }
     </div>
   }
@@ -73,11 +75,16 @@
       [selected]="f.controls.ulbIds.value"
       [invalid]="!!err.ulbIds"
       [labelledBy]="idBase() + '-ulb-label'"
-      [describedBy]="idBase() + '-ulb-hint'"
+      [describedBy]="idBase() + '-ulb-hint' + (ulbsError() || err.ulbIds ? ' ' + idBase() + '-ulb-err' : '')"
       (selectedChange)="setList('ulbIds', $event)"
     />
-    @if (ulbsError() || err.ulbIds) {
-      <p class="cop-error small fw-semibold mt-1 mb-0">{{ ulbsError() || err.ulbIds }}</p>
+    @if (ulbsError()) {
+      <p class="cop-error small fw-semibold mt-1 mb-0" [id]="idBase() + '-ulb-err'">
+        {{ ulbsError() }}
+        <button type="button" class="cop-link-btn cop-retry" (click)="retryUlbs()">Retry</button>
+      </p>
+    } @else if (err.ulbIds) {
+      <p class="cop-error small fw-semibold mt-1 mb-0" [id]="idBase() + '-ulb-err'">{{ err.ulbIds }}</p>
     }
   </div>
 
@@ -90,7 +97,13 @@
       }
     </span>
     <p class="cop-hint">Select all that apply.</p>
-    <div class="cop-checks" role="group" [attr.aria-labelledby]="idBase() + '-area-label'">
+    <div
+      class="cop-checks"
+      role="group"
+      [attr.aria-labelledby]="idBase() + '-area-label'"
+      [attr.aria-invalid]="err.areas ? 'true' : null"
+      [attr.aria-describedby]="err.areas ? idBase() + '-area-err' : null"
+    >
       @for (area of areaOptions(); track area) {
         <mat-checkbox color="primary" [checked]="isAreaChecked(area)" (change)="toggleArea(area, $event.checked)">{{
           area
@@ -109,11 +122,15 @@
           [formControl]="f.controls.areasOther"
           [maxlength]="limits.areasOther.max"
           aria-label="Please specify the other area"
+          [errorStateMatcher]="otherMatcher"
+          [aria-describedby]="err.areasOther ? idBase() + '-area-err' : ''"
         />
       </mat-form-field>
     }
     @if (err.areas || err.areasOther) {
-      <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.areas || err.areasOther }}</p>
+      <p class="cop-error small fw-semibold mt-1 mb-0" [id]="idBase() + '-area-err'">
+        {{ err.areas || err.areasOther }}
+      </p>
     }
   </div>
 
@@ -128,11 +145,13 @@
         [formControl]="f.controls.description"
         [maxlength]="limits.workDescription.max"
         [required]="required()"
+        [errorStateMatcher]="descMatcher"
+        [aria-describedby]="err.description ? idBase() + '-desc-err' : ''"
       ></textarea>
       <mat-hint align="end">{{ descriptionLength() }} / {{ limits.workDescription.max }}</mat-hint>
     </mat-form-field>
     @if (err.description) {
-      <p class="cop-error small fw-semibold mt-1 mb-0">{{ err.description }}</p>
+      <p class="cop-error small fw-semibold mt-1 mb-0" [id]="idBase() + '-desc-err'">{{ err.description }}</p>
     }
   </div>
 </fieldset>

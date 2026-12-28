@@ -7,11 +7,12 @@ import {
 import { AmountDisplayModeService } from '../../../../core/services/amount-display-mode.service';
 import { OverviewService } from './overview-card.service';
 import { DisbursementColumn, DisbursementRow } from './overview-card.models';
+import { MohuaAdvisoryCardComponent } from './mohua-advisory-card/mohua-advisory-card.component';
 
 @Component({
   selector: 'app-overview',
   standalone: true,
-  imports: [OverviewCardComponent],
+  imports: [OverviewCardComponent, MohuaAdvisoryCardComponent],
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.scss',
 })

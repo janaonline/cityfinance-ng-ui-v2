@@ -40,6 +40,10 @@
   .field-hint {
     margin-top: -0.75rem;
     line-height: 1.45;
+
+    &--after-error {
+      margin-top: 0.25rem;
+    }
   }
 
   // Flatten Material's outlined text fields to a plain, simply-bordered box — no field here
@@ -93,6 +97,40 @@
 
   strong {
     color: var(--color-primary, #075b61);
+  }
+}
+
+/* The bank details the ULB types when its IFSC is not in the bank list (TS-1537). */
+.manual-bank {
+  background: #fffaf0;
+  border: 1px solid #f0b94d;
+}
+
+.manual-bank__title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7a5200;
+}
+
+.manual-bank__notice,
+.manual-bank__hint {
+  color: #7a5200;
+
+  .bi {
+    color: #c98a00;
+  }
+}
+
+// Two bank-detail fields a line from md up, one on a phone.
+.manual-bank__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 1.5rem;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -172,13 +210,14 @@
   border: 1px solid #dbe4ea;
 }
 
-// PFMS agency details | Bank account, in paired rows (TS-1442). One column on a phone, in DOM order: the agency
-// block, then the bank block. From md up, each cell is placed on its own row (--pfms-row) so the columns stay level.
-.pfms-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  column-gap: 2rem;
+// PFMS agency details, then Bank account, one section under the other (TS-1442, TS-1537). Each section lays its fields
+// two a line from md up and one on a phone; the IFSC takes a line of its own so its lookup result sits under it.
+.pfms-section {
   margin-bottom: 0.5rem;
+
+  & + & {
+    margin-top: 0.75rem;
+  }
 
   &__heading {
     display: flex;
@@ -198,8 +237,10 @@
     }
   }
 
-  &__heading--end {
-    margin-top: 0.75rem;
+  &__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 2rem;
   }
 
   &__cell {
@@ -207,27 +248,17 @@
   }
 
   @media (min-width: 768px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    &__heading--start {
-      grid-column: 1;
-      grid-row: 1;
+    &__fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    &__heading--end {
-      grid-column: 2;
-      grid-row: 1;
-      margin-top: 0;
-    }
+    &__cell--line {
+      grid-column: 1 / -1;
 
-    &__cell--start {
-      grid-column: 1;
-      grid-row: var(--pfms-row);
-    }
-
-    &__cell--end {
-      grid-column: 2;
-      grid-row: var(--pfms-row);
+      // The IFSC input keeps a half-line width; its lookup result spans the line.
+      > app-dynamic-form {
+        max-width: calc(50% - 1rem);
+      }
     }
   }
 }

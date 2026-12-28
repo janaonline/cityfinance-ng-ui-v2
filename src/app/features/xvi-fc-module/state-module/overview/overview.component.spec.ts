@@ -22,4 +22,23 @@ describe('OverviewComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('shows the MoHUA advisory under the State name once the overview has loaded', () => {
+    const advisory = () => (fixture.nativeElement as HTMLElement).querySelector('app-mohua-advisory-card');
+
+    component.isLoading = true;
+    fixture.detectChanges();
+    expect(advisory()).toBeNull();
+
+    component.isLoading = false;
+    component.stateOverviewData = {
+      name: 'Test State',
+      financialYear: 'FY 2026-27',
+      totalAllocation: 1000,
+      totalAllocationNote: 'For 10 ULBs',
+      grantSections: [],
+    };
+    fixture.detectChanges();
+    expect(advisory()?.previousElementSibling?.textContent).toContain('Test State');
+  });
 });
