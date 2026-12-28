@@ -90,7 +90,9 @@
               data-cy="claim-letter-ulb-picker-row"
             >
               <td class="ps-3 small">
-                <span class="d-block">{{ option.ulbName }}</span>
+                <span class="d-block"
+                  >{{ option.ulbName }}<app-term-expiry-hint [expiry]="option.expiryNotes?.[0]" mode="icon"
+                /></span>
                 @for (badge of exemptionBadges(option.exemptionNotes); track badge.status) {
                   <span
                     class="badge rounded px-1 small me-1"

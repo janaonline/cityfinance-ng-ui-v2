@@ -30,6 +30,17 @@
         </select>
       </div>
     </form>
+    @if (expiry(); as termView) {
+      <app-term-expiry-cutoff
+        class="d-block mt-2"
+        [view]="termView"
+        [count]="termView.flaggedCount"
+        [flaggedOnly]="flaggedOnly()"
+        [disabled]="isLoading()"
+        (cutoffChange)="onCutoffChange($event)"
+        (flaggedOnlyChange)="onFlaggedOnlyChange($event)"
+      />
+    }
   </div>
 
   <!-- Table -->
@@ -50,6 +61,7 @@
           <col class="eulb-col-status" />
           <col class="eulb-col-date" />
           <col class="eulb-col-date" />
+          <col class="eulb-col-term" />
           <col class="eulb-col-remarks" />
           <col class="eulb-col-validation" />
           @if (canEditRows) {
@@ -64,6 +76,7 @@
             <th class="text-nowrap small fw-semibold">Elected Body Status</th>
             <th class="small fw-semibold">Date on which the elected body is in place</th>
             <th class="text-nowrap small fw-semibold">Date of Expiry</th>
+            <th class="small fw-semibold">Elected Body Term</th>
             <th class="text-nowrap small fw-semibold">Remarks</th>
             <th class="text-nowrap small fw-semibold">Status</th>
             @if (canEditRows) {
@@ -141,6 +154,13 @@
                   editControlExtraClass="eulb-edit-control"
                   editFieldDataAttribute="data-eulb-edit-field"
                 ></td>
+                <td class="small">
+                  @if (row.expiry) {
+                    <app-term-expiry-hint [expiry]="row.expiry" />
+                  } @else {
+                    -
+                  }
+                </td>
                 @let remarksCtrl = getEditFormControl('remarks');
                 <td
                   app-eulb-editable-field-cell
@@ -247,6 +267,13 @@
                   [showInvalidCellClass]="true"
                   (editRequested)="startEditAtField(row, $event)"
                 ></td>
+                <td class="small">
+                  @if (row.expiry) {
+                    <app-term-expiry-hint [expiry]="row.expiry" />
+                  } @else {
+                    -
+                  }
+                </td>
                 <td
                   app-eulb-editable-field-cell
                   class="small"

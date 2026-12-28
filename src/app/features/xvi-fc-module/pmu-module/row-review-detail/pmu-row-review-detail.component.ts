@@ -2,8 +2,9 @@ import { formatDate } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
 import { FormControl, FormGroup } from '@angular/forms';
-import { Subject, Subscription, debounceTime, distinctUntilChanged, filter } from 'rxjs';
+import { Subject, Subscription, filter } from 'rxjs';
 import { DynamicFormComponent } from '../../../../shared/dynamic-form/dynamic-form.component';
 import { DynamicFormService } from '../../../../shared/dynamic-form/dynamic-form.service';
 import { UtilityService } from '../../../../core/services/utility.service';
@@ -35,7 +36,21 @@ import {
   pmuStatusBadgeClass,
   pmuStatusLabel,
 } from '../pmu-review.config';
-import { PmuFormReviewData, PmuRow } from '../pmu-review.models';
+import { PmuFormReviewData, PmuRow, PmuRowSortField, PmuRowsExpiry } from '../pmu-review.models';
+import { TermExpiryCutoffComponent } from '../../shared/term-expiry/term-expiry-cutoff.component';
+import { TermExpiryHintComponent } from '../../shared/term-expiry/term-expiry-hint.component';
+import {
+  TermExpiryReturnDialogComponent,
+  TermExpiryReturnDialogData,
+} from '../../shared/term-expiry/term-expiry-return-dialog.component';
+import { defaultTermReturnRemark, formatTermDay } from '../../shared/term-expiry/term-expiry.models';
+import {
+  EMPTY_PMU_ROWS_FILTER,
+  PmuRowsFilter,
+  PmuRowsFilterBarComponent,
+  PmuRowsFilterValue,
+} from '../rows-toolbar/pmu-rows-filter-bar.component';
+import { PmuRowsPagerComponent } from '../rows-toolbar/pmu-rows-pager.component';
 import { PmuRowReviewService } from '../pmu-row-review.service';
 import {
   buildPmuUndoConfirm,
@@ -62,11 +77,13 @@ function rowStatusBucket(rowStatus: number | null): RowStatusBucket {
   switch (rowStatus) {
     case FORM_STATUS.UNDER_REVIEW_BY_PMU:
       return 'Pending Review';
+    case FORM_STATUS.UNDER_REVIEW_BY_SO:
     case FORM_STATUS.UNDER_REVIEW_BY_MOHUA:
-    case FORM_STATUS.RETURNED_BY_MOHUA:
     case FORM_STATUS.SUBMISSION_ACKNOWLEDGED_BY_MOHUA:
       return 'Approved';
     case FORM_STATUS.RETURNED_BY_PMU:
+    case FORM_STATUS.RETURNED_BY_SO:
+    case FORM_STATUS.RETURNED_BY_MOHUA:
       return 'Returned';
     case FORM_STATUS.ACTION_REQUIRED:
       return 'Needs Update';
@@ -76,6 +93,27 @@ function rowStatusBucket(rowStatus: number | null): RowStatusBucket {
       return 'Not Submitted';
   }
 }
+
+/** The Review status filter: codes per bucket, as the API's `rowStatus` list. */
+const ROW_STATUS_FILTER = {
+  key: 'rowStatus',
+  label: 'Review Status',
+  options: [
+    { value: String(FORM_STATUS.UNDER_REVIEW_BY_PMU), label: 'Pending Review' },
+    {
+      value: [
+        FORM_STATUS.UNDER_REVIEW_BY_SO,
+        FORM_STATUS.UNDER_REVIEW_BY_MOHUA,
+        FORM_STATUS.SUBMISSION_ACKNOWLEDGED_BY_MOHUA,
+      ].join(','),
+      label: 'Approved',
+    },
+    {
+      value: [FORM_STATUS.RETURNED_BY_PMU, FORM_STATUS.RETURNED_BY_SO, FORM_STATUS.RETURNED_BY_MOHUA].join(','),
+      label: 'Returned',
+    },
+  ],
+};
 
 const ROW_STATUS_BADGE_CLASS: Record<RowStatusBucket, string> = {
   'Pending Review': 'bg-warning-subtle text-warning-emphasis',
@@ -104,6 +142,10 @@ const ROW_STATUS_BADGE_CLASS: Record<RowStatusBucket, string> = {
     AmountDisplayToggleComponent,
     TruncatedTextComponent,
     EulbStatusSummaryComponent,
+    PmuRowsFilterBarComponent,
+    PmuRowsPagerComponent,
+    TermExpiryCutoffComponent,
+    TermExpiryHintComponent,
   ],
   templateUrl: './pmu-row-review-detail.component.html',
   styleUrl: './pmu-row-review-detail.component.scss',
@@ -118,6 +160,7 @@ export class PmuRowReviewDetailComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly visibilityService = inject(DynamicFormVisibilityService);
   private readonly amountDisplay = inject(AmountDisplayModeService);
+  private readonly dialog = inject(MatDialog);
   /** Must be resolved in this field-initializer injection context — see themedDialogConfig's own doc. */
   private readonly dialogConfig = themedDialogConfig();
   /** Emitted right before each `bindVisibility()` rebuild — see the form-level detail component's
@@ -145,14 +188,14 @@ export class PmuRowReviewDetailComponent {
   /** Gates the 4 Elected-Body-only columns (Status, the 2 dates, Remarks). */
   readonly showElectedBodyColumns = hasElectedBodyColumns(this.form);
   /** Loading/empty-state row's `colspan` — ULB Name + Census Code + Status, plus the
-   *  3 money columns and/or the Eligibility column and/or the 4 Elected Body columns when shown. */
+   *  3 money columns and/or the Eligibility column and/or the 5 Elected Body columns when shown. */
   readonly colSpan = computed(
     () =>
       3 +
       (this.showMoneyColumns ? 2 : 0) +
       (this.showAllocationColumn() ? 1 : 0) +
       (this.showEligibility ? 1 : 0) +
-      (this.showElectedBodyColumns ? 4 : 0),
+      (this.showElectedBodyColumns ? 5 : 0),
   );
 
   readonly formatAmount = (value: number | null | undefined) => this.amountDisplay.format(value, 'inr');
@@ -218,7 +261,9 @@ export class PmuRowReviewDetailComponent {
   readonly undoLabel = computed(() =>
     this.review()?.currentFormStatus === FORM_STATUS.RETURNED_BY_PMU ? 'Undo return' : 'Undo approval',
   );
-  readonly isBusy = computed(() => this.isApproving() || this.isRejecting() || this.isUndoing());
+  readonly isBusy = computed(
+    () => this.isApproving() || this.isRejecting() || this.isUndoing() || this.isReturningFlagged(),
+  );
 
   // ─── Rows ────────────────────────────────────────────────────────────────
 
@@ -232,24 +277,71 @@ export class PmuRowReviewDetailComponent {
   readonly total = signal(0);
   readonly limit = ROWS_PAGE_SIZE;
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.total() / this.limit)));
-  readonly hasPrev = computed(() => this.page() > 1);
-  readonly hasNext = computed(() => this.page() < this.totalPages());
-  readonly startIndex = computed(() => (this.total() === 0 ? 0 : (this.page() - 1) * this.limit + 1));
-  readonly endIndex = computed(() => Math.min((this.page() - 1) * this.limit + this.rows().length, this.total()));
 
-  /** Raw input value (updates every keystroke, for display) vs. the debounced value actually sent
-   *  to the server — mirrors `request-exemption-list.component.ts`'s own search pattern. */
-  readonly searchInputValue = signal('');
-  private currentSearch = '';
-  private readonly searchInput$ = new Subject<string>();
+  /** What the filter bar last sent; kept here, not in the URL, whose query params are the worklist's own. */
+  private filterValue: PmuRowsFilterValue = EMPTY_PMU_ROWS_FILTER;
 
-  /** Tracks the in-flight rows request so a search/status/sort/page change or mutation reload that
+  /** FC Unspent filters on eligibility, Elected Body on the formjson's statuses (sent with the review). */
+  readonly rowFilters = computed<PmuRowsFilter[]>(() => {
+    if (this.showEligibility) {
+      return [
+        {
+          key: 'eligibility',
+          label: 'Eligibility',
+          options: [
+            { value: 'true', label: 'Eligible' },
+            { value: 'false', label: 'Not Eligible' },
+          ],
+        },
+        ROW_STATUS_FILTER,
+      ];
+    }
+    if (this.showElectedBodyColumns) {
+      const statuses = this.review()?.electedBodyStatusOptions ?? [];
+      return [
+        {
+          key: 'electedBodyStatus',
+          label: 'Elected Body Status',
+          options: statuses.map((status) => ({ value: status, label: status })),
+        },
+        ROW_STATUS_FILTER,
+      ];
+    }
+    return [ROW_STATUS_FILTER];
+  });
+
+  /** Tracks the in-flight rows request so a filter/sort/page change or mutation reload that
    *  arrives before the previous one resolves can cancel it — otherwise an older response can
    *  overwrite newer rows/total. Mirrors `dur.component.ts`'s/
    *  `upload-documents.component.ts`'s own `pollingSub` pattern. */
   private rowsSub: Subscription | null = null;
 
   readonly sort = signal<Sort | null>(null);
+
+  // ─── Elected Body term expiry ────────────────────────────────────────────
+
+  /** The cutoff and its counts, from the last rows response (Elected Body only). */
+  readonly expiry = signal<PmuRowsExpiry | null>(null);
+  /** The picked cutoff; null means the formjson's default. */
+  private readonly cutoff = signal<string | null>(null);
+  readonly flaggedOnly = signal(false);
+  readonly isReturningFlagged = signal(false);
+  /** PMU reviewer on a form still under PMU review (not MoHUA's read-only view). */
+  readonly canReviewRows = computed(() => !this.viewOnly && (this.review()?.permissions.canReviewRows ?? false));
+  readonly canReturnFlagged = computed(() => this.canReviewRows() && (this.expiry()?.flaggedPendingCount ?? 0) > 0);
+  readonly returnFlaggedLabel = computed(() => {
+    const n = this.expiry()?.flaggedPendingCount ?? 0;
+    return `Return ${n} ${n === 1 ? 'row' : 'rows'}`;
+  });
+
+  /** Some rows returned, some still pending: whole-form approve is refused, so approve the rest instead. */
+  readonly pendingCount = computed(() => this.review()?.rowSummary?.updatePending ?? 0);
+  readonly approveOthers = computed(() => (this.review()?.rowSummary?.rejected ?? 0) > 0 && this.pendingCount() > 0);
+  readonly approveLabel = computed(() =>
+    this.approveOthers()
+      ? `Approve the other ${this.pendingCount()} row${this.pendingCount() === 1 ? '' : 's'}`
+      : 'Approve Form',
+  );
 
   /** Whole-dataset row count, independent of the current search (a separate backend
    *  query from `total()`, which reflects the *filtered* set) — `0` means this
@@ -259,13 +351,6 @@ export class PmuRowReviewDetailComponent {
 
   constructor() {
     this.loadReview();
-
-    this.searchInput$
-      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => {
-        this.currentSearch = value;
-        this.loadRows(1);
-      });
   }
 
   private loadReview(): void {
@@ -298,13 +383,15 @@ export class PmuRowReviewDetailComponent {
       });
   }
 
-  /** The single fetch path — called on init, on debounced search, on `goToPage()`, and after a
+  /** The single fetch path — called on init, on a filter or sort change, on `goToPage()`, and after a
    *  mutation (reloading the same page). Never fetches more than one page at a time. */
   private loadRows(page: number): void {
     const yearId = this.moduleService.yearId();
     if (!yearId) return;
 
     const sort = this.sort();
+    const { search, filters } = this.filterValue;
+    const eligibility = filters['eligibility'];
 
     this.isLoadingRows.set(true);
     this.rowsSub?.unsubscribe();
@@ -312,8 +399,14 @@ export class PmuRowReviewDetailComponent {
       .getRows(this.formOption, this.stateId, yearId, {
         page,
         limit: this.limit,
-        search: this.currentSearch || undefined,
-        sortBy: sort?.direction ? (sort.active as 'ulbName' | 'rowStatus') : undefined,
+        search: search || undefined,
+        eligibility: eligibility ? eligibility === 'true' : undefined,
+        electedBodyStatus: filters['electedBodyStatus'] || undefined,
+        rowStatus: filters['rowStatus'] || undefined,
+        // Term expiry is Elected Body's alone; FC Unspent's endpoint refuses these.
+        expiryBefore: this.showElectedBodyColumns ? (this.cutoff() ?? undefined) : undefined,
+        flaggedOnly: this.showElectedBodyColumns && this.flaggedOnly() ? true : undefined,
+        sortBy: sort?.direction ? (sort.active as PmuRowSortField) : undefined,
         sortDir: sort?.direction ? sort.direction : undefined,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -329,6 +422,7 @@ export class PmuRowReviewDetailComponent {
           this.rows.set(res.rows);
           this.page.set(res.page);
           this.total.set(res.total);
+          this.expiry.set(res.expiry);
         },
         error: () => {
           this.isLoadingRows.set(false);
@@ -417,10 +511,77 @@ export class PmuRowReviewDetailComponent {
     return row.eligibility ? 'Eligible' : 'Not Eligible';
   }
 
-  onSearchInput(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    this.searchInputValue.set(value);
-    this.searchInput$.next(value);
+  onFiltersChanged(value: PmuRowsFilterValue): void {
+    this.filterValue = value;
+    this.loadRows(1);
+  }
+
+  /** Reset clears the sort too, back to the original row order. */
+  onFiltersReset(): void {
+    this.filterValue = EMPTY_PMU_ROWS_FILTER;
+    this.sort.set(null);
+    this.cutoff.set(null);
+    this.flaggedOnly.set(false);
+    this.loadRows(1);
+  }
+
+  onCutoffChange(day: string): void {
+    this.cutoff.set(day);
+    this.loadRows(1);
+  }
+
+  onFlaggedOnlyChange(only: boolean): void {
+    this.flaggedOnly.set(only);
+    this.loadRows(1);
+  }
+
+  /** Returns every flagged row still awaiting PMU (whole form, whatever the search), with one remark. The rest stay
+   *  pending; PMU then approves them, and the form goes back to the State for the returned ones. */
+  onReturnFlagged(): void {
+    const view = this.expiry();
+    const yearId = this.moduleService.yearId();
+    if (!view || !yearId || !this.canReturnFlagged() || this.isBusy()) return;
+    const count = view.flaggedPendingCount;
+    const noun = count === 1 ? 'row' : 'rows';
+
+    this.dialog
+      .open<TermExpiryReturnDialogComponent, TermExpiryReturnDialogData, string>(TermExpiryReturnDialogComponent, {
+        ...this.dialogConfig,
+        width: '560px',
+        maxWidth: '95vw',
+        data: {
+          title: `Return ${count} ${noun}`,
+          message: `Rows awaiting review whose term ends before ${formatTermDay(view.cutoff)} go back to the State with this remark. The other rows stay pending for you to approve.`,
+          remark: defaultTermReturnRemark(view),
+          confirmLabel: `Return ${count} ${noun}`,
+          minLength: 1,
+        },
+      })
+      .afterClosed()
+      .pipe(
+        filter((remark): remark is string => !!remark),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((remark) => this.runReturnFlagged(yearId, view.cutoff, remark));
+  }
+
+  private runReturnFlagged(yearId: string, cutoff: string, remark: string): void {
+    this.mutationError.set(null);
+    this.isReturningFlagged.set(true);
+    this.reviewService
+      .returnRows(this.formOption, this.stateId, yearId, { expiryBefore: cutoff }, remark)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          const n = res.updatedRowCount;
+          this.utilityService.triggerSnackbar(`${n} row${n === 1 ? '' : 's'} returned.`);
+          this.reloadAfterMutation(() => this.isReturningFlagged.set(false));
+        },
+        error: (err: unknown) => {
+          this.isReturningFlagged.set(false);
+          this.applyMutationError(err, 'Unable to return the rows. Please try again.');
+        },
+      });
   }
 
   /** `sort.direction === ''` is Material's native 3rd-click state (back to unsorted) — clears back
@@ -440,6 +601,11 @@ export class PmuRowReviewDetailComponent {
     const yearId = this.moduleService.yearId();
     if (!yearId) return;
 
+    if (this.approveOthers()) {
+      this.approveRemainingRows(yearId);
+      return;
+    }
+
     this.mutationError.set(null);
     this.isApproving.set(true);
     this.reviewService
@@ -454,6 +620,30 @@ export class PmuRowReviewDetailComponent {
         error: (err: unknown) => {
           this.isApproving.set(false);
           this.applyMutationError(err, 'Unable to approve the form. Please try again.');
+        },
+      });
+  }
+
+  /** Approves every row still pending; with returned rows, the form then goes back to the State (and the State is
+   *  emailed) for those. */
+  private approveRemainingRows(yearId: string): void {
+    this.mutationError.set(null);
+    this.isApproving.set(true);
+    this.reviewService
+      .approveRows(this.formOption, this.stateId, yearId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.utilityService.triggerSnackbar(
+            res.currentFormStatus === FORM_STATUS.RETURNED_BY_PMU
+              ? 'Rows approved. The form is back with the State for the returned rows.'
+              : 'Rows approved.',
+          );
+          this.reloadAfterMutation(() => this.isApproving.set(false));
+        },
+        error: (err: unknown) => {
+          this.isApproving.set(false);
+          this.applyMutationError(err, 'Unable to approve the rows. Please try again.');
         },
       });
   }

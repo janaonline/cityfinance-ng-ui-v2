@@ -37,6 +37,13 @@ import { BackButtonComponent } from '../../../shared/back-navigation/back-button
 import { rememberPlace } from '../../../shared/back-navigation/back-navigation.service';
 import { NearEndDirective } from '../../../shared/near-end/near-end.directive';
 import { readEligibilityReturn } from '../../eligibility-return.util';
+import { TermExpiryCutoffComponent } from '../../../shared/term-expiry/term-expiry-cutoff.component';
+import { TermExpiryHintComponent } from '../../../shared/term-expiry/term-expiry-hint.component';
+import {
+  TermExpiryReturnDialogComponent,
+  TermExpiryReturnDialogData,
+} from '../../../shared/term-expiry/term-expiry-return-dialog.component';
+import { defaultTermReturnRemark, formatTermDay } from '../../../shared/term-expiry/term-expiry.models';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { MohuaStateDetailService } from '../../state-detail/mohua-state-detail.service';
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
@@ -92,9 +99,14 @@ function hasRowPicks(decision: ClaimLetterSoDecision | null | undefined): boolea
 }
 
 const FORM_STATUS_UNDER_REVIEW_BY_SO = 15;
+/** Elected Body: the row form a flagged term returns. */
+const ELECTED_BODY_FORM_ID = 23;
+/** The API's minimum for an SO remark. */
+const SO_REMARK_MIN_LENGTH = 10;
 const APPROVE_ERROR = 'Could not approve the claim letter. Please try again.';
 const RETURN_ERROR = 'Could not return the claim letter. Please try again.';
 const DECIDE_ERROR = 'Could not save the decision for this ULB. Please try again.';
+const BULK_DECIDE_ERROR = 'Could not mark the ULBs for return. Please try again.';
 const LOAD_ERROR = 'Could not load this claim letter. Please try again.';
 const ULBS_LOAD_ERROR = 'Could not load the ULBs. Please try again.';
 const ULBS_PER_LOAD = 50;
@@ -189,6 +201,8 @@ type UlbRequest = { rows: number } | 'next';
     RevealDirective,
     CountUpDirective,
     ExemptionRequestCardComponent,
+    TermExpiryCutoffComponent,
+    TermExpiryHintComponent,
   ],
   templateUrl: './claim-letter-detail.component.html',
   styleUrl: './claim-letter-detail.component.scss',
@@ -335,6 +349,12 @@ export class ClaimLetterDetailComponent implements OnInit {
     const ulbs = this.ulbs();
     return !!ulbs && ulbs.items.length < ulbs.pagination.total && !this.ulbsLoading() && !this.moreUlbsFailed();
   });
+  /** Elected Body term cutoff picked by the SO; null means the formjson's default. */
+  readonly cutoff = signal<string | null>(null);
+  readonly flaggedOnly = signal(false);
+  readonly markingFlagged = signal(false);
+  /** The cutoff in use and which of the letter's ULBs it flags. */
+  readonly termView = computed(() => this.ulbs()?.expiry ?? null);
 
   /** Only MoHUA acts, and only on a letter still under SO review; returned and acknowledged ones are read-only. */
   /** The SO's marks show to everyone who can open the page while the letter is under SO review; PMU reads them. */
@@ -361,7 +381,12 @@ export class ClaimLetterDetailComponent implements OnInit {
   /** ULBs marked for return in the whole letter, loaded here or not: Approve is blocked while any is. */
   readonly returnedUlbCount = computed(() => this.letter()?.returnedUlbCount ?? 0);
   readonly busy = computed(
-    () => this.approving() || this.returning() || this.decidingUlbId() !== null || this.decidingFormId() !== null,
+    () =>
+      this.approving() ||
+      this.returning() ||
+      this.decidingUlbId() !== null ||
+      this.decidingFormId() !== null ||
+      this.markingFlagged(),
   );
   /** Why the letter's Approve is off while marks block it; empty when nothing does. */
   readonly approveBlockedReason = computed(() =>
@@ -669,6 +694,78 @@ export class ClaimLetterDetailComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef));
   }
 
+  onCutoffChange(day: string): void {
+    this.cutoff.set(day);
+    this.restartUlbs();
+  }
+
+  onFlaggedOnlyChange(only: boolean): void {
+    this.flaggedOnly.set(only);
+    this.restartUlbs();
+  }
+
+  /** A new term filter changes which ULBs match, so the list starts again at its top, as after a search. */
+  private restartUlbs(): void {
+    this.ulbsTop()?.nativeElement.scrollIntoView({ block: 'nearest' });
+    this.ulbRequest$.next({ rows: ULBS_PER_LOAD });
+  }
+
+  /** Marks every flagged ULB for return in one call, Elected Body picked, with one remark. ULBs eligible via exemption
+   *  or already marked are skipped (named in the message) for a one-by-one decision. */
+  markFlaggedForReturn(): void {
+    const view = this.termView();
+    if (!view || !view.flaggedCount || !this.canReview() || this.busy()) return;
+    const n = view.flaggedCount;
+    this.dialog
+      .open<TermExpiryReturnDialogComponent, TermExpiryReturnDialogData, string>(TermExpiryReturnDialogComponent, {
+        width: '560px',
+        maxWidth: '95vw',
+        data: {
+          title: `Mark ${ulbCountText(n)} for return`,
+          message: `Each ULB whose Elected Body term ends before ${formatTermDay(view.cutoff)} is marked for return with its Elected Body row. Nothing moves until you return the claim letter.`,
+          remark: defaultTermReturnRemark(view),
+          confirmLabel: 'Mark for return',
+          minLength: SO_REMARK_MIN_LENGTH,
+        },
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((remark) => {
+        if (remark) this.submitFlaggedMarks(view.flaggedUlbIds, remark);
+      });
+  }
+
+  private submitFlaggedMarks(ulbIds: string[], remark: string): void {
+    this.markingFlagged.set(true);
+    this.service
+      .decideUlbs(this.claimLetterId, { ulbIds, rowFormIds: [ELECTED_BODY_FORM_ID], remark })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.markingFlagged.set(false);
+          const skipped = result.skipped.length
+            ? ` ${ulbCountText(result.skipped.length)} left for you to decide: ${result.skipped.map((s) => s.name).join(', ')}.`
+            : '';
+          this.utilityService.triggerSnackbar(
+            `${ulbCountText(result.markedUlbIds.length)} marked for return.${skipped}`,
+            'snackbar-success',
+            { persistent: !!skipped },
+          );
+          // The letter's counts and every page's marks change: reload both.
+          this.load();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.markingFlagged.set(false);
+          const message = err.error?.message;
+          this.utilityService.triggerSnackbar(
+            typeof message === 'string' ? message : BULK_DECIDE_ERROR,
+            'snackbar-danger',
+          );
+          if (err.status === 409) this.load();
+        },
+      });
+  }
+
   onSearch(term: string): void {
     this.search$.next(term.trim());
   }
@@ -722,6 +819,13 @@ export class ClaimLetterDetailComponent implements OnInit {
   }
 
   private ulbPage(page: number, limit: number): Observable<ClaimLetterUlbs> {
-    return this.service.getClaimLetterUlbs(this.claimLetterId, { search: this.search(), page, limit });
+    return this.service.getClaimLetterUlbs(this.claimLetterId, {
+      search: this.search(),
+      page,
+      limit,
+      // Only once picked, so the plain list asks for no more than it did.
+      ...(this.cutoff() ? { expiryBefore: this.cutoff() } : {}),
+      ...(this.flaggedOnly() ? { flaggedOnly: true } : {}),
+    });
   }
 }

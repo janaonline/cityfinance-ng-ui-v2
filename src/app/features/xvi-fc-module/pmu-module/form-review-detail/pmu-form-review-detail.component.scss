@@ -80,3 +80,8 @@
     cursor: not-allowed;
   }
 }
+
+// Sortable amount headers stay right-aligned (the sort header lays out with flex).
+:host ::ng-deep th.sort-end .mat-sort-header-container {
+  justify-content: flex-end;
+}
