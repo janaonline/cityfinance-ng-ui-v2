@@ -5,6 +5,7 @@ import { environment } from '../../../../../environments/environment';
 import { ApiEnvelope, unwrapNullableResponse, unwrapResponse } from '../api-response.util';
 import {
   CLAIMS_INSTALLMENT,
+  ClaimLetterBulkDecision,
   ClaimLetterDetail,
   ClaimLetterSoDecision,
   ClaimLetterUlbs,
@@ -38,12 +39,14 @@ export class ClaimsSubmissionService {
 
   getClaimLetterUlbs(
     claimLetterId: string,
-    query: { search?: string; page?: number; limit?: number },
+    query: { search?: string; page?: number; limit?: number; expiryBefore?: string | null; flaggedOnly?: boolean },
   ): Observable<ClaimLetterUlbs> {
     let params = new HttpParams();
     if (query.search) params = params.set('search', query.search);
     if (query.page) params = params.set('page', query.page);
     if (query.limit) params = params.set('limit', query.limit);
+    if (query.expiryBefore) params = params.set('expiryBefore', query.expiryBefore);
+    if (query.flaggedOnly) params = params.set('flaggedOnly', 'true');
     return this.get<ClaimLetterUlbs>(`letter/${claimLetterId}/ulbs`, params);
   }
 
@@ -96,6 +99,19 @@ export class ClaimsSubmissionService {
         // Clearing a mark (PENDING) answers `data: null`, which is a success, not an empty envelope.
         .pipe(map((response) => unwrapNullableResponse(response)))
     );
+  }
+
+  /** One return mark on several ULBs (e.g. every flagged Elected Body term); ULBs eligible via exemption or already
+   *  marked come back in `skipped`. */
+  decideUlbs(
+    claimLetterId: string,
+    body: { ulbIds: string[]; rowFormIds?: number[]; ulbFormIds?: number[]; remark: string },
+  ): Observable<ClaimLetterBulkDecision> {
+    return this.http
+      .put<
+        ApiEnvelope<ClaimLetterBulkDecision> | ClaimLetterBulkDecision
+      >(`${this.baseUrl}letter/${claimLetterId}/ulbs/decision`, body)
+      .pipe(map((response) => unwrapResponse(response)));
   }
 
   private get<T>(path: string, params?: HttpParams): Observable<T> {

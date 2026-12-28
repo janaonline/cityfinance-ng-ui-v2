@@ -19,6 +19,7 @@ import { AmountDisplayModeService } from '../../../../../../core/services/amount
 import { CLAIM_LETTER_MAX_ULBS, ClaimLetterInstallment, ClaimLetterUlbOption } from '../../claim-letter.models';
 import { ClaimLetterService } from '../../claim-letter.service';
 import { formatClaimLetterBatchLabel, humanizeToken, inAnotherLetterText } from '../../claim-letter.utils';
+import { TermExpiryHintComponent } from '../../../../shared/term-expiry/term-expiry-hint.component';
 
 export type ClaimLetterEligibilityFilter = 'ALL' | 'ELIGIBLE' | 'INELIGIBLE' | 'IN_OTHER_BATCH';
 
@@ -68,7 +69,14 @@ function matchesSearch(option: ClaimLetterUlbOption, lowerTerm: string): boolean
  *  load and cannot be unticked (TS-1516): a claim letter takes all of them, and confirming adds them all. */
 @Component({
   selector: 'app-claim-letter-ulb-picker-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule, MatButtonModule, MatButtonToggleModule, MatTooltipModule],
+  imports: [
+    ReactiveFormsModule,
+    MatDialogModule,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatTooltipModule,
+    TermExpiryHintComponent,
+  ],
   templateUrl: './claim-letter-ulb-picker-dialog.component.html',
   styleUrl: './claim-letter-ulb-picker-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

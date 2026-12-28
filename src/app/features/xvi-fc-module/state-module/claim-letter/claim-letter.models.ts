@@ -31,6 +31,15 @@ export interface ClaimLetterExemptionNote {
   status: 'UNDER_REVIEW' | 'REJECTED';
 }
 
+/** An Elected Body term that has ended (the ULB can't be claimed) or ends soon (it still can). */
+export interface ClaimLetterExpiryNote {
+  label: string;
+  state: 'ENDED' | 'FLAGGED';
+  /** YYYY-MM-DD; null when the end date is missing. */
+  expiresOn: string | null;
+  daysLeft: number | null;
+}
+
 /** The other batch a ULB is locked in; null only when the backend could not read that batch. */
 /** The letter a ULB is locked in; `batchNumber` and `statusLabel` are null only when it could not be read. */
 export interface ClaimLetterClaimedBatch {
@@ -155,6 +164,7 @@ export interface ClaimLetterUlbOption {
   /** The reason in words, for no allocation or failing forms; null for other codes (the code is humanized). */
   ineligibleReasonDetail: string | null;
   exemptionNotes?: ClaimLetterExemptionNote[];
+  expiryNotes?: ClaimLetterExpiryNote[];
   /** Set when the ULB is in another batch (then `eligible` is false); shown instead of "Ineligible". */
   claimedInBatch: ClaimLetterClaimedBatch | null;
 }
@@ -192,6 +202,7 @@ export interface ClaimLetterUlbRow {
   /** Why the row can't be claimed, in words; null when eligible or when the State gate fails. */
   ineligibleReason?: string | null;
   exemptionNotes?: ClaimLetterExemptionNote[];
+  expiryNotes?: ClaimLetterExpiryNote[];
 }
 
 export interface ClaimLetterUlbRowsQuery {

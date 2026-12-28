@@ -229,6 +229,43 @@ describe('UlbEligibilityComponent', () => {
     expect(cells).toEqual(['₹ 12.12 Lakh', '₹ 5 Lakh (Exempted)', 'Nil']);
   });
 
+  it('tints an Elected Body term ending soon, keeps an ended one red, and gives the date on hover', () => {
+    service.getUlbEligibility.and.returnValue(
+      of(
+        page({
+          items: [
+            row({
+              cells: ['Yes', 'Constituted'],
+              flags: [null, 'FLAGGED'],
+              details: [null, 'Elected body term ends in 4 days (26 Dec 2026)'],
+            }),
+            row({
+              slNo: 2,
+              ulbId: 'u2',
+              name: 'Etah',
+              cells: ['Yes', 'Expired'],
+              eligible: false,
+              failedConditions: ['ELECTED_BODY'],
+              flags: [null, 'ENDED'],
+              details: [null, 'Elected body term ended on 20 Dec 2026'],
+            }),
+          ],
+        }),
+      ),
+    );
+    const host = create();
+    const [soon, ended] = Array.from(host.querySelectorAll('tbody tr')).map((r) => r.querySelectorAll('td.ue-cond')[1]);
+    expect(soon.classList).toContain('ue-cell--term-soon');
+    expect(soon.classList).not.toContain('ue-cell--failed');
+    expect(text(soon)).toContain('Elected body term ends in 4 days (26 Dec 2026)');
+    expect(ended.classList).toContain('ue-cell--failed');
+    expect(ended.classList).not.toContain('ue-cell--term-soon');
+    expect(
+      fixture.componentInstance.cellTooltip(row({ details: [null, 'Elected body term ended on 20 Dec 2026'] }), 1),
+    ).toBe('Elected body term ended on 20 Dec 2026');
+    expect(fixture.componentInstance.cellTooltip(row({}), 1)).toBe('');
+  });
+
   it('picks a filter from its menu, shows it on the pill and goes back to page 1', () => {
     const host = create();
     const batchPill = Array.from(host.querySelectorAll<HTMLButtonElement>('.ue-pill')).find((b) =>

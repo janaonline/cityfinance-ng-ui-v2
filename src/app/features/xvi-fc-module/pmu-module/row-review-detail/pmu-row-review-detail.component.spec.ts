@@ -1,11 +1,12 @@
 import { HttpClientTestingModule } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
-import { PmuFormReviewData, PmuRow } from '../pmu-review.models';
+import { PmuFormReviewData, PmuRow, PmuRowsQuery } from '../pmu-review.models';
 import { PmuRowReviewService } from '../pmu-row-review.service';
 import { PmuRowReviewDetailComponent } from './pmu-row-review-detail.component';
 
@@ -105,7 +106,7 @@ describe('PmuRowReviewDetailComponent — PMU review vs MoHUA view-only', () => 
       expect(text(fixture)).not.toContain('Approve Selected');
       expect(text(fixture)).not.toContain('Reject Selected');
       expect(fixture.nativeElement.querySelectorAll('input[type="checkbox"]').length).toBe(0);
-      expect(fixture.componentInstance.colSpan()).toBe(3 + 4); // ULB name + census code + status, plus the 4 elected-body columns
+      expect(fixture.componentInstance.colSpan()).toBe(3 + 5); // ULB name + census code + status, plus the 5 elected-body columns
     });
 
     it('keeps the "then approve or reject" wording and the PMU breadcrumb', () => {
@@ -127,7 +128,7 @@ describe('PmuRowReviewDetailComponent — PMU review vs MoHUA view-only', () => 
       expect(text(fixture)).not.toContain('Approve Form');
       expect(text(fixture)).not.toContain('Return Form');
       expect(fixture.nativeElement.querySelectorAll('input[type="checkbox"]').length).toBe(0);
-      expect(fixture.componentInstance.colSpan()).toBe(3 + 4);
+      expect(fixture.componentInstance.colSpan()).toBe(3 + 5);
     });
 
     it('still shows the form and its rows', () => {
@@ -147,5 +148,257 @@ describe('PmuRowReviewDetailComponent — PMU review vs MoHUA view-only', () => 
         { label: 'Elected Body Status' },
       ]);
     });
+  });
+});
+
+describe('PmuRowReviewDetailComponent — row search, filters and sorting', () => {
+  let getRows: jasmine.Spy;
+
+  const createFor = (form: 'ELECTED_BODY' | 'FC_UNSPENT', extra: Partial<PmuFormReviewData> = {}) => {
+    getRows = jasmine.createSpy('getRows').and.returnValue(of({ rows: rows(true), page: 1, limit: 25, total: 1 }));
+    TestBed.configureTestingModule({
+      imports: [PmuRowReviewDetailComponent, HttpClientTestingModule],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        { provide: XvifcModuleService, useValue: { yearId: () => 'year-1' } },
+        { provide: UtilityService, useValue: { triggerSnackbar: () => undefined } },
+        { provide: PmuRowReviewService, useValue: { getReview: () => of(review(true, extra)), getRows } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { data: { form }, paramMap: convertToParamMap({ stateId: 'state-1' }), queryParams: {} },
+            paramMap: of(convertToParamMap({ stateId: 'state-1' })),
+            parent: null,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PmuRowReviewDetailComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const lastQuery = () => getRows.calls.mostRecent().args[3] as PmuRowsQuery;
+
+  it('offers FC Unspent an Eligibility filter and sends eligibility=false for Not Eligible', () => {
+    const fixture = createFor('FC_UNSPENT');
+    expect(fixture.componentInstance.rowFilters().map((f) => f.label)).toEqual(['Eligibility', 'Review Status']);
+
+    fixture.componentInstance.onFiltersChanged({ search: '', filters: { eligibility: 'false' } });
+
+    expect(lastQuery()).toEqual(
+      jasmine.objectContaining({ page: 1, eligibility: false, electedBodyStatus: undefined }),
+    );
+  });
+
+  it('offers Elected Body the statuses the review sends, and filters on the one picked', () => {
+    const statuses = ['Constituted', 'Not Constituted', '6th Schedule'];
+    const fixture = createFor('ELECTED_BODY', { electedBodyStatusOptions: statuses });
+    const [filter] = fixture.componentInstance.rowFilters();
+    expect(filter.label).toBe('Elected Body Status');
+    expect(filter.options.map((o) => o.value)).toEqual(statuses);
+
+    fixture.componentInstance.onFiltersChanged({ search: 'kek', filters: { electedBodyStatus: 'Not Constituted' } });
+
+    expect(lastQuery()).toEqual(
+      jasmine.objectContaining({
+        page: 1,
+        search: 'kek',
+        electedBodyStatus: 'Not Constituted',
+        eligibility: undefined,
+      }),
+    );
+  });
+
+  it('sorts on the server by the clicked column; reset drops the filters and the sort', () => {
+    const fixture = createFor('ELECTED_BODY');
+    fixture.componentInstance.onSortChange({ active: 'dateOfExpiry', direction: 'desc' });
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ page: 1, sortBy: 'dateOfExpiry', sortDir: 'desc' }));
+
+    fixture.componentInstance.onFiltersChanged({ search: 'x', filters: { electedBodyStatus: 'Constituted' } });
+    fixture.componentInstance.onFiltersReset();
+
+    expect(fixture.componentInstance.sort()).toBeNull();
+    expect(lastQuery()).toEqual(
+      jasmine.objectContaining({
+        search: undefined,
+        electedBodyStatus: undefined,
+        sortBy: undefined,
+        sortDir: undefined,
+      }),
+    );
+  });
+
+  it('makes every Elected Body column sortable except Elected Body Term and Remarks', () => {
+    const host: HTMLElement = createFor('ELECTED_BODY').nativeElement;
+    const label = (th: Element) => (th.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const sortable = Array.from(host.querySelectorAll('th[mat-sort-header]')).map(label);
+    const plain = Array.from(host.querySelectorAll('th:not([mat-sort-header])')).map(label);
+
+    expect(sortable).toEqual([
+      'ULB Name',
+      'Census Code',
+      'Elected Body Status',
+      'Date on which the elected body is in place',
+      'Date of Expiry',
+      'Status',
+    ]);
+    expect(plain).toEqual(['Elected Body Term', 'Remarks']);
+  });
+
+  it('makes the FC Unspent amounts and Eligibility sortable', () => {
+    const host: HTMLElement = createFor('FC_UNSPENT').nativeElement;
+    const keys = Array.from(host.querySelectorAll('th[mat-sort-header]')).map((th) =>
+      th.getAttribute('mat-sort-header'),
+    );
+    expect(keys).toEqual([
+      'ulbName',
+      'censusCode',
+      'unspentAmount',
+      'previousFcUnspentBalance',
+      'eligibility',
+      'rowStatus',
+    ]);
+  });
+
+  it('shows the filter bar and the "Showing" line', () => {
+    const host: HTMLElement = createFor('ELECTED_BODY').nativeElement;
+    expect(host.querySelector('app-pmu-rows-filter-bar')).not.toBeNull();
+    expect(host.textContent).toContain('Showing 1–1 of 1 rows');
+  });
+});
+
+describe('PmuRowReviewDetailComponent — Elected Body term expiry', () => {
+  const expiry = {
+    today: '2026-12-22',
+    cutoff: '2026-12-29',
+    defaultCutoff: '2026-12-29',
+    flagWithin: '1w',
+    filterWindows: ['1w', '1m'],
+    blocksEnded: true,
+    flaggedCount: 3,
+    flaggedPendingCount: 2,
+  };
+  let getRows: jasmine.Spy;
+  let returnRows: jasmine.Spy;
+  let approveRows: jasmine.Spy;
+  let approveForm: jasmine.Spy;
+  let dialogResult: string | undefined;
+
+  const createFor = (form: 'ELECTED_BODY' | 'FC_UNSPENT', extra: Partial<PmuFormReviewData> = {}) => {
+    const flaggedRow: PmuRow = {
+      ...rows(true)[0],
+      dateOfExpiry: '2026-12-26',
+      expiry: { state: 'FLAGGED', expiresOn: '2026-12-26', daysLeft: 4 },
+    };
+    getRows = jasmine
+      .createSpy('getRows')
+      .and.returnValue(
+        of({ rows: [flaggedRow], page: 1, limit: 25, total: 1, expiry: form === 'ELECTED_BODY' ? expiry : null }),
+      );
+    returnRows = jasmine
+      .createSpy('returnRows')
+      .and.returnValue(
+        of({ updatedRowCount: 2, currentFormStatus: 13, currentFormStatusLabel: 'Under Review by PMU' }),
+      );
+    approveRows = jasmine
+      .createSpy('approveRows')
+      .and.returnValue(of({ updatedRowCount: 8, currentFormStatus: 14, currentFormStatusLabel: 'Returned by PMU' }));
+    approveForm = jasmine.createSpy('approveForm').and.returnValue(of({}));
+    dialogResult = 'Elected body term ends before 29 Dec 2026. Update with the latest election details.';
+    TestBed.configureTestingModule({
+      imports: [PmuRowReviewDetailComponent, HttpClientTestingModule],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        { provide: XvifcModuleService, useValue: { yearId: () => 'year-1' } },
+        { provide: UtilityService, useValue: { triggerSnackbar: () => undefined } },
+        {
+          provide: PmuRowReviewService,
+          useValue: { getReview: () => of(review(true, extra)), getRows, returnRows, approveRows, approveForm },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { data: { form }, paramMap: convertToParamMap({ stateId: 'state-1' }), queryParams: {} },
+            paramMap: of(convertToParamMap({ stateId: 'state-1' })),
+            parent: null,
+          },
+        },
+      ],
+    });
+    TestBed.overrideProvider(MatDialog, { useValue: { open: () => ({ afterClosed: () => of(dialogResult) }) } });
+    const fixture = TestBed.createComponent(PmuRowReviewDetailComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const el = (fixture: ComponentFixture<PmuRowReviewDetailComponent>) => fixture.nativeElement as HTMLElement;
+  const lastQuery = () => getRows.calls.mostRecent().args[3] as PmuRowsQuery;
+
+  it('shows the cutoff line, the chip on the date, and "Return 2 rows" for the pending flagged rows', () => {
+    const fixture = createFor('ELECTED_BODY');
+    expect(el(fixture).querySelector('[data-cy="term-expiry-line"]')?.textContent).toContain(
+      '3 rows have a term ending before 29 Dec 2026 (1 week from today).',
+    );
+    expect(el(fixture).querySelector('[data-cy="term-expiry-chip"]')?.textContent?.trim()).toBe('Ends in 4 days');
+    expect(el(fixture).querySelector('[data-cy="pmu-return-flagged"]')?.textContent?.trim()).toBe('Return 2 rows');
+  });
+
+  it('sends the picked cutoff and "only these" for Elected Body, never for FC Unspent', () => {
+    const fixture = createFor('ELECTED_BODY');
+    fixture.componentInstance.onCutoffChange('2027-01-22');
+    fixture.componentInstance.onFlaggedOnlyChange(true);
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ page: 1, expiryBefore: '2027-01-22', flaggedOnly: true }));
+
+    TestBed.resetTestingModule();
+    const unspent = createFor('FC_UNSPENT');
+    unspent.componentInstance.onCutoffChange('2027-01-22');
+    expect(lastQuery().expiryBefore).toBeUndefined();
+    expect(lastQuery().flaggedOnly).toBeUndefined();
+    expect(el(unspent).querySelector('[data-cy="term-expiry-cutoff"]')).toBeNull();
+  });
+
+  it('returns only the flagged pending rows at the cutoff in use, with the remark from the dialog', () => {
+    const fixture = createFor('ELECTED_BODY');
+    (el(fixture).querySelector('[data-cy="pmu-return-flagged"]') as HTMLButtonElement).click();
+    expect(returnRows).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ value: 'ELECTED_BODY' }),
+      'state-1',
+      'year-1',
+      { expiryBefore: '2026-12-29' },
+      'Elected body term ends before 29 Dec 2026. Update with the latest election details.',
+    );
+  });
+
+  it('does nothing when the dialog is cancelled', () => {
+    const fixture = createFor('ELECTED_BODY');
+    dialogResult = undefined;
+    fixture.componentInstance.onReturnFlagged();
+    expect(returnRows).not.toHaveBeenCalled();
+  });
+
+  it('with rows returned and rows pending, approve becomes "Approve the other N rows" and approves only those', () => {
+    const fixture = createFor('ELECTED_BODY', {
+      rowSummary: { total: 10, active: 0, updatePending: 8, rejected: 2, needsUpdate: 0 },
+    });
+    expect(fixture.componentInstance.approveLabel()).toBe('Approve the other 8 rows');
+
+    fixture.componentInstance.onApprove();
+    expect(approveRows).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ value: 'ELECTED_BODY' }),
+      'state-1',
+      'year-1',
+    );
+    expect(approveForm).not.toHaveBeenCalled();
+  });
+
+  it('keeps the whole-form approve when nothing is returned', () => {
+    const fixture = createFor('ELECTED_BODY');
+    expect(fixture.componentInstance.approveLabel()).toBe('Approve Form');
+    fixture.componentInstance.onApprove();
+    expect(approveForm).toHaveBeenCalled();
+    expect(approveRows).not.toHaveBeenCalled();
   });
 });

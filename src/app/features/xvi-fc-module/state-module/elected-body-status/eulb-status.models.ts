@@ -1,6 +1,7 @@
 import { UploadedFileMetadata } from '../../../../shared/dynamic-form/components/file/file-metadata.types';
 import { ConditionalFieldConfig } from '../../dynamic-form-visibility.service';
 import { FormActor } from '../../shared/form-progress/form-progress.component';
+import type { TermExpiry, TermExpiryView } from '../../shared/term-expiry/term-expiry.models';
 
 export type SubmitType = 'saveAsDraft' | 'finalSubmit';
 
@@ -134,6 +135,8 @@ export interface EulbRow {
    *  (`canStateEditRow`): once PMU approves a row (`UNDER_REVIEW_BY_MOHUA`+), it renders read-only
    *  here even while the rest of the form stays editable (mixed-approval deadlock fix). */
   rowStatus: number | null;
+  /** Set when the term has ended or ends before the cutoff (computed, never stored). */
+  expiry?: TermExpiry | null;
 }
 
 export interface EulbRowsQuery {
@@ -141,6 +144,15 @@ export interface EulbRowsQuery {
   limit?: number;
   search?: string;
   validationStatus?: EulbRowValidationStatus | '';
+  /** Flag terms ending before this day (YYYY-MM-DD); default from the formjson. */
+  expiryBefore?: string | null;
+  /** Only the flagged rows. */
+  flaggedOnly?: boolean;
+}
+
+/** The cutoff in use and how many rows it flags (whole dataset). */
+export interface EulbRowsExpiry extends TermExpiryView {
+  flaggedCount: number;
 }
 
 export interface EulbRowsApiResponse {
@@ -149,6 +161,7 @@ export interface EulbRowsApiResponse {
     total: number;
     page: number;
     limit: number;
+    expiry?: EulbRowsExpiry;
   };
 }
 

@@ -106,6 +106,7 @@ export function copyReturnedLetterUlbs(
         differencePercentage: computeClaimDifferencePercentage(allocationAmount, claimAmount),
         eligible: true,
         exemptionNotes: option.exemptionNotes,
+        expiryNotes: option.expiryNotes,
       });
     }
   }

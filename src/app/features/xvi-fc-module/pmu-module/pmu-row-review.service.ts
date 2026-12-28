@@ -5,11 +5,14 @@ import { environment } from '../../../../environments/environment';
 import { PmuFormOption } from './pmu-review.config';
 import {
   PmuApiResponse,
+  PmuBulkRowsResult,
   PmuFormReviewData,
   PmuFormSubmitData,
   PmuRow,
+  PmuRowsExpiry,
   PmuRowsQuery,
   PmuRowsResult,
+  PmuRowsSelection,
 } from './pmu-review.models';
 
 function ensureSuccessfulResponse<T>(response: PmuApiResponse<T>): PmuApiResponse<T> {
@@ -40,13 +43,20 @@ export class PmuRowReviewService {
     if (query.page !== undefined) params = params.set('page', String(query.page));
     if (query.limit !== undefined) params = params.set('limit', String(query.limit));
     if (query.eligibility !== undefined) params = params.set('eligibility', String(query.eligibility));
+    if (query.electedBodyStatus) params = params.set('electedBodyStatus', query.electedBodyStatus);
+    if (query.rowStatus) params = params.set('rowStatus', query.rowStatus);
+    if (query.expiryBefore) params = params.set('expiryBefore', query.expiryBefore);
+    if (query.flaggedOnly) params = params.set('flaggedOnly', 'true');
     if (query.sortBy !== undefined) params = params.set('sortBy', query.sortBy);
     if (query.sortDir !== undefined) params = params.set('sortDir', query.sortDir);
 
     return this.http
-      .get<PmuApiResponse<{ rows: PmuRow[] }>>(`${environment.api.url2}${form.basePath}${stateId}/${yearId}/rows`, {
-        params,
-      })
+      .get<PmuApiResponse<{ rows: PmuRow[]; expiry?: PmuRowsExpiry }>>(
+        `${environment.api.url2}${form.basePath}${stateId}/${yearId}/rows`,
+        {
+          params,
+        },
+      )
       .pipe(
         map((res) => {
           const response = ensureSuccessfulResponse(res);
@@ -57,9 +67,44 @@ export class PmuRowReviewService {
             page: typeof meta['page'] === 'number' ? meta['page'] : (query.page ?? 1),
             limit: typeof meta['limit'] === 'number' ? meta['limit'] : (query.limit ?? rows.length),
             total: typeof meta['total'] === 'number' ? meta['total'] : rows.length,
+            expiry: response.data?.expiry ?? null,
           };
         }),
       );
+  }
+
+  /** Approves every row still awaiting PMU that matches `selection` (e.g. the rest, after returning some). */
+  approveRows(
+    form: PmuFormOption,
+    stateId: string,
+    yearId: string,
+    selection: PmuRowsSelection = {},
+  ): Observable<PmuBulkRowsResult> {
+    return this.http
+      .post<PmuApiResponse<PmuBulkRowsResult>>(`${environment.api.url2}${form.basePath}rows/approve`, {
+        stateId,
+        yearId,
+        selectAllMatching: selection,
+      })
+      .pipe(map((response) => ensureSuccessfulResponse(response).data as PmuBulkRowsResult));
+  }
+
+  /** Returns every row still awaiting PMU that matches `selection`, all with one remark. */
+  returnRows(
+    form: PmuFormOption,
+    stateId: string,
+    yearId: string,
+    selection: PmuRowsSelection,
+    rejectionRemark: string,
+  ): Observable<PmuBulkRowsResult> {
+    return this.http
+      .post<PmuApiResponse<PmuBulkRowsResult>>(`${environment.api.url2}${form.basePath}rows/reject`, {
+        stateId,
+        yearId,
+        selectAllMatching: selection,
+        rejectionRemark,
+      })
+      .pipe(map((response) => ensureSuccessfulResponse(response).data as PmuBulkRowsResult));
   }
 
   approveForm(form: PmuFormOption, stateId: string, yearId: string): Observable<PmuFormSubmitData> {

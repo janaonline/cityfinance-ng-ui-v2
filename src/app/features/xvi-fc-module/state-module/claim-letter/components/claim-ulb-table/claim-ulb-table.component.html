@@ -88,6 +88,7 @@
                   >Returned</span
                 >
               }
+              <app-term-expiry-hint [expiry]="vm.termNote" mode="label" />
               @for (badge of vm.exemptionBadges; track badge.status) {
                 <span
                   class="badge rounded px-1 small me-1"

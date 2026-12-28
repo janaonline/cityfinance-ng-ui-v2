@@ -245,6 +245,12 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
     font-weight: 600;
   }
 
+  // Elected Body term ending soon: a prompt, not a failure.
+  .ue-cell--term-soon {
+    color: #8a4b0f;
+    background: #fff4e0;
+  }
+
   .ue-batch-cell {
     white-space: nowrap;
 

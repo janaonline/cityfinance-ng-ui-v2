@@ -6,7 +6,7 @@ import { of } from 'rxjs';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { PmuFormReviewService } from '../pmu-form-review.service';
-import { PmuFormReviewData } from '../pmu-review.models';
+import { PmuDevolutionRow, PmuDevolutionRowsQuery, PmuFormReviewData } from '../pmu-review.models';
 import { PmuFormReviewDetailComponent } from './pmu-form-review-detail.component';
 
 const review = (canAct: boolean, canUndo = false): PmuFormReviewData => ({
@@ -96,5 +96,100 @@ describe('PmuFormReviewDetailComponent — PMU review vs MoHUA view-only', () =>
       { label: 'Rajasthan', routerLink: ['/xvifc', 'year-1', 'review-state-submissions', 'state-1'] },
       { label: 'SFC Status' },
     ]);
+  });
+});
+
+describe('PmuFormReviewDetailComponent — ULB-wise Allocation rows search and sorting', () => {
+  let getRows: jasmine.Spy;
+  const row: PmuDevolutionRow = {
+    rowNumber: 1,
+    censusCode: '800123',
+    ulbName: 'Kekri Municipality',
+    totalGrantAllocation: 1000,
+    installment1Amount: 500,
+    installment2Amount: 500,
+    devolutionFormula: 'Population',
+  };
+  const result = (rows: PmuDevolutionRow[], total = rows.length) => of({ rows, page: 1, limit: 25, total });
+
+  const create = (firstRows: PmuDevolutionRow[]) => {
+    getRows = jasmine.createSpy('getRows').and.returnValue(result(firstRows));
+    TestBed.configureTestingModule({
+      imports: [PmuFormReviewDetailComponent, HttpClientTestingModule],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        { provide: XvifcModuleService, useValue: { yearId: () => 'year-1' } },
+        { provide: UtilityService, useValue: { triggerSnackbar: () => undefined } },
+        { provide: PmuFormReviewService, useValue: { getReview: () => of(review(true)), getRows } },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              data: { form: 'DEVOLUTION_FORMULA' },
+              paramMap: convertToParamMap({ stateId: 'state-1', installment: '1' }),
+              queryParams: {},
+            },
+            paramMap: of(convertToParamMap({ stateId: 'state-1', installment: '1' })),
+            parent: null,
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PmuFormReviewDetailComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const lastQuery = () => getRows.calls.mostRecent().args[4] as PmuDevolutionRowsQuery;
+  const host = (fixture: ReturnType<typeof create>): HTMLElement => fixture.nativeElement;
+
+  it('searches and sorts on the server, and reset goes back to the original order', () => {
+    const fixture = create([row]);
+    fixture.componentInstance.onFiltersChanged({ search: 'kekri', filters: {} });
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ page: 1, search: 'kekri' }));
+
+    fixture.componentInstance.onSortChange({ active: 'totalGrantAllocation', direction: 'desc' });
+    expect(lastQuery()).toEqual(
+      jasmine.objectContaining({ search: 'kekri', sortBy: 'totalGrantAllocation', sortDir: 'desc' }),
+    );
+
+    fixture.componentInstance.onFiltersReset();
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ search: undefined, sortBy: undefined, sortDir: undefined }));
+  });
+
+  it('keeps the search bar and table when a search matches nothing', () => {
+    const fixture = create([row]);
+    getRows.and.returnValue(result([]));
+    fixture.componentInstance.onFiltersChanged({ search: 'zzz', filters: {} });
+    fixture.detectChanges();
+
+    expect(host(fixture).querySelector('app-pmu-rows-filter-bar')).not.toBeNull();
+    expect(host(fixture).querySelector('[data-cy="pmu-df-no-match"]')?.textContent).toContain(
+      'No rows match your search.',
+    );
+    expect(host(fixture).textContent).not.toContain('No ULB-wise allocation rows found');
+  });
+
+  it('says the submission has no rows, with no search bar, when there are none at all', () => {
+    const fixture = create([]);
+    expect(host(fixture).textContent).toContain('No ULB-wise allocation rows found for this submission.');
+    expect(host(fixture).querySelector('app-pmu-rows-filter-bar')).toBeNull();
+  });
+
+  it('sorts every column but the formula, and shows the "Showing" line', () => {
+    const fixture = create([row]);
+    const keys = Array.from(host(fixture).querySelectorAll('th[mat-sort-header]')).map((th) =>
+      th.getAttribute('mat-sort-header'),
+    );
+    expect(keys).toEqual([
+      'rowNumber',
+      'censusCode',
+      'ulbName',
+      'installment1Amount',
+      'installment2Amount',
+      'totalGrantAllocation',
+    ]);
+    expect(host(fixture).textContent).toContain('Showing 1–1 of 1 rows');
   });
 });

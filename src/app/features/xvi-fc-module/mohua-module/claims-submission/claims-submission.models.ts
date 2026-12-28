@@ -1,5 +1,6 @@
 /** The only installment the claim letter flow supports so far. */
 export const CLAIMS_INSTALLMENT = 1;
+import type { TermExpiry, TermExpiryView } from '../../shared/term-expiry/term-expiry.models';
 
 export type FirstClaimStatus = 'RECEIVED' | 'PENDING';
 export type ClaimLetterUlbStatus = 'ELIGIBLE' | 'ELIGIBLE_VIA_EXEMPTION';
@@ -184,6 +185,8 @@ export interface ClaimLetterUlbRow {
   soDecision: ClaimLetterSoDecision | null;
   /** The ULB's own discretionary exemptions the letter relied on; when any, the ULB is returned only through them. */
   exemptions: ClaimLetterUlbExemption[];
+  /** The Elected Body term the letter relied on, when it has ended or ends before the cutoff. */
+  expiry?: TermExpiry | null;
 }
 
 export interface ClaimLetterUlbExemption {
@@ -208,6 +211,20 @@ export interface ClaimLetterSoDecision {
 export interface ClaimLetterUlbs {
   items: ClaimLetterUlbRow[];
   pagination: { page: number; limit: number; total: number; totalPages: number };
+  /** The cutoff in use and which ULBs it flags across the whole letter; null once the SO has approved it. */
+  expiry?: ClaimLetterUlbsExpiry | null;
+}
+
+export interface ClaimLetterUlbsExpiry extends TermExpiryView {
+  flaggedCount: number;
+  flaggedUlbIds: string[];
+}
+
+/** The SO's bulk return mark: who was marked, and who was left for a one-by-one decision. */
+export interface ClaimLetterBulkDecision {
+  markedUlbIds: string[];
+  skipped: { ulbId: string; name: string; reason: string }[];
+  soDecision: ClaimLetterSoDecision | null;
 }
 
 const RUPEES_PER_CRORE = 10_000_000;
@@ -314,6 +331,10 @@ export interface UlbEligibilityRow {
   cells: string[];
   /** Whole Rupees for an amount column (0 = Nil), null for the others. Missing from a check cached before it existed. */
   amounts?: (number | null)[];
+  /** Per column: Elected Body term ENDED / FLAGGED (ends soon), else null. Missing from an older cached check. */
+  flags?: ('ENDED' | 'FLAGGED' | null)[];
+  /** Per column: hover text for a flagged cell ("Term ends on 26 Dec 2026 (in 4 days)"). */
+  details?: (string | null)[];
   eligible: boolean;
   failedConditions: string[];
   /** Its exemption requests' statuses (5 requested, 6 returned, 7 approved). */
