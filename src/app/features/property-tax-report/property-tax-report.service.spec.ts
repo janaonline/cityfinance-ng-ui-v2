@@ -43,11 +43,11 @@ describe('PropertyTaxReportService', () => {
     expect(await result).toEqual(summary);
   });
 
-  it('asks for one page of a state’s ULBs', () => {
-    void firstValueFrom(service.getUlbs(filters, 'Kerala', 25, 25));
+  it('asks for every ULB of a state (no paging)', () => {
+    void firstValueFrom(service.getUlbs(filters, 'Kerala'));
     const req = http.expectOne(`${base}/ulbs`);
-    expect(req.request.body).toEqual({ ...filters, state: 'Kerala', offset: 25, limit: 25 });
-    req.flush({ success: true, data: { state: 'Kerala', years: [], total: 0, offset: 25, sortYear: null, rows: [] } });
+    expect(req.request.body).toEqual({ ...filters, state: 'Kerala' });
+    req.flush({ success: true, data: { state: 'Kerala', years: [], total: 0, rows: [] } });
   });
 
   it('downloads the Excel for the filters', async () => {
@@ -65,7 +65,7 @@ describe('PropertyTaxReportService', () => {
   it('turns off the global error toast on every call, since the page shows its own errors', () => {
     void firstValueFrom(service.getFilterOptions());
     void firstValueFrom(service.getSummary(filters));
-    void firstValueFrom(service.getUlbs(filters, 'Kerala', 0, 25));
+    void firstValueFrom(service.getUlbs(filters, 'Kerala'));
     void service.download(filters).catch(() => undefined);
     for (const path of ['filter-options', 'summary', 'ulbs', 'download']) {
       const req = http.expectOne(`${base}/${path}`);

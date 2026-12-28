@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import { AuthService } from '../../core/services/auth.service';
-import { PropertyTaxReportComponent } from './property-tax-report.component';
-import { PropertyTaxReportService, PropertyTaxSummary, PropertyTaxUlbPage } from './property-tax-report.service';
+import { DEFAULT_SORT, PropertyTaxReportComponent, sortRows } from './property-tax-report.component';
+import { PropertyTaxReportService, PropertyTaxStateUlbs, PropertyTaxSummary } from './property-tax-report.service';
 
 const OPTIONS = {
   years: ['2022-23', '2023-24'],
@@ -28,18 +28,16 @@ const KERALA: PropertyTaxSummary = {
   total: { ulbCount: 2, values: [10.5, 12] },
 };
 
-function page(rows: number, total: number, offset = 0): PropertyTaxUlbPage {
+function page(rows: number): PropertyTaxStateUlbs {
   return {
     state: 'Kerala',
     years: ALL_STATES.years,
-    total,
-    offset,
-    sortYear: '2023-24',
+    total: rows,
     rows: Array.from({ length: rows }, (_, i) => ({
-      id: `ulb-${offset + i}`,
-      lgdCode: String(offset + i),
-      name: `ULB ${offset + i}`,
-      values: [1, null],
+      id: `ulb-${i}`,
+      lgdCode: String(i),
+      name: `ULB ${i}`,
+      values: [i % 3 === 0 ? null : i, 1],
       sources: ['Real-Time API'],
     })),
   };
@@ -71,7 +69,7 @@ describe('PropertyTaxReportComponent', () => {
     ]);
     reports.getFilterOptions.and.returnValue(of(OPTIONS));
     reports.getSummary.and.callFake((filters) => of(filters.states.length === 1 ? KERALA : ALL_STATES));
-    reports.getUlbs.and.callFake((_f, _s, offset) => of(page(offset ? 5 : 25, 30, offset)));
+    reports.getUlbs.and.returnValue(of(page(30)));
     reports.download.and.resolveTo();
 
     TestBed.configureTestingModule({
@@ -143,49 +141,91 @@ describe('PropertyTaxReportComponent', () => {
     expect(text()).toContain('Property tax collection, State-wise');
     expect(text()).not.toContain('Financial year'); // no Year filter on this page
     expect(text()).toContain('Kerala');
-    expect(text()).toContain('All India total 3 ULBs');
-    expect(text()).toContain('2 ULBs'); // bold count badge per state
+    expect(text()).toContain('All India total');
+    // The ULB count is behind an info icon (tooltip), not on the row itself.
+    expect(text()).not.toContain('2 ULBs');
+    const info = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.ptr-count-info'));
+    expect(info.map((el) => el.getAttribute('aria-label'))).toEqual([
+      '2 ULBs in Kerala',
+      '1 ULB in Telangana',
+      '3 ULBs in All India total',
+    ]);
     expect(text()).toContain('15.25');
     expect(text()).toContain('N/A');
     expect(component.cityDisabled()).toBeTrue();
     expect(reports.getUlbs).not.toHaveBeenCalled();
   });
 
-  it('loads a state’s ULBs 25 at a time when it is expanded', async () => {
+  it('loads every ULB of a state at once, A to Z, with no Source column', async () => {
     await create();
     await component.toggleState('Kerala');
     fixture.detectChanges();
-    expect(reports.getUlbs).toHaveBeenCalledWith(jasmine.anything(), 'Kerala', 0, 25);
-    expect(component.ulbs()['Kerala'].rows.length).toBe(25);
-    expect(component.remaining('Kerala')).toBe(5);
-    // The "Load more" row sits right after the state's ULBs, inside the table.
-    const bar = (fixture.nativeElement as HTMLElement).querySelector('.ptr-more')!;
-    expect(bar.textContent!.replace(/\s+/g, ' ')).toContain('Showing 25 of 30 ULBs in Kerala');
-    expect(bar.textContent).toContain('highest collection in 2023-24 first');
-    expect(bar.querySelector('button')!.textContent).toContain('Load 5 more ULBs');
-    expect(text()).toContain('Real-time');
-
-    await component.loadUlbs('Kerala');
-    fixture.detectChanges();
-    expect(reports.getUlbs).toHaveBeenCalledWith(jasmine.anything(), 'Kerala', 25, 25);
-    expect(component.ulbs()['Kerala'].rows.length).toBe(30);
-    expect(component.remaining('Kerala')).toBe(0);
-    expect(component.moreBars()).toEqual([]);
+    expect(reports.getUlbs).toHaveBeenCalledOnceWith(jasmine.anything(), 'Kerala');
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('tr.ptr-row--ulb').length).toBe(30);
+    const kerala = component.sortedUlbs()['Kerala']!;
+    expect(kerala.slice(0, 3).map((r) => r.name)).toEqual(['ULB 0', 'ULB 1', 'ULB 2']);
+    // ULB 10 after ULB 9, not after ULB 1.
+    expect(component.sortedUlbs()['Kerala']![10].name).toBe('ULB 10');
+    expect(root.querySelector('thead')!.textContent).not.toContain('Source');
+    expect(root.querySelector('table')!.textContent).not.toContain('Real-Time API');
+    expect(root.querySelector('table')!.textContent).not.toContain('Load');
 
     await component.toggleState('Kerala');
     expect(component.isExpanded('Kerala')).toBeFalse();
-    expect(reports.getUlbs).toHaveBeenCalledTimes(2);
+    expect(reports.getUlbs).toHaveBeenCalledTimes(1);
   });
 
-  it('never shows a ULB twice when the next page overlaps the rows already shown', async () => {
+  it('sorts by a column heading, and reverses on a second click', async () => {
     await create();
     await component.toggleState('Kerala');
-    // The data refreshed between pages, so the second page starts one row early.
-    reports.getUlbs.and.returnValue(of(page(5, 30, 24)));
-    await component.loadUlbs('Kerala');
-    const ids = component.ulbs()['Kerala'].rows.map((row) => row.id);
-    expect(ids.length).toBe(29);
-    expect(new Set(ids).size).toBe(ids.length);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const headings = () => Array.from(root.querySelectorAll<HTMLElement>('thead th'));
+    expect(component.sort()).toEqual(DEFAULT_SORT);
+    expect(headings().map((th) => th.getAttribute('aria-sort'))).toEqual(['ascending', 'none', 'none']);
+
+    headings()[1].querySelector('button')!.click(); // 2022-23: highest first
+    fixture.detectChanges();
+    expect(component.sort()).toEqual({ key: 0, dir: 'desc' });
+    expect(headings()[1].getAttribute('aria-sort')).toBe('descending');
+    expect(component.sortedStates().map((s) => s.name)).toEqual(['Kerala', 'Telangana']); // N/A last
+    const desc = component.sortedUlbs()['Kerala']!;
+    expect(desc[0].name).toBe('ULB 29');
+    expect(desc[desc.length - 1].values[0]).toBeNull();
+
+    headings()[1].querySelector('button')!.click(); // lowest first, N/A still last
+    fixture.detectChanges();
+    const asc = component.sortedUlbs()['Kerala']!;
+    expect(asc[0].name).toBe('ULB 1');
+    expect(asc[asc.length - 1].values[0]).toBeNull();
+    expect(component.sortedStates().map((s) => s.name)).toEqual(['Kerala', 'Telangana']);
+
+    component.sortBy('name');
+    component.sortBy('name'); // Z to A
+    expect(component.sortedStates().map((s) => s.name)).toEqual(['Telangana', 'Kerala']);
+    expect(component.sortIcon('name')).toBe('▼');
+    expect(component.sortIcon(1)).toBe('↕');
+  });
+
+  it('keeps equal figures A to Z whichever way a year is sorted', () => {
+    const rows = [
+      { name: 'b', values: [1] },
+      { name: 'A', values: [1] },
+      { name: 'c', values: [null] },
+      { name: 'd', values: [2] },
+    ];
+    expect(sortRows(rows, { key: 0, dir: 'desc' }).map((r) => r.name)).toEqual(['d', 'A', 'b', 'c']);
+    expect(sortRows(rows, { key: 0, dir: 'asc' }).map((r) => r.name)).toEqual(['A', 'b', 'd', 'c']);
+    expect(sortRows(rows, { key: 'name', dir: 'desc' }).map((r) => r.name)).toEqual(['d', 'c', 'b', 'A']);
+  });
+
+  it('shows the Property tax collection note with the data disclaimer, and no "How to read" text', async () => {
+    await create();
+    const info = (fixture.nativeElement as HTMLElement).querySelector('.ptr-info')!.textContent!;
+    expect(info).toContain('Property tax collection = Property Tax + Water Tax + Sewerage Tax');
+    expect(info).toContain('Disclaimer: Not all ULBs have data available.');
+    expect(info).not.toContain('How to read');
   });
 
   it('lists a city name once when it exists in two picked states', async () => {
@@ -194,18 +234,27 @@ describe('PropertyTaxReportComponent', () => {
     expect(component.cityOptions()).toEqual(['Kochi', 'Thrissur', 'Ramnagar', 'Warangal']);
   });
 
-  it('has a Back to top button on the load-more row that scrolls back to the state row', async () => {
+  it('ends a long ULB list with a Back to top button that scrolls back to the state row', async () => {
     await create();
     await component.toggleState('Kerala');
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const wrap = root.querySelector<HTMLElement>('.ptr-table-wrap')!;
     const scrollTo = spyOn(wrap, 'scrollTo');
-    const top = root.querySelector<HTMLButtonElement>('.ptr-more__btn--top')!;
+    const top = root.querySelector<HTMLButtonElement>('.ptr-foot__btn')!;
     expect(top.getAttribute('aria-label')).toBe('Back to the top of Kerala');
     top.click();
     expect(scrollTo).toHaveBeenCalled();
     expect(document.activeElement?.textContent).toContain('Kerala');
+  });
+
+  it('has no footer row under a short ULB list', async () => {
+    reports.getUlbs.and.returnValue(of(page(3)));
+    await create();
+    await component.toggleState('Kerala');
+    fixture.detectChanges();
+    expect(component.showFooter('Kerala')).toBeFalse();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.ptr-row--foot')).toBeNull();
   });
 
   it('applies the picked state and expands it straight away', async () => {
@@ -241,7 +290,7 @@ describe('PropertyTaxReportComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('button.ptr-drill')).toBeNull();
     await component.toggleState('Kerala');
     expect(component.isExpanded('Kerala')).toBeTrue();
-    expect(text()).toContain('Showing 25 of 30 ULBs');
+    expect(component.ulbs()['Kerala'].rows.length).toBe(30);
     expect(text()).not.toContain('click a State');
     component.draftStates.set(['Telangana']);
     await component.run();
@@ -280,16 +329,15 @@ describe('PropertyTaxReportComponent', () => {
     expect(text()).toContain('Retry');
   });
 
-  it('shows only "Loading ULBs" while a state\u2019s first page loads (no "Showing 0 of 0")', async () => {
+  it('shows "Loading ULBs" while a state\u2019s ULBs load', async () => {
     await create();
-    const pending = new Subject<PropertyTaxUlbPage>();
+    const pending = new Subject<PropertyTaxStateUlbs>();
     reports.getUlbs.and.returnValue(pending);
     const opening = component.toggleState('Kerala');
     fixture.detectChanges();
-    const more = (fixture.nativeElement as HTMLElement).querySelector('.ptr-more')!.textContent!.replace(/\s+/g, ' ');
-    expect(more).toContain('Loading ULBs in Kerala');
-    expect(more).not.toContain('Showing');
-    pending.next(page(25, 30));
+    const foot = (fixture.nativeElement as HTMLElement).querySelector('.ptr-foot')!.textContent!.replace(/\s+/g, ' ');
+    expect(foot).toContain('Loading ULBs in Kerala');
+    pending.next(page(30));
     pending.complete();
     await opening;
   });
@@ -311,8 +359,6 @@ describe('PropertyTaxReportComponent', () => {
     expect(component.formatAmount(0)).toBe('0.00');
     expect(component.ulbCount(1)).toBe('1 ULB');
     expect(component.ulbCount(2)).toBe('2 ULBs');
-    expect(component.chip('Annual Financial Statement').short).toBe('AFS');
-    expect(component.chip('Something else').cls).toBe('chip--other');
   });
 
   it('shows a blocking message when the filter options cannot be loaded', async () => {
@@ -368,40 +414,40 @@ describe('PropertyTaxReportComponent', () => {
     await component.toggleState('Kerala');
     expect(component.isExpanded('Kerala')).toBeFalse();
     await component.toggleState('Kerala');
-    expect(reports.getUlbs).toHaveBeenCalledTimes(1); // the loaded page is kept
+    expect(reports.getUlbs).toHaveBeenCalledTimes(1); // the loaded list is kept
   });
 
-  it('shows an inline error when a state\u2019s ULBs fail, and retries from the same place', async () => {
+  it('shows an inline error with Retry when a state\u2019s ULBs fail', async () => {
     await create();
     reports.getUlbs.and.returnValue(throwError(() => new Error('boom')));
     await component.toggleState('Kerala');
+    fixture.detectChanges();
     expect(component.ulbs()['Kerala'].error).toContain('could not be loaded');
-    expect(component.moreFor('Kerala')?.error).toContain('could not be loaded');
-    expect(component.remaining('Kerala')).toBe(0);
+    expect(component.showFooter('Kerala')).toBeTrue();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.ptr-foot')!.textContent).toContain('Retry');
 
-    reports.getUlbs.and.callFake((_f, _s, offset) => of(page(25, 30, offset)));
+    reports.getUlbs.and.returnValue(of(page(30)));
     await component.loadUlbs('Kerala');
-    expect(reports.getUlbs.calls.mostRecent().args[2]).toBe(0);
     expect(component.ulbs()['Kerala'].error).toBe('');
-    expect(component.remaining('Kerala')).toBe(5);
-    expect(component.remaining('Nowhere')).toBe(0);
+    expect(component.ulbs()['Kerala'].rows.length).toBe(30);
+    expect(component.showFooter('Nowhere')).toBeFalse();
   });
 
-  it('does not ask for the same page twice while it is loading', async () => {
+  it('does not ask for a state\u2019s ULBs twice while they load', async () => {
     await create();
-    const pending = new Subject<PropertyTaxUlbPage>();
+    const pending = new Subject<PropertyTaxStateUlbs>();
     reports.getUlbs.and.returnValue(pending);
     const first = component.toggleState('Kerala');
     await component.loadUlbs('Kerala');
     expect(reports.getUlbs).toHaveBeenCalledTimes(1);
-    pending.next(page(25, 30));
+    pending.next(page(30));
     pending.complete();
     await first;
   });
 
-  it('ignores ULB pages and summaries that arrive after the filters changed', async () => {
+  it('ignores ULB lists and summaries that arrive after the filters changed', async () => {
     await create();
-    const ulbs = new Subject<PropertyTaxUlbPage>();
+    const ulbs = new Subject<PropertyTaxStateUlbs>();
     reports.getUlbs.and.returnValue(ulbs);
     const opening = component.toggleState('Kerala');
     const slowSummary = new Subject<PropertyTaxSummary>();
@@ -409,10 +455,10 @@ describe('PropertyTaxReportComponent', () => {
     const oldRun = component.run();
     reports.getSummary.and.returnValue(of(KERALA));
     component.setStates(['Kerala']);
-    reports.getUlbs.and.returnValue(of(page(3, 3)));
+    reports.getUlbs.and.returnValue(of(page(3)));
     await component.run();
 
-    ulbs.next(page(25, 30));
+    ulbs.next(page(30));
     ulbs.complete();
     await opening;
     slowSummary.next(ALL_STATES);
@@ -424,9 +470,9 @@ describe('PropertyTaxReportComponent', () => {
     expect(component.loading()).toBeFalse();
   });
 
-  it('keeps a failed ULB page quiet when the filters changed meanwhile', async () => {
+  it('keeps a failed ULB list quiet when the filters changed meanwhile', async () => {
     await create();
-    const ulbs = new Subject<PropertyTaxUlbPage>();
+    const ulbs = new Subject<PropertyTaxStateUlbs>();
     reports.getUlbs.and.returnValue(ulbs);
     const opening = component.toggleState('Kerala');
     await component.run();
