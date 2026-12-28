@@ -24,12 +24,19 @@
         [areaOptions]="opts.areas"
         [otherArea]="opts.otherArea"
         [errors]="blockErrors(def.slot)"
+        [locked]="submitting()"
         (remove)="removeBlock(def.slot)"
       />
     }
   }
   @if (nextBlock(); as next) {
-    <button mat-stroked-button type="button" class="cop-btn-outline cop-add" (click)="addBlock()">
+    <button
+      mat-stroked-button
+      type="button"
+      class="cop-btn-outline cop-add"
+      [disabled]="submitting()"
+      (click)="addBlock()"
+    >
       <mat-icon>add</mat-icon> Add {{ next.title }}
     </button>
   }
@@ -61,20 +68,30 @@
         placeholder="https://www.linkedin.com/in/your-name"
         [maxlength]="limits.linkedin.max"
         autocomplete="url"
+        [errorStateMatcher]="linkedinMatcher"
+        [aria-describedby]="errorFor('linkedin') ? 'cop-linkedin-err' : ''"
       />
     </mat-form-field>
     @if (errorFor('linkedin'); as msg) {
-      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      <p class="cop-error small fw-semibold mt-1 mb-0" id="cop-linkedin-err">{{ msg }}</p>
     }
   </div>
 
   <div class="cop-field">
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-100">
       <mat-label>Anything else that you would like to know or share (optional)</mat-label>
-      <textarea matInput id="cop-note" rows="3" [formControl]="note" [maxlength]="limits.note.max"></textarea>
+      <textarea
+        matInput
+        id="cop-note"
+        rows="3"
+        [formControl]="note"
+        [maxlength]="limits.note.max"
+        [errorStateMatcher]="noteMatcher"
+        [aria-describedby]="errorFor('note') ? 'cop-note-err' : ''"
+      ></textarea>
     </mat-form-field>
     @if (errorFor('note'); as msg) {
-      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      <p class="cop-error small fw-semibold mt-1 mb-0" id="cop-note-err">{{ msg }}</p>
     }
   </div>
 
@@ -97,12 +114,14 @@
         class="cop-file-input"
         type="file"
         accept="application/pdf,.pdf"
+        [attr.aria-invalid]="errorFor('cv') ? 'true' : null"
+        [attr.aria-describedby]="errorFor('cv') ? 'cop-cv-hint cop-cv-err' : 'cop-cv-hint'"
         (change)="onCvChange($event)"
       />
     }
-    <p class="cop-hint mt-1">PDF only, up to 5 MB.</p>
+    <p class="cop-hint mt-1" id="cop-cv-hint">PDF only, up to 5 MB.</p>
     @if (errorFor('cv'); as msg) {
-      <p class="cop-error small fw-semibold mt-1 mb-0">{{ msg }}</p>
+      <p class="cop-error small fw-semibold mt-1 mb-0" id="cop-cv-err">{{ msg }}</p>
     }
   </div>
 

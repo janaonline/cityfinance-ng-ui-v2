@@ -240,7 +240,7 @@
             [attr.maxlength]="channel.maxlength"
             (input)="keepDigits(channel.key, channel.digitsOnly)"
             (paste)="channel.key === 'mobile' && onMobilePaste($event)"
-            (keydown.enter)="$event.preventDefault(); state.status !== 'verified' && sendOtp(channel.key)"
+            (keydown.enter)="$event.preventDefault(); canSendOtp(channel.key) && sendOtp(channel.key)"
             required
           />
           <mat-hint>{{ channel.hint }}</mat-hint>
