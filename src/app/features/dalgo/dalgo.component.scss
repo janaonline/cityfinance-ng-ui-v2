@@ -1,3 +1,13 @@
+// Values measured from Dalgo's own horizontal filter bar (Superset 5 + antd), so the Data Hub filter bar
+// is indistinguishable from it.
+$primary: #20a7c9;
+$primary-dark: #1a85a0;
+$secondary-bg: #e9f6f9;
+$label: #666;
+$muted: #b2b2b2;
+$disabled-bg: #f0f0f0;
+$ui-font: Inter, Helvetica, Arial, sans-serif;
+
 :host {
   display: block;
   width: 100%;
@@ -19,6 +29,13 @@
     }
   }
 
+  &__frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   &__container {
     flex: 1 1 auto;
     width: 100%;
@@ -33,5 +50,205 @@
       height: 100%;
       border: 0;
     }
+  }
+}
+
+.dh-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 12px 16px;
+  background: #fff;
+  font-family: $ui-font;
+
+  &__filters,
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    min-width: 0;
+  }
+
+  &__actions {
+    gap: 0;
+    margin-left: auto;
+  }
+
+  &__divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: #e0e0e0;
+  }
+}
+
+.dh-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  &__label {
+    margin: 0;
+    color: $label;
+    font-family: $ui-font;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  // Inside the More filters panel the label sits above the select, as in Dalgo.
+  &--stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+
+    app-dalgo-select {
+      width: 100%;
+    }
+  }
+}
+
+// "More filters" chip: Superset's secondary button.
+.dh-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: $secondary-bg;
+  color: $primary-dark;
+  font-family: $ui-font;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #ddf0f5;
+    outline: none;
+  }
+
+  &__icon {
+    margin-right: 0;
+  }
+
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: #b2b2b2;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    margin-left: 4px;
+
+    &--active {
+      background: $primary;
+    }
+  }
+
+  &__arrow {
+    margin-left: 4px;
+    color: $primary-dark;
+  }
+}
+
+.dh-more-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 260px;
+  padding: 16px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow:
+    0 3px 6px -4px rgb(0 0 0 / 12%),
+    0 6px 16px 0 rgb(0 0 0 / 8%),
+    0 9px 28px 8px rgb(0 0 0 / 5%);
+  font-family: $ui-font;
+}
+
+.dh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-family: $ui-font;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  &--clear {
+    padding: 0 10px;
+    color: $label;
+    font-weight: 400;
+    text-transform: capitalize;
+
+    &:hover:not(:disabled) {
+      color: $primary-dark;
+    }
+
+    &:disabled {
+      color: $muted;
+    }
+  }
+
+  // Same as Apply, so the bar's two actions look alike.
+  &--apply,
+  &--download {
+    background: $primary;
+    color: #fff;
+    font-weight: 600;
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: $primary-dark;
+      outline: none;
+    }
+
+    &:disabled {
+      background: $disabled-bg;
+      color: $muted;
+    }
+  }
+
+  .bi-arrow-repeat {
+    animation: dh-spin 1s linear infinite;
+  }
+}
+
+.dh-error {
+  margin: 0;
+  padding: 6px 16px;
+  background: #fdecea;
+  color: #b00020;
+  font-size: 12px;
+}
+
+@keyframes dh-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

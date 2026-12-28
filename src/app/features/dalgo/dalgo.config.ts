@@ -16,10 +16,20 @@ export interface DashboardDetails {
   id: string;
   stateFilter: DashboardFilterDefinition;
   cityFilter: DashboardFilterDefinition;
+  yearFilter: DashboardFilterDefinition;
+  /** "Indicator" (major head) and "Revenue/Expenditure" filters, shown under More filters. */
+  indicatorFilter: DashboardFilterDefinition;
+  headOfAccountFilter: DashboardFilterDefinition;
+  /** Superset tab id of the "Property Tax" tab, where the Excel download is offered. */
+  propertyTaxTabId?: string;
 }
 
 export const STATE_FILTER_ID = 'NATIVE_FILTER-pCAm0if1nzN1VBrxZVQ4F';
 export const CITY_FILTER_ID = 'NATIVE_FILTER-VWBeSKEeNKUebb3-ncLDI';
+export const YEAR_FILTER_ID = 'NATIVE_FILTER-wg5LIkpfOLmpdXAFDnGlr';
+export const INDICATOR_FILTER_ID = 'NATIVE_FILTER-6FJPkSep8Yt0V43GkguKu';
+export const HEAD_OF_ACCOUNT_FILTER_ID = 'NATIVE_FILTER-_cXyxSgj21_0zdGYwxHl8';
+export const PROPERTY_TAX_TAB_ID = 'TAB-nGUt3wZrhJj7fdHdwH9W8';
 
 export const DASHBOARD_REGISTRY: Record<DashboardType, DashboardDetails> = {
   [DashboardType.RT_MUNICIPAL_FINANCE]: {
@@ -28,15 +38,30 @@ export const DASHBOARD_REGISTRY: Record<DashboardType, DashboardDetails> = {
     stateFilter: { id: STATE_FILTER_ID, column: 'state' },
     // The City filter is backed by the dataset's `ulb` column (ULB name).
     cityFilter: { id: CITY_FILTER_ID, column: 'ulb' },
+    yearFilter: { id: YEAR_FILTER_ID, column: 'year' },
+    indicatorFilter: { id: INDICATOR_FILTER_ID, column: 'filterlineitemname' },
+    headOfAccountFilter: { id: HEAD_OF_ACCOUNT_FILTER_ID, column: 'headOfAccount' },
+    propertyTaxTabId: PROPERTY_TAX_TAB_ID,
   },
 };
 
 export type DalgoRole = 'MOHUA' | 'STATE' | 'ULB';
 
+/**
+ * Roles that get the Data Hub filter bar (State / City / Year above the dashboard) and the Property Tax
+ * Excel download. A ULB reads its own figures on the dashboard; the MoHUA and State reports are the
+ * ones too large to read there. The API enforces the same rule.
+ *
+ * Our filter bar replaces Dalgo's own one for these roles because Dalgo's Superset cannot tell the page
+ * which filters are selected inside it (see PropertyTaxReportService), so the download could not match.
+ */
+export const PROPERTY_TAX_DOWNLOAD_ROLES: readonly DalgoRole[] = ['MOHUA', 'STATE'];
+
 export interface RoleFilterPolicy {
   /**
-   * The Embedded SDK can only show/hide the whole filter bar, not individual filters,
-   * so restricted roles get the bar hidden and their values pre-applied.
+   * Dalgo's own filter bar. The Embedded SDK can only show/hide the whole bar, not individual filters,
+   * so restricted roles get it hidden and their values pre-applied. MoHUA and State use the Data Hub
+   * filter bar instead (PROPERTY_TAX_DOWNLOAD_ROLES), so Dalgo's bar is hidden for every role.
    */
   showFilterBar: boolean;
   applyState: boolean;
@@ -44,13 +69,14 @@ export interface RoleFilterPolicy {
 }
 
 export const ROLE_FILTER_POLICY: Record<DalgoRole, RoleFilterPolicy> = {
-  MOHUA: { showFilterBar: true, applyState: false, applyCity: false },
+  MOHUA: { showFilterBar: false, applyState: false, applyCity: false },
   STATE: { showFilterBar: false, applyState: true, applyCity: false },
   ULB: { showFilterBar: false, applyState: true, applyCity: true },
 };
 
 export interface AppliedFilter extends DashboardFilterDefinition {
-  value: string;
+  /** One value, or several for a multi-select filter. */
+  value: string | readonly string[];
 }
 
 export type FilterResolution =

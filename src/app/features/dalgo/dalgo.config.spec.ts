@@ -21,9 +21,9 @@ describe('dalgo role filters', () => {
     expect(resolveDalgoRole('ADMIN')).toBeNull();
   });
 
-  it('MoHUA: filter bar visible, nothing pre-applied', () => {
+  it("MoHUA: nothing pre-applied, Dalgo's filter bar hidden (the Data Hub filter bar replaces it)", () => {
     const r = resolveDashboardFilters(user({ role: 'MoHUA', name: 'x' }), dashboard);
-    expect(r).toEqual({ ok: true, role: 'MOHUA', showFilterBar: true, filters: [] });
+    expect(r).toEqual({ ok: true, role: 'MOHUA', showFilterBar: false, filters: [] });
   });
 
   it('State: applies stateName to the state filter only, bar hidden', () => {
@@ -74,6 +74,18 @@ describe('native filter builder', () => {
     expect(out).toBe(
       "(F1:(__cache:(label:'Goa',validateStatus:!f,value:!('Goa')),extraFormData:(filters:!((col:state,op:IN,val:!('Goa')))),filterState:(label:'Goa',validateStatus:!f,value:!('Goa')),id:F1,ownState:()))",
     );
+  });
+
+  it('lists every value of a multi-select filter', () => {
+    const out = buildNativeFilters([{ id: 'F1', column: 'ulb', value: ['Rajam', "Hari's"] }]);
+    expect(out).toBe(
+      "(F1:(__cache:(label:'Rajam, Hari!'s',validateStatus:!f,value:!('Rajam','Hari!'s')),extraFormData:(filters:!((col:ulb,op:IN,val:!('Rajam','Hari!'s')))),filterState:(label:'Rajam, Hari!'s',validateStatus:!f,value:!('Rajam','Hari!'s')),id:F1,ownState:()))",
+    );
+  });
+
+  it('leaves out filters with no values', () => {
+    expect(buildNativeFilters([{ id: 'F1', column: 'ulb', value: [] }])).toBe('');
+    expect(buildNativeFilters([{ id: 'F1', column: 'ulb', value: ' ' }])).toBe('');
   });
 });
 

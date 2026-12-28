@@ -59,6 +59,26 @@ describe('SupersetEmbedService', () => {
     expect(params.has('native_filters')).toBeFalse();
   });
 
+  it('opens the given tab by naming it in the iframe URL hash', () => {
+    void service.embed({
+      dashboardId: 'dash-1',
+      mountPoint,
+      filters: { expanded: false },
+      nativeFilters: '(F1:(id:F1))',
+      initialTab: 'TAB-nGUt3wZrhJj7fdHdwH9W8',
+    });
+
+    const url = mountedIframeUrl();
+    expect(url.hash).toBe('#TAB-nGUt3wZrhJj7fdHdwH9W8');
+    expect(url.searchParams.get('native_filters')).toBe('(F1:(id:F1))');
+  });
+
+  it('ignores an initial tab that is not a Superset tab id', () => {
+    void service.embed({ dashboardId: 'dash-1', mountPoint, filters: { expanded: true }, initialTab: 'x"><script>' });
+
+    expect(mountedIframeUrl().hash).toBe('');
+  });
+
   it('allows top navigation and popups from the sandboxed iframe', () => {
     void service.embed({ dashboardId: 'dash-1', mountPoint, filters: { expanded: true } });
 
