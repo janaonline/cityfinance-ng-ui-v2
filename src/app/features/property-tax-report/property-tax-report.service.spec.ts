@@ -80,4 +80,16 @@ describe('PropertyTaxReportService', () => {
     );
     expect(fileNameFromDisposition(null)).toBe('Property_Tax_Collection.xlsx');
   });
+
+  it('treats a filter-options response without data as empty lists', async () => {
+    const result = firstValueFrom(service.getFilterOptions());
+    http.expectOne(`${base}/filter-options`).flush({ success: true });
+    expect(await result).toEqual({ years: [], states: [] });
+  });
+
+  it('fails the download when the Excel comes back empty', async () => {
+    const result = service.download(filters);
+    http.expectOne(`${base}/download`).flush(null);
+    await expectAsync(result).toBeRejectedWithError('The report came back empty.');
+  });
 });

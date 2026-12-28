@@ -314,4 +314,166 @@ describe('PropertyTaxReportComponent', () => {
     expect(component.chip('Annual Financial Statement').short).toBe('AFS');
     expect(component.chip('Something else').cls).toBe('chip--other');
   });
+
+  it('shows a blocking message when the filter options cannot be loaded', async () => {
+    reports.getFilterOptions.and.returnValue(throwError(() => new Error('down')));
+    await create();
+    expect(component.loading()).toBeFalse();
+    expect(component.blockedMessage()).toContain('could not be loaded');
+    expect(reports.getSummary).not.toHaveBeenCalled();
+  });
+
+  it('Reset clears the State and City filters and reloads every state', async () => {
+    await create();
+    component.setStates(['Kerala']);
+    component.draftCities.set(['Kochi']);
+    await component.run();
+    await component.reset();
+    expect(component.draftStates()).toEqual([]);
+    expect(component.draftCities()).toEqual([]);
+    expect(reports.getSummary).toHaveBeenCalledWith({ states: [], cities: [], years: [] });
+    expect(component.summary()).toEqual(ALL_STATES);
+  });
+
+  it('breadcrumb India goes back to every state for MoHUA, and does nothing for a State user', async () => {
+    await create();
+    component.setStates(['Kerala']);
+    await component.run();
+    await component.showAllStates();
+    expect(component.applied().states).toEqual([]);
+
+    currentUser = { role: 'STATE', stateName: 'Kerala' };
+    reports.getSummary.and.returnValue(of(KERALA));
+    await create();
+    reports.getSummary.calls.reset();
+    await component.showAllStates();
+    expect(reports.getSummary).not.toHaveBeenCalled();
+  });
+
+  it('breadcrumb state drops the City filter but keeps the state', async () => {
+    await create();
+    component.setStates(['Kerala']);
+    component.draftCities.set(['Kochi']);
+    await component.run();
+    expect(component.title()).toBe('Kochi: property tax collection');
+    await component.backToState();
+    expect(component.applied()).toEqual({ states: ['Kerala'], cities: [], years: [] });
+    expect(component.title()).toBe('Kerala: property tax collection by ULB');
+  });
+
+  it('collapses an open state for MoHUA without reloading its ULBs', async () => {
+    await create();
+    await component.toggleState('Kerala');
+    expect(component.isExpanded('Kerala')).toBeTrue();
+    await component.toggleState('Kerala');
+    expect(component.isExpanded('Kerala')).toBeFalse();
+    await component.toggleState('Kerala');
+    expect(reports.getUlbs).toHaveBeenCalledTimes(1); // the loaded page is kept
+  });
+
+  it('shows an inline error when a state\u2019s ULBs fail, and retries from the same place', async () => {
+    await create();
+    reports.getUlbs.and.returnValue(throwError(() => new Error('boom')));
+    await component.toggleState('Kerala');
+    expect(component.ulbs()['Kerala'].error).toContain('could not be loaded');
+    expect(component.moreFor('Kerala')?.error).toContain('could not be loaded');
+    expect(component.remaining('Kerala')).toBe(0);
+
+    reports.getUlbs.and.callFake((_f, _s, offset) => of(page(25, 30, offset)));
+    await component.loadUlbs('Kerala');
+    expect(reports.getUlbs.calls.mostRecent().args[2]).toBe(0);
+    expect(component.ulbs()['Kerala'].error).toBe('');
+    expect(component.remaining('Kerala')).toBe(5);
+    expect(component.remaining('Nowhere')).toBe(0);
+  });
+
+  it('does not ask for the same page twice while it is loading', async () => {
+    await create();
+    const pending = new Subject<PropertyTaxUlbPage>();
+    reports.getUlbs.and.returnValue(pending);
+    const first = component.toggleState('Kerala');
+    await component.loadUlbs('Kerala');
+    expect(reports.getUlbs).toHaveBeenCalledTimes(1);
+    pending.next(page(25, 30));
+    pending.complete();
+    await first;
+  });
+
+  it('ignores ULB pages and summaries that arrive after the filters changed', async () => {
+    await create();
+    const ulbs = new Subject<PropertyTaxUlbPage>();
+    reports.getUlbs.and.returnValue(ulbs);
+    const opening = component.toggleState('Kerala');
+    const slowSummary = new Subject<PropertyTaxSummary>();
+    reports.getSummary.and.returnValue(slowSummary);
+    const oldRun = component.run();
+    reports.getSummary.and.returnValue(of(KERALA));
+    component.setStates(['Kerala']);
+    reports.getUlbs.and.returnValue(of(page(3, 3)));
+    await component.run();
+
+    ulbs.next(page(25, 30));
+    ulbs.complete();
+    await opening;
+    slowSummary.next(ALL_STATES);
+    slowSummary.complete();
+    await oldRun;
+
+    expect(component.summary()).toEqual(KERALA);
+    expect(component.ulbs()['Kerala'].rows.length).toBe(3);
+    expect(component.loading()).toBeFalse();
+  });
+
+  it('keeps a failed ULB page quiet when the filters changed meanwhile', async () => {
+    await create();
+    const ulbs = new Subject<PropertyTaxUlbPage>();
+    reports.getUlbs.and.returnValue(ulbs);
+    const opening = component.toggleState('Kerala');
+    await component.run();
+    ulbs.error(new Error('late'));
+    await opening;
+    expect(component.ulbs()['Kerala']).toBeUndefined();
+  });
+
+  it('explains a failed download that is not rate limiting, and ignores a second click meanwhile', async () => {
+    await create();
+    let finish!: () => void;
+    reports.download.and.returnValue(new Promise<void>((resolve) => (finish = resolve)));
+    const first = component.download();
+    await component.download();
+    expect(reports.download).toHaveBeenCalledTimes(1);
+    finish();
+    await first;
+
+    reports.download.and.rejectWith(new Error('network'));
+    await component.download();
+    expect(component.downloadError()).toBe('The report could not be downloaded. Please try again.');
+  });
+
+  it('labels one year, no years, and the total row', async () => {
+    reports.getSummary.and.returnValue(of({ ...ALL_STATES, years: ['2024-25'] }));
+    await create();
+    expect(component.yearRange()).toBe('2024-25');
+    expect(component.totalLabel()).toBe('All India total');
+    expect(component.showTotal()).toBeTrue();
+
+    component.summary.set(null);
+    expect(component.yearRange()).toBe('');
+    expect(component.showTotal()).toBeFalse();
+    expect(component.stateOptions()).toEqual(['Kerala', 'Telangana']);
+    component.options.set(null);
+    expect(component.stateOptions()).toEqual([]);
+  });
+
+  it('Back to top does nothing when the state row is not on screen', async () => {
+    await create();
+    expect(() => component.scrollToState('Nowhere')).not.toThrow();
+  });
+
+  it('treats a State user without a usable state name as having none', async () => {
+    currentUser = { role: 'STATE', stateName: 42 };
+    await create();
+    expect(component.ownState()).toBe('');
+    expect(text()).toContain('not available for your state');
+  });
 });
