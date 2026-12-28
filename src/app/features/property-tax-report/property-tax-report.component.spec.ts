@@ -213,6 +213,9 @@ describe('PropertyTaxReportComponent', () => {
 
   it('downloads with the applied filters and explains rate limiting', async () => {
     await create();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.ptr-btn--download')!;
+    expect(button.textContent!.trim()).toBe('Download Report');
+    expect(button.classList).toContain('ptr-btn--primary'); // same colour as Run report
     await component.download();
     expect(reports.download).toHaveBeenCalledWith({ states: [], cities: [], years: [] });
 

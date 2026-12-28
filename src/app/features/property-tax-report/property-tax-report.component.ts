@@ -284,7 +284,7 @@ export class PropertyTaxReportComponent implements OnInit {
       this.downloadError.set(
         (error as { status?: number })?.status === 429
           ? 'Too many downloads in a minute. Please wait a moment and try again.'
-          : 'The Excel could not be downloaded. Please try again.',
+          : 'The report could not be downloaded. Please try again.',
       );
     } finally {
       this.downloading.set(false);

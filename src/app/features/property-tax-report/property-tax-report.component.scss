@@ -3,7 +3,6 @@
   --ptr-muted: #5b6b82;
   --ptr-line: #dfe5ef;
   --ptr-blue: #1f4e99;
-  --ptr-orange: #c25a12;
   --ptr-orange-line: #e8772e;
   display: block;
   color: var(--ptr-ink);
@@ -91,16 +90,6 @@
     background: transparent;
     color: var(--ptr-blue);
     padding: 0 8px;
-  }
-
-  &--download {
-    background: #fff;
-    color: var(--ptr-orange);
-    border-color: var(--ptr-orange);
-
-    &:hover:not(:disabled) {
-      background: #fff4eb;
-    }
   }
 }
 
