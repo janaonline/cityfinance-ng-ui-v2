@@ -13,20 +13,18 @@ import {
   viewChild,
 } from '@angular/core';
 
-/** Row height of the option list (matches Superset/antd: 22px line + 5px padding top and bottom). */
-export const DALGO_SELECT_ROW_PX = 32;
+/** Row height of the option list (22px line + 5px padding top and bottom). */
+export const REPORT_SELECT_ROW_PX = 32;
 const MAX_VISIBLE_ROWS = 8;
 
 let nextId = 0;
 
 /**
- * A select that looks and behaves like the selects in Dalgo's (Superset 5 / antd) filter bar:
- * "N options" placeholder, a "+ N ..." tag for multi-select, type-to-search while open, a
- * "Select All (N)" row, and the same colours, sizes and focus ring. Used by the Data Hub filter bar
- * so it reads as Dalgo's own filters.
+ * Searchable single/multi select for the Report filters: type-to-search while open, a "Select All (N)"
+ * row for multi-select, a virtual-scrolled list (a state can have hundreds of ULBs) and keyboard support.
  */
 @Component({
-  selector: 'app-dalgo-select',
+  selector: 'app-report-select',
   imports: [
     CdkOverlayOrigin,
     CdkConnectedOverlay,
@@ -34,28 +32,35 @@ let nextId = 0;
     CdkFixedSizeVirtualScroll,
     CdkVirtualForOf,
   ],
-  templateUrl: './dalgo-select.component.html',
-  styleUrl: './dalgo-select.component.scss',
-  host: { class: 'dalgo-select' },
+  templateUrl: './report-select.component.html',
+  styleUrl: './report-select.component.scss',
+  host: { class: 'report-select' },
 })
-export class DalgoSelectComponent {
+export class ReportSelectComponent {
   readonly options = input<readonly string[]>([]);
   readonly multiple = input(false);
   /** Selected values (multi) or a one-item list / empty list (single). */
   readonly value = input<readonly string[]>([]);
   readonly ariaLabel = input('');
+  /** Shown when nothing is picked (e.g. "All States"); defaults to "N options". */
+  readonly placeholderText = input('');
   readonly disabled = input(false);
   readonly valueChange = output<string[]>();
 
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
-  readonly listId = `dalgo-select-list-${nextId++}`;
+  readonly listId = `report-select-list-${nextId++}`;
 
   readonly open = signal(false);
   readonly search = signal('');
   readonly activeIndex = signal(0);
-  readonly panelWidth = signal(164);
+  readonly panelWidth = signal(200);
 
-  readonly placeholder = computed(() => `${this.options().length} options`);
+  readonly placeholder = computed(() => this.placeholderText() || `${this.options().length} options`);
+  /** What the closed field shows for a multi-select with picks. */
+  readonly summary = computed(() => {
+    const picked = this.value();
+    return picked.length === 1 ? picked[0] : `${picked.length} selected`;
+  });
   readonly selected = computed(() => new Set(this.value()));
   readonly filtered = computed(() => {
     const term = this.search().trim().toLowerCase();
@@ -73,7 +78,7 @@ export class DalgoSelectComponent {
     return this.filtered().length > 0 && this.filtered().every((o) => picked.has(o));
   });
   readonly listHeight = computed(
-    () => Math.max(1, Math.min(this.rows().length, MAX_VISIBLE_ROWS)) * DALGO_SELECT_ROW_PX,
+    () => Math.max(1, Math.min(this.rows().length, MAX_VISIBLE_ROWS)) * REPORT_SELECT_ROW_PX,
   );
 
   readonly positions: ConnectedPosition[] = [
@@ -84,7 +89,7 @@ export class DalgoSelectComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
-    // Focus the search box as soon as the dropdown opens (it replaces the placeholder, as in antd).
+    // Focus the search box as soon as the dropdown opens (it replaces the placeholder).
     effect(() => {
       if (!this.open()) return;
       untracked(() => queueMicrotask(() => this.searchInput()?.nativeElement.focus()));
@@ -98,7 +103,7 @@ export class DalgoSelectComponent {
 
   show(): void {
     if (this.disabled() || this.open()) return;
-    this.panelWidth.set(Math.max(164, this.host.nativeElement.getBoundingClientRect().width));
+    this.panelWidth.set(Math.max(200, this.host.nativeElement.getBoundingClientRect().width));
     this.search.set('');
     this.activeIndex.set(0);
     this.open.set(true);

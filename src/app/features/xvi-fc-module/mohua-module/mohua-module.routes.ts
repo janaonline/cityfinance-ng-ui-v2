@@ -100,8 +100,7 @@ export const MOHUA_CLAIMS_READ_ROUTES: Routes = [
   },
   {
     path: 'om-history',
-    loadComponent: () =>
-      import('./om-generation/om-history/om-history.component').then((m) => m.OmHistoryComponent),
+    loadComponent: () => import('./om-generation/om-history/om-history.component').then((m) => m.OmHistoryComponent),
   },
 ];
 
@@ -116,6 +115,12 @@ export const MOHUA_ROUTES: Routes = [
         redirectTo: 'overview',
       },
       ...MOHUA_DASHBOARD_ROUTES,
+      // MoHUA's own (not in MOHUA_DASHBOARD_ROUTES): DoE and PMU don't get the report, and the API refuses them.
+      {
+        path: 'report',
+        loadComponent: () =>
+          import('../../property-tax-report/property-tax-report.component').then((m) => m.PropertyTaxReportComponent),
+      },
       {
         path: 'roles-teams-unified-view',
         loadComponent: () =>
@@ -145,8 +150,7 @@ export const MOHUA_ROUTES: Routes = [
       },
       {
         path: 'om-generation',
-        loadComponent: () =>
-          import('./om-generation/om-generation.component').then((m) => m.OmGenerationComponent),
+        loadComponent: () => import('./om-generation/om-generation.component').then((m) => m.OmGenerationComponent),
       },
       {
         path: 'om-generation/letter/:claimLetterId',
