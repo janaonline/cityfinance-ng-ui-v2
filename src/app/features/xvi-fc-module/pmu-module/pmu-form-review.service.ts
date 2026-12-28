@@ -56,8 +56,11 @@ export class PmuFormReviewService {
     query: PmuDevolutionRowsQuery,
   ): Observable<PmuDevolutionRowsResult> {
     let params = new HttpParams();
+    if (query.search) params = params.set('search', query.search);
     if (query.page !== undefined) params = params.set('page', String(query.page));
     if (query.limit !== undefined) params = params.set('limit', String(query.limit));
+    if (query.sortBy !== undefined) params = params.set('sortBy', query.sortBy);
+    if (query.sortDir !== undefined) params = params.set('sortDir', query.sortDir);
 
     return this.http
       .get<PmuApiResponse<{ rows: PmuDevolutionRow[] }>>(this.buildUrl(form, stateId, yearId, installment, 'rows'), {

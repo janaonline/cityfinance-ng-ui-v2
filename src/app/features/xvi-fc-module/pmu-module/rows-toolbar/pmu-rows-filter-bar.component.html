@@ -1,0 +1,47 @@
+<fieldset class="border rounded-3 shadow-sm filters">
+  <legend class="float-none w-auto m-2 p-0">Filter By:</legend>
+
+  <div class="d-flex flex-wrap gap-3 m-3 mt-0 align-items-center">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filter-field filter-field--search">
+      <mat-label>ULB</mat-label>
+      <input
+        type="text"
+        matInput
+        [formControl]="search"
+        [placeholder]="searchPlaceholder()"
+        aria-label="Search ULB rows"
+        data-cy="pmu-rows-search"
+      />
+      <i matSuffix class="bi bi-search text-secondary me-3" aria-hidden="true"></i>
+    </mat-form-field>
+
+    @for (filter of filters(); track filter.key) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always" class="filter-field">
+        <mat-label>{{ filter.label }}</mat-label>
+        <mat-select
+          [value]="picked()[filter.key] ?? ''"
+          (selectionChange)="pick(filter.key, $event.value)"
+          [attr.aria-label]="filter.label"
+          [attr.data-cy]="'pmu-rows-filter-' + filter.key"
+          panelClass="pmu-compact-panel"
+        >
+          <mat-option value="">All</mat-option>
+          @for (option of filter.options; track option.value) {
+            <mat-option [value]="option.value">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+
+    <button
+      type="button"
+      class="btn btn-link p-2 ms-auto"
+      (click)="onReset()"
+      aria-label="Reset filters"
+      title="Reset filters"
+      data-cy="pmu-rows-reset"
+    >
+      <i class="fs-4 bi bi-arrow-counterclockwise reset-icon" aria-hidden="true"></i>
+    </button>
+  </div>
+</fieldset>

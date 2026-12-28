@@ -435,8 +435,9 @@
                   <td
                     class="ue-cond"
                     [class.ue-cell--failed]="isFailedCell(row, c.key)"
-                    [matTooltip]="exactAmount(row.amounts?.[ci] ?? null)"
-                    [matTooltipDisabled]="!row.amounts?.[ci]"
+                    [class.ue-cell--term-soon]="isTermSoonCell(row, ci)"
+                    [matTooltip]="cellTooltip(row, ci)"
+                    [matTooltipDisabled]="!cellTooltip(row, ci)"
                   >
                     @if (row.requests?.[ci]; as request) {
                       <app-exemption-request-card
@@ -452,6 +453,10 @@
                       />
                     } @else {
                       {{ conditionText(row, ci) }}
+                      @if (isTermSoonCell(row, ci)) {
+                        <i class="bi bi-clock-history ms-1" aria-hidden="true"></i>
+                        <span class="visually-hidden">{{ row.details?.[ci] }}</span>
+                      }
                     }
                   </td>
                 }

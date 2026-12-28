@@ -90,6 +90,63 @@ describe('EulbRowsDialogComponent', () => {
     });
   });
 
+  // ─── Elected Body term expiry ───────────────────────────────────────────────
+
+  describe('term expiry', () => {
+    const expiry = {
+      today: '2026-12-22',
+      cutoff: '2026-12-29',
+      defaultCutoff: '2026-12-29',
+      flagWithin: '1w',
+      filterWindows: ['1w', '1m'],
+      blocksEnded: true,
+      flaggedCount: 1,
+    };
+
+    beforeEach(() => {
+      service.getRows.and.returnValue(
+        of({
+          data: {
+            rows: [
+              {
+                ...row,
+                electedBodyStatus: 'Constituted' as const,
+                dateOfExpiry: '2026-12-20',
+                validationStatus: 'VALID' as const,
+                expiry: { state: 'ENDED' as const, expiresOn: '2026-12-20', daysLeft: -2 },
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 20,
+            expiry,
+          },
+        }),
+      );
+    });
+
+    it('shows the cutoff line and an Ended chip in the Date of Expiry cell, with no return button', () => {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-cy="term-expiry-line"]')?.textContent).toContain(
+        '1 row has a term ending before 29 Dec 2026 (1 week from today).',
+      );
+      expect(host.querySelector('[data-cy="term-expiry-chip"]')?.textContent?.trim()).toBe('Ended');
+      expect(host.querySelector('[data-cy="pmu-return-flagged"], [data-cy="so-mark-flagged"]')).toBeNull();
+    });
+
+    it('reloads from page 1 with the picked cutoff and only the flagged rows', () => {
+      fixture.detectChanges();
+      component.onCutoffChange('2027-01-22');
+      component.onFlaggedOnlyChange(true);
+      expect(service.getRows).toHaveBeenCalledWith(
+        stateId,
+        yearId,
+        jasmine.objectContaining({ page: 1, expiryBefore: '2027-01-22', flaggedOnly: true }),
+      );
+    });
+  });
+
   // ─── "Error field" filter removed (now matches Devolution Formula, which never had one) ────
 
   it('no longer has an errorField control on the filter form', () => {

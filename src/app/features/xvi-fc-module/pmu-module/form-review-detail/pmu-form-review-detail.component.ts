@@ -2,7 +2,8 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params } from '@angular/router';
 import { FormGroup } from '@angular/forms';
-import { Subject, filter } from 'rxjs';
+import { Subject, Subscription, filter } from 'rxjs';
+import { MatSortModule, Sort } from '@angular/material/sort';
 import { DynamicFormComponent } from '../../../../shared/dynamic-form/dynamic-form.component';
 import { DynamicFormService } from '../../../../shared/dynamic-form/dynamic-form.service';
 import { UtilityService } from '../../../../core/services/utility.service';
@@ -27,7 +28,13 @@ import {
 import { PmuReviewFormId, pmuFormOption, pmuStatusBadgeClass, pmuStatusLabel } from '../pmu-review.config';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
 import { bindAwardPeriodDurationDerivation } from '../../common/utils/award-period-duration-binding.utils';
-import { PmuDevolutionRow, PmuFormReviewData } from '../pmu-review.models';
+import { PmuDevolutionRow, PmuDevolutionSortField, PmuFormReviewData } from '../pmu-review.models';
+import {
+  EMPTY_PMU_ROWS_FILTER,
+  PmuRowsFilterBarComponent,
+  PmuRowsFilterValue,
+} from '../rows-toolbar/pmu-rows-filter-bar.component';
+import { PmuRowsPagerComponent } from '../rows-toolbar/pmu-rows-pager.component';
 import { PmuFormReviewService } from '../pmu-form-review.service';
 import {
   buildPmuUndoConfirm,
@@ -52,6 +59,9 @@ import {
     PreLoaderComponent,
     AmountDisplayToggleComponent,
     TruncatedTextComponent,
+    MatSortModule,
+    PmuRowsFilterBarComponent,
+    PmuRowsPagerComponent,
   ],
   templateUrl: './pmu-form-review-detail.component.html',
   styleUrl: './pmu-form-review-detail.component.scss',
@@ -145,8 +155,14 @@ export class PmuFormReviewDetailComponent {
   readonly total = signal(0);
   readonly limit = 25;
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.total() / this.limit)));
-  readonly hasPrev = computed(() => this.page() > 1);
-  readonly hasNext = computed(() => this.page() < this.totalPages());
+  readonly sort = signal<Sort | null>(null);
+  /** Rows in the whole submission, learnt from an unsearched load; null until the first one. 0 means "no rows at
+   *  all", as opposed to a search matching nothing. */
+  readonly datasetTotal = signal<number | null>(null);
+  /** Filter state lives here, not in the URL, whose query params are the worklist's own. */
+  private filterValue: PmuRowsFilterValue = EMPTY_PMU_ROWS_FILTER;
+  /** Cancels a slower, older rows request so it can't overwrite newer rows. */
+  private rowsSub: Subscription | null = null;
 
   readonly formatAmount = (value: number | null | undefined) => this.amountDisplay.format(value, 'inr');
   readonly formatAmountExact = (value: number | null | undefined) => this.amountDisplay.formatExact(value);
@@ -194,22 +210,40 @@ export class PmuFormReviewDetailComponent {
   }
 
   private loadRows(yearId: string, page: number): void {
+    const sort = this.sort();
+    const search = this.filterValue.search;
+
     this.isLoadingRows.set(true);
-    this.reviewService
-      .getRows(this.formOption, this.stateId, yearId, this.resolveInstallment(), { page, limit: this.limit })
+    this.rowsSub?.unsubscribe();
+    this.rowsSub = this.reviewService
+      .getRows(this.formOption, this.stateId, yearId, this.resolveInstallment(), {
+        page,
+        limit: this.limit,
+        search: search || undefined,
+        sortBy: sort?.direction ? (sort.active as PmuDevolutionSortField) : undefined,
+        sortDir: sort?.direction ? sort.direction : undefined,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.rows.set(result.rows);
           this.page.set(result.page);
           this.total.set(result.total);
+          if (!search) this.datasetTotal.set(result.total);
           this.isLoadingRows.set(false);
         },
         error: () => {
           this.isLoadingRows.set(false);
+          // As before: a failed first load reads as an empty table rather than a page stuck loading.
+          if (this.datasetTotal() === null) this.datasetTotal.set(0);
           this.utilityService.triggerSnackbar('Unable to load the ULB-wise allocation rows.', 'snackbar-danger');
         },
       });
+  }
+
+  private reloadRows(): void {
+    const yearId = this.moduleService.yearId();
+    if (yearId) this.loadRows(yearId, 1);
   }
 
   goToPage(page: number): void {
@@ -217,6 +251,24 @@ export class PmuFormReviewDetailComponent {
     const yearId = this.moduleService.yearId();
     if (!yearId) return;
     this.loadRows(yearId, page);
+  }
+
+  /** Material's third click (direction '') goes back to the original row order. */
+  onSortChange(sort: Sort): void {
+    this.sort.set(sort.direction ? sort : null);
+    this.reloadRows();
+  }
+
+  onFiltersChanged(value: PmuRowsFilterValue): void {
+    this.filterValue = value;
+    this.reloadRows();
+  }
+
+  /** Reset clears the sort too. */
+  onFiltersReset(): void {
+    this.filterValue = EMPTY_PMU_ROWS_FILTER;
+    this.sort.set(null);
+    this.reloadRows();
   }
 
   /** Reloads metadata after a mutation — never locally patches status/remarks; the reloaded
