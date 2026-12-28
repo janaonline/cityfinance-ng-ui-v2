@@ -784,6 +784,7 @@ export class DurComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const docsBefore = this.documents();
     try {
       const result = await firstValueFrom(this.http.get<unknown>(`${API}xvi-fc/dur/by-ulb/${ulbId}/${designYearId}`));
       const status = unwrap<{
@@ -830,9 +831,9 @@ export class DurComponent implements OnInit, OnDestroy {
       this.passedReplacementsLimit.set(status.passedReplacementsLimit ?? 0);
 
       this.documents.update((docs) =>
-        docs.map((doc) => {
-          // Still uploading: the server only has the earlier file, so keep this card as it is.
-          if (doc.status === 'uploading') return doc;
+        docs.map((doc, i) => {
+          // Still uploading, or changed since this request was sent: the card is newer than the response.
+          if (doc.status === 'uploading' || doc !== docsBefore[i]) return doc;
           const saved = status.documents.find((d) => d.docId === doc.id);
           if (!saved?.currentUpload) return doc;
           const cu = saved.currentUpload;
