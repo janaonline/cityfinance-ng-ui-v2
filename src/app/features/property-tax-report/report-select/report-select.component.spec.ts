@@ -111,6 +111,29 @@ describe('ReportSelectComponent', () => {
     expect(component.open()).toBeTrue();
   });
 
+  it('shows what is picked in the search box while the list is open, not the placeholder', () => {
+    create({ multiple: true, value: ['Kerala', 'Telangana'] });
+    component.show();
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('.ds-trigger__search') as HTMLInputElement).placeholder).toBe(
+      '2 selected',
+    );
+  });
+
+  it('ticks every picked option while the list is open', async () => {
+    create({ multiple: true, value: ['Kerala'] });
+    component.show();
+    fixture.detectChanges();
+    // The virtual-scroll list draws its rows after it has measured itself.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const ticked = Array.from(document.querySelectorAll('.ds-option'))
+      .filter((o) => o.querySelector('.ds-option__tick'))
+      .map((o) => o.textContent!.trim());
+    expect(ticked).toEqual(['Kerala']);
+  });
+
   it('does not open while disabled', () => {
     create({ disabled: true });
     component.show();

@@ -95,9 +95,14 @@ export class PropertyTaxReportComponent implements OnInit {
     return states.length === 1 ? states[0].name : '';
   });
   readonly singleCity = computed(() => (this.applied().cities.length === 1 ? this.applied().cities[0] : ''));
+  /** Several states picked (not all of India): the breadcrumb and title say how many. */
+  readonly pickedStatesCount = computed(() =>
+    this.applied().states.length > 1 && !this.singleState() ? (this.summary()?.states.length ?? 0) : 0,
+  );
   readonly title = computed(() => {
     if (this.singleState() && this.singleCity()) return `${this.singleCity()}: property tax collection`;
     if (this.singleState()) return `${this.singleState()}: property tax collection by ULB`;
+    if (this.pickedStatesCount()) return `Property tax collection, ${this.pickedStatesCount()} states`;
     return 'Property tax collection, State-wise';
   });
   readonly yearRange = computed(() => {
@@ -186,6 +191,7 @@ export class PropertyTaxReportComponent implements OnInit {
       const summary = await firstValueFrom(this.reports.getSummary(filters));
       if (this.applied() !== filters) return; // a newer run started meanwhile
       this.summary.set(summary);
+      this.scrollTableToStart();
       if (summary.states.length === 1) await this.toggleState(summary.states[0].name);
     } catch (error) {
       console.error('Property Tax report could not be loaded:', error);
@@ -271,6 +277,11 @@ export class PropertyTaxReportComponent implements OnInit {
     row.querySelector<HTMLElement>('button.ptr-drill')?.focus({ preventScroll: true });
   }
 
+  /** A new run starts the table at its first year and first row (not where the last run was scrolled to). */
+  private scrollTableToStart(): void {
+    this.host.nativeElement.querySelector<HTMLElement>('.ptr-table-wrap')?.scrollTo({ top: 0, left: 0 });
+  }
+
   remaining(state: string): number {
     const entry = this.ulbs()[state];
     return entry ? Math.max(0, entry.total - entry.rows.length) : 0;
@@ -295,7 +306,15 @@ export class PropertyTaxReportComponent implements OnInit {
   }
 
   formatAmount(value: number | null): string {
-    return value === null ? 'N/A' : amountFormat.format(value);
+    if (value === null) return 'N/A';
+    // A real but tiny amount would round to "0.00" and read as zero.
+    if (value > 0 && value < 0.005) return '<0.01';
+    return amountFormat.format(value);
+  }
+
+  /** "1 ULB", "2 ULBs". */
+  ulbCount(count: number): string {
+    return `${count} ${count === 1 ? 'ULB' : 'ULBs'}`;
   }
 
   chip(source: string): { short: string; cls: string } {

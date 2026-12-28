@@ -143,13 +143,27 @@ $font: inherit;
 
 .ds-option {
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   height: 32px;
   padding: 5px 12px;
   line-height: 22px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   cursor: pointer;
+
+  &__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  // A tick on every picked option, so a multi-select shows what is picked while the list is open.
+  &__tick {
+    flex-shrink: 0;
+    color: #1f4e99;
+  }
 
   &--active {
     background: #f5f5f5;

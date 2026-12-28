@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
+import { SUPPRESS_ERROR_TOAST } from '../../core/security/custom-http.interceptor';
 import { environment } from '../../../environments/environment';
 import { PropertyTaxReportService, fileNameFromDisposition } from './property-tax-report.service';
 
@@ -59,6 +60,18 @@ describe('PropertyTaxReportService', () => {
       headers: { 'Content-Disposition': 'attachment; filename="Property_Tax_Collection_2026-12-24.xlsx"' },
     });
     await done;
+  });
+
+  it('turns off the global error toast on every call, since the page shows its own errors', () => {
+    void firstValueFrom(service.getFilterOptions());
+    void firstValueFrom(service.getSummary(filters));
+    void firstValueFrom(service.getUlbs(filters, 'Kerala', 0, 25));
+    void service.download(filters).catch(() => undefined);
+    for (const path of ['filter-options', 'summary', 'ulbs', 'download']) {
+      const req = http.expectOne(`${base}/${path}`);
+      expect(req.request.context.get(SUPPRESS_ERROR_TOAST)).withContext(path).toBeTrue();
+      req.flush(null, { status: 429, statusText: 'Too Many Requests' });
+    }
   });
 
   it('reads the file name from Content-Disposition, with a fallback', () => {
