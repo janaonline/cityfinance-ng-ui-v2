@@ -100,7 +100,8 @@ export const MOHUA_CLAIMS_READ_ROUTES: Routes = [
   },
   {
     path: 'om-history',
-    loadComponent: () => import('./om-generation/om-history/om-history.component').then((m) => m.OmHistoryComponent),
+    loadComponent: () =>
+      import('./om-generation/om-history/om-history.component').then((m) => m.OmHistoryComponent),
   },
 ];
 
@@ -150,7 +151,8 @@ export const MOHUA_ROUTES: Routes = [
       },
       {
         path: 'om-generation',
-        loadComponent: () => import('./om-generation/om-generation.component').then((m) => m.OmGenerationComponent),
+        loadComponent: () =>
+          import('./om-generation/om-generation.component').then((m) => m.OmGenerationComponent),
       },
       {
         path: 'om-generation/letter/:claimLetterId',
