@@ -3,12 +3,15 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { BackButtonComponent } from '../../../shared/back-navigation/back-button.component';
+import { rememberPlace } from '../../../shared/back-navigation/back-navigation.service';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { findRouteParam } from '../../route-params.util';
 import { CountUpDirective, RevealDirective } from '../../state-detail/state-detail.directives';
 import {
   CLAIMS_INSTALLMENT,
   StateClaimLetters,
+  claimLettersPageName,
   claimStatusBadgeClass,
   claimStatusLabel,
   formatReceivedOn,
@@ -59,7 +62,15 @@ const STAMP_ICON: Readonly<Record<string, string>> = {
   selector: 'app-mohua-state-claim-letters',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MatButtonModule, MatCardModule, MohuaPageLoaderComponent, RevealDirective, CountUpDirective],
+  imports: [
+    RouterLink,
+    BackButtonComponent,
+    MatButtonModule,
+    MatCardModule,
+    MohuaPageLoaderComponent,
+    RevealDirective,
+    CountUpDirective,
+  ],
   templateUrl: './state-claim-letters.component.html',
   styleUrl: './state-claim-letters.component.scss',
 })
@@ -117,6 +128,13 @@ export class StateClaimLettersComponent implements OnInit {
       },
     };
   });
+
+  constructor() {
+    // No filters here: only its name, and where it was scrolled to.
+    rememberPlace('state-claim-letters', {
+      name: () => claimLettersPageName(this.data()?.state.name),
+    });
+  }
 
   ngOnInit(): void {
     this.load();

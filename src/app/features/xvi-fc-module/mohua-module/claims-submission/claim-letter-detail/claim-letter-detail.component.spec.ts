@@ -4,13 +4,14 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
+import { fakePlaces } from '../../../shared/back-navigation/back-navigation.testing';
 import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { MohuaStateDetailService } from '../../state-detail/mohua-state-detail.service';
 import { StateDetailData } from '../../state-detail/state-detail.models';
-import { ClaimLetterDetail, ClaimLetterUlbs } from '../claims-submission.models';
+import { ClaimLetterDetail, ClaimLetterSoDecision, ClaimLetterUlbs } from '../claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission.service';
 import { ClaimLetterDetailComponent } from './claim-letter-detail.component';
 
@@ -178,16 +179,19 @@ describe('ClaimLetterDetailComponent', () => {
     }).compileComponents();
   });
 
-  it("goes Back to the State's claim letters by default", () => {
-    const host = create();
-    expect(host.querySelector('.cs-back')?.textContent).toContain('Claim Letters');
+  const backLink = (host: HTMLElement) => host.querySelector('a[data-cy="back-button"]') as HTMLAnchorElement;
+
+  it("links Back to the State's claim letters when opened directly", () => {
+    const link = backLink(create());
+    expect(link.textContent?.trim()).toBe(`Back to ${detail.state.name} Claim Letters`);
+    expect(link.getAttribute('href')).toBe('/claims-submission/s1');
   });
 
-  it('goes Back to the ULB Eligibility page, filters included, when opened from it', () => {
+  it('links Back to the ULB Eligibility page, filters included, when opened from it and refreshed', () => {
     const url = '/xvifc/y1/claims-submission/s1/ulb-eligibility?batch=2';
     spyOn(TestBed.inject(Location), 'getState').and.returnValue({ ulbEligibilityUrl: url });
     const host = create();
-    const back = host.querySelector('a.cs-back') as HTMLAnchorElement;
+    const back = backLink(host);
     expect(back.textContent).toContain('Back to Claim Eligibility');
     expect(back.getAttribute('href')).toBe(url);
   });
@@ -566,6 +570,45 @@ describe('ClaimLetterDetailComponent', () => {
     expect(trigger(host, 1)).toBeNull();
   });
 
+  it('shows an "Auto Exempted" pill with its own card, alone or under "Exemption sought"', () => {
+    const autoExemption = {
+      constitutedOn: '2025-12-13T00:00:00.000Z',
+      gazetteNumber: '462',
+      forms: ['Audited Financial Statements', 'DUR'],
+      document: { name: 'gazette.pdf', url: 'https://signed/g' },
+    };
+    const request = { ground: 'Provisional', details: 'd', document: null };
+    const [plain, exempt] = ulbs.items;
+    const items = [
+      plain,
+      { ...plain, ulbId: 'u3', name: 'Tarapur', autoExemption },
+      { ...exempt, exemptions: [{ formId: 31, exemptionId: 'e1', status: 5, request }], autoExemption },
+    ];
+    service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, items }));
+    const host = create();
+    const statusCells = Array.from(host.querySelectorAll('tbody tr')).map((tr) => tr.querySelectorAll('td')[3]);
+    const pills = (cell: Element) => Array.from(cell.querySelectorAll('.cs-badge')).map((p) => p.textContent?.trim());
+
+    expect(statusCells.map(pills)).toEqual([['Eligible'], ['Auto Exempted'], ['Exemption sought', 'Auto Exempted']]);
+
+    const triggers = Array.from(
+      statusCells[2].querySelectorAll<HTMLButtonElement>('[data-cy="exemption-request-trigger"]'),
+    );
+    const opened = triggers.map((trigger) => {
+      trigger.click();
+      fixture.detectChanges();
+      const card = document.querySelector('[data-cy="exemption-request-card"]')!;
+      const shown = [card.querySelector('h3')?.textContent?.trim(), card.querySelector('dd')?.textContent?.trim()];
+      card.querySelector<HTMLButtonElement>('[data-cy="exemption-request-close"]')!.click();
+      fixture.detectChanges();
+      return shown;
+    });
+    expect(opened).toEqual([
+      ['Exemption request from the State', 'Provisional'],
+      ['Auto exemption', 'New ULB, constituted on 13 Dec 2025'],
+    ]);
+  });
+
   it('links each ULB to its page, remembering this claim letter so Back returns here', () => {
     const link = create().querySelector('tbody tr a.cl-ulb-link') as HTMLAnchorElement;
 
@@ -942,31 +985,205 @@ describe('ClaimLetterDetailComponent', () => {
     expect(host.querySelector('tbody tr a.cl-ulb-link')).not.toBeNull();
   });
 
-  it('searches the ULBs after a short pause, from page 1', fakeAsync(() => {
-    const host = create();
-    service.getClaimLetterUlbs.calls.reset();
+  describe('ULB list of a long letter', () => {
+    const all = Array.from({ length: 230 }, (_, i) => ({ ...ulbs.items[0], ulbId: `u${i + 1}`, name: `ULB ${i + 1}` }));
+    type Query = { search?: string; page?: number; limit?: number };
+    /** As the API answers: searched, sorted by name, one page; past the end, the last page. */
+    const answer = ({ search = '', page: asked = 1, limit = 20 }: Query): ClaimLetterUlbs => {
+      const found = all.filter((ulb) => ulb.name.includes(search));
+      const totalPages = Math.max(1, Math.ceil(found.length / limit));
+      const page = Math.min(asked, totalPages);
+      return {
+        items: found.slice((page - 1) * limit, page * limit),
+        pagination: { page, limit, total: found.length, totalPages },
+      };
+    };
+    const rows = (host: HTMLElement) => Array.from(host.querySelectorAll('tbody tr'));
+    const shown = (host: HTMLElement) => host.querySelector('.cl-ulbs [role="status"]')?.textContent;
+    const more = () => {
+      fixture.componentInstance.loadMoreUlbs();
+      fixture.detectChanges();
+    };
+    const type = (host: HTMLElement, term: string) => {
+      const input = host.querySelector('input[type="search"]') as HTMLInputElement;
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+    };
 
-    const input = host.querySelector('input[type="search"]') as HTMLInputElement;
-    input.value = 'Vizia';
-    input.dispatchEvent(new Event('input'));
-    tick(299);
-    expect(service.getClaimLetterUlbs).not.toHaveBeenCalled();
-    tick(1);
+    beforeEach(() => service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query))));
 
-    expect(service.getClaimLetterUlbs).toHaveBeenCalledOnceWith('c3', { search: 'Vizia', page: 1, limit: 20 });
-  }));
+    it('adds the next ULBs below, numbered on, up to the last one, with no page buttons', () => {
+      const host = create();
+      expect(service.getClaimLetterUlbs).toHaveBeenCalledOnceWith('c3', { search: '', page: 1, limit: 50 });
+      expect(shown(host)).toBe('Showing 50 of 230 ULBs');
+      expect(host.querySelector('nav')).toBeNull();
 
-  it('pages through the ULBs', () => {
-    service.getClaimLetterUlbs.and.returnValue(
-      of({ ...ulbs, pagination: { page: 1, limit: 20, total: 45, totalPages: 3 } }),
-    );
-    const host = create();
-    service.getClaimLetterUlbs.calls.reset();
+      more();
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({ search: '', page: 2, limit: 50 });
+      expect(rows(host).length).toBe(100);
+      expect(rows(host)[50].querySelector('td')?.textContent).toBe('51');
+      expect(rows(host)[50].textContent).toContain('ULB 51');
 
-    const next = Array.from(host.querySelectorAll('.cl-pager button')).find((b) => b.textContent?.includes('Next'));
-    (next as HTMLButtonElement).click();
+      more();
+      more();
+      expect(fixture.componentInstance.canLoadMoreUlbs()).toBeTrue();
+      more();
+      expect(shown(host)).toBe('Showing 230 of 230 ULBs');
+      expect(new Set(rows(host).map((row) => row.textContent)).size).toBe(230);
+      expect(fixture.componentInstance.canLoadMoreUlbs()).toBeFalse();
+    });
 
-    expect(service.getClaimLetterUlbs).toHaveBeenCalledWith('c3', { search: '', page: 2, limit: 20 });
+    it('searches all the ULBs after a short pause, from the first match', fakeAsync(() => {
+      const host = create();
+      more();
+      service.getClaimLetterUlbs.calls.reset();
+
+      type(host, 'ULB 22');
+      tick(299);
+      expect(service.getClaimLetterUlbs).not.toHaveBeenCalled();
+      tick(1);
+      fixture.detectChanges();
+
+      expect(service.getClaimLetterUlbs).toHaveBeenCalledOnceWith('c3', { search: 'ULB 22', page: 1, limit: 50 });
+      // Only 22 of these were loaded before.
+      expect(rows(host).length).toBe(11);
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+    }));
+
+    it('ignores a late answer to an older search, and to a load of more that a search overtook', fakeAsync(() => {
+      const answers: Subject<ClaimLetterUlbs>[] = [];
+      const host = create();
+      service.getClaimLetterUlbs.and.callFake(() => {
+        answers.push(new Subject<ClaimLetterUlbs>());
+        return answers[answers.length - 1];
+      });
+      more();
+      type(host, 'ULB 1');
+      tick(300);
+      type(host, 'ULB 22');
+      tick(300);
+
+      answers[2].next(answer({ search: 'ULB 22', limit: 50 }));
+      answers[2].complete();
+      answers[1].next(answer({ search: 'ULB 1', limit: 50 }));
+      answers[1].complete();
+      answers[0].next(answer({ page: 2, limit: 50 }));
+      answers[0].complete();
+      fixture.detectChanges();
+
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+      expect(fixture.componentInstance.ulbsLoading()).toBeFalse();
+    }));
+
+    it('keeps the ULBs shown when loading more fails, does not retry by itself, and goes on from Try again', () => {
+      const host = create();
+      service.getClaimLetterUlbs.and.returnValue(throwError(() => new Error('boom')));
+      more();
+      expect(rows(host).length).toBe(50);
+      expect(host.querySelector('.cl-ulbs [role="alert"]')?.textContent).toContain('Could not load more ULBs');
+      expect(fixture.componentInstance.canLoadMoreUlbs()).toBeFalse();
+
+      service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query)));
+      const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('.cl-ulbs button')).find((b) =>
+        b.textContent?.includes('Try again'),
+      );
+      retry!.click();
+      fixture.detectChanges();
+      expect(rows(host).length).toBe(100);
+      expect(host.querySelector('.cl-ulbs [role="alert"]')).toBeNull();
+    });
+
+    it('lists each match once when a failed search is tried again far down the list', fakeAsync(() => {
+      const host = create();
+      more();
+      more();
+      more();
+      service.getClaimLetterUlbs.and.returnValue(throwError(() => new Error('boom')));
+      type(host, 'ULB 22');
+      tick(300);
+      fixture.detectChanges();
+      expect(host.querySelector('.cl-ulbs [role="alert"]')?.textContent).toContain('Could not load the ULBs');
+
+      service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query)));
+      (host.querySelector('.cl-ulbs [role="alert"] button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(rows(host).length).toBe(11);
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+    }));
+
+    it('lists each match once on coming back from a ULB opened before the search was answered', fakeAsync(() => {
+      const places = fakePlaces();
+      const left = create();
+      more();
+      more();
+      more();
+      service.getClaimLetterUlbs.and.returnValue(NEVER);
+      type(left, 'ULB 22');
+      tick(300);
+      places.leave();
+      fixture.destroy();
+
+      service.getClaimLetterUlbs.and.callFake((_id, query) => of(answer(query)));
+      const host = create();
+      expect(rows(host).length).toBe(11);
+      expect(shown(host)).toBe('Showing 11 of 11 ULBs');
+    }));
+
+    it('keeps a return mark made while more ULBs were on their way', () => {
+      const host = create();
+      const next = new Subject<ClaimLetterUlbs>();
+      service.getClaimLetterUlbs.and.returnValue(next);
+      more();
+      const decision = { status: 'RETURNED', ulbFormIds: [33], rowFormIds: [], remark: 'x' };
+      service.decideUlb.and.returnValue(of(decision as unknown as ClaimLetterSoDecision));
+      fixture.componentInstance.clearDecision(fixture.componentInstance.ulbs()!.items[4]);
+
+      next.next(answer({ page: 2, limit: 50 }));
+      next.complete();
+      fixture.detectChanges();
+      expect(rows(host).length).toBe(100);
+      expect(rows(host)[4].classList).toContain('cl-row--returned');
+    });
+
+    it('loads as many ULBs again when the list is reloaded (after Approve or Return)', () => {
+      const host = create();
+      more();
+      more();
+      service.getClaimLetterUlbs.calls.reset();
+
+      fixture.componentInstance.loadUlbs();
+      fixture.detectChanges();
+      expect(service.getClaimLetterUlbs.calls.allArgs().map(([, query]) => query)).toEqual([
+        { search: '', page: 1, limit: 100 },
+        { search: '', page: 2, limit: 100 },
+      ]);
+      expect(rows(host).length).toBe(200);
+
+      more();
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({ search: '', page: 5, limit: 50 });
+      expect(rows(host)[200].textContent).toContain('ULB 201');
+    });
+
+    it('comes back to its search and as many ULBs, and gives its number as its name', fakeAsync(() => {
+      const places = fakePlaces();
+      const left = create();
+      type(left, 'ULB 1');
+      tick(300);
+      more();
+      more();
+      expect(fixture.componentInstance.ulbs()!.items.length).toBe(111);
+      expect(places.leave()).toBe(detail.number);
+      fixture.destroy();
+      service.getClaimLetterUlbs.calls.reset();
+
+      const host = create();
+      expect(service.getClaimLetterUlbs.calls.allArgs().map(([, query]) => query)).toEqual([
+        { search: 'ULB 1', page: 1, limit: 100 },
+        { search: 'ULB 1', page: 2, limit: 100 },
+      ]);
+      expect(rows(host).length).toBe(111);
+      expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('ULB 1');
+    }));
   });
 
   it('shows an error with a retry when the letter cannot be loaded', () => {

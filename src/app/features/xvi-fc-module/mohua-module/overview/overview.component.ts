@@ -17,6 +17,7 @@ import { AuthPermissionService } from '../../../../core/auth/auth-permission.ser
 import { ClaimLettersStates } from '../claims-submission/claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
 import { UlbEligibilityComponent } from '../claims-submission/ulb-eligibility/ulb-eligibility.component';
+import { rememberPlace } from '../../shared/back-navigation/back-navigation.service';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { findRouteParam } from '../route-params.util';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
@@ -26,6 +27,11 @@ import { OverviewData, StateStatus } from './overview.models';
 import { OverviewStatesGlanceComponent, StateFilter } from './states-glance/overview-states-glance.component';
 
 const LOAD_ERROR = 'Could not load the overview. Please try again.';
+
+interface OverviewPlace {
+  stateFilter: StateFilter | null;
+  selectedCode: string | null;
+}
 
 /** MoHUA overview: a briefing band with allocation and stage counts, every state at a glance, and (MoHUA and PMU) the
  *  selected State's claim eligibility. */
@@ -62,7 +68,12 @@ export class MohuaOverviewComponent {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly rows = computed(() => this.overview()?.rows ?? []);
-  readonly stateFilter = signal<StateFilter | null>(null);
+  /** The filter and State as the user left them, when they come back. */
+  private readonly place: OverviewPlace | null = rememberPlace<OverviewPlace>('overview', {
+    name: () => 'Overview',
+    save: () => ({ stateFilter: this.stateFilter(), selectedCode: this.selectedCode() }),
+  });
+  readonly stateFilter = signal<StateFilter | null>(this.place?.stateFilter ?? null);
   /** Claim letters per State and nationally; null until loaded, or if they fail, when the claim spots say "Coming soon". */
   readonly claims = signal<ClaimLettersStates | null>(null);
   private claimsRequest?: Subscription;
@@ -70,7 +81,7 @@ export class MohuaOverviewComponent {
   /** MoHUA and PMU have the Claims & Submissions pages (PMU read-only); DoE has none, so no eligibility section. */
   readonly canOpenClaims = this.permissions.isMohuaUser() || this.permissions.isPmuUser();
   /** The State picked in States at a glance; null leaves its default (the earliest under review, ...). */
-  readonly selectedCode = signal<string | null>(null);
+  readonly selectedCode = signal<string | null>(this.place?.selectedCode ?? null);
 
   private readonly statesSection = viewChild('states', { read: ElementRef<HTMLElement> });
   private readonly glance = viewChild(OverviewStatesGlanceComponent);

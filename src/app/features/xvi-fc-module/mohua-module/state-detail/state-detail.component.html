@@ -1,13 +1,5 @@
 <div class="sd-page">
-  <nav class="sd-crumb" aria-label="Breadcrumb" appReveal>
-    <a [routerLink]="['overview']" [relativeTo]="mohuaRoute"
-      ><i class="bi bi-grid" aria-hidden="true"></i> All States</a
-    >
-    @if (stateName()) {
-      <i class="bi bi-chevron-right" aria-hidden="true"></i>
-      <span aria-current="page">{{ stateName() }}</span>
-    }
-  </nav>
+  <app-back-button [parentLink]="['overview']" [relativeTo]="mohuaRoute" parentName="Overview" />
 
   @if (data(); as d) {
     <header class="sd-head" appReveal [revealDelay]="60">

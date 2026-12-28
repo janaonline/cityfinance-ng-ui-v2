@@ -1,4 +1,4 @@
-import { DatePipe, Location } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -36,6 +36,8 @@ import {
 } from 'rxjs';
 import { AmountDisplayModeService } from '../../../../../core/services/amount-display-mode.service';
 import { AmountDisplayToggleComponent } from '../../../../../shared/components/amount-display-toggle/amount-display-toggle.component';
+import { BackButtonComponent } from '../../../shared/back-navigation/back-button.component';
+import { rememberPlace } from '../../../shared/back-navigation/back-navigation.service';
 import { MohuaPageLoaderComponent } from '../../page-loader/page-loader.component';
 import { findRouteParam } from '../../route-params.util';
 import { ExemptionRequestCardComponent } from '../exemption-request-card/exemption-request-card.component';
@@ -54,6 +56,7 @@ import {
   UlbEligibilityFilter,
   UlbEligibilityRow,
   UlbEligibilitySortField,
+  claimLettersPageName,
   claimStatusBadgeClass,
   claimStatusLabel,
   formatOrdinal,
@@ -107,6 +110,12 @@ interface Filters {
   sortBy: UlbEligibilitySortField | null;
   sortOrder: 'asc' | 'desc';
   page: number;
+}
+
+/** Embedded: the State shown and its filters, as query params would carry them. */
+interface EmbeddedPlace {
+  stateId: string;
+  query: Params;
 }
 
 type FilterKey = 'name' | 'code' | 'eligibility' | 'exemptionStatus' | 'batch';
@@ -178,6 +187,7 @@ function readFilters(q: ParamMap): Filters {
   imports: [
     DatePipe,
     RouterLink,
+    BackButtonComponent,
     MatButtonModule,
     MatButtonToggleModule,
     MatCardModule,
@@ -196,7 +206,6 @@ export class UlbEligibilityComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly service = inject(ClaimsSubmissionService);
   private readonly amounts = inject(AmountDisplayModeService);
-  private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);
 
   /** Parent (MoHUA or PMU module) route; links are built from it. */
@@ -207,8 +216,11 @@ export class UlbEligibilityComponent implements OnInit {
   readonly exemptionStatuses = ULB_ELIGIBILITY_EXEMPTION_STATUSES;
   readonly badgeLabels = BADGE_LABELS;
   readonly notInLetter = ULB_ELIGIBILITY_NOT_IN_LETTER;
-  /** Read once on arrival: Back returns to the page the user came from, or to the State's letters when opened directly. */
-  readonly cameFromApp = !!this.router.getCurrentNavigation()?.previousNavigation;
+  /** Embedded: the filters as the user left them, until used. Routed, the URL has them. */
+  private place: EmbeddedPlace | null = rememberPlace<EmbeddedPlace | null>('ulb-eligibility', {
+    name: () => (this.embedded() ? null : 'Claim Eligibility'),
+    save: () => (this.embedded() ? (this.place ?? { stateId: this.stateId(), query: this.localQuery }) : null),
+  });
 
   /** Set by a host page (the Overview): the State comes from it, the filters stay here and never reach the host's
    *  URL, and a State picked in the menu goes back out through `stateChange`. Unset, the page is routed. */
@@ -246,6 +258,7 @@ export class UlbEligibilityComponent implements OnInit {
       .sort((a, b) => a.name.localeCompare(b.name)),
   );
 
+  readonly parentName = computed(() => claimLettersPageName(this.data()?.stateName));
   readonly installmentLabel = computed(() => `${formatOrdinal(this.data()?.installment ?? 1)} installment`);
   /** Anything Reset would clear, the sort included. */
   readonly hasFilters = computed(() => {
@@ -614,12 +627,8 @@ export class UlbEligibilityComponent implements OnInit {
     }
   }
 
-  goBack(): void {
-    this.location.back();
-  }
-
-  /** Passed to the ULB page, so its breadcrumb can return here with the same filters. Embedded, there is no such URL
-   *  (the filters aren't in it), so that page keeps its usual crumbs. */
+  /** Passed to the ULB page: its Back link here, filters included, once a refresh has lost the way back. Embedded, there
+   *  is no such URL (the filters aren't in it), so that link leads to the State page. */
   currentUrl(): string | null {
     return this.embedded() ? null : this.router.url;
   }
@@ -692,10 +701,17 @@ export class UlbEligibilityComponent implements OnInit {
   private showHostState(stateId: string): void {
     this.switchingState.set(false);
     if (stateId === this.stateId()) return;
+    const place = this.place?.stateId === stateId ? this.place : null;
+    this.place = null;
     this.data.set(null);
-    this.clearTextFilters();
-    this.localQuery = {};
-    this.filters.set(readFilters(convertToParamMap({})));
+    this.localQuery = place?.query ?? {};
+    this.filters.set(readFilters(convertToParamMap(this.localQuery)));
+    if (place) {
+      this.nameText.set(this.filters().name);
+      this.codeText.set(this.filters().code);
+    } else {
+      this.clearTextFilters();
+    }
     this.stateId.set(stateId);
     this.request$.next(false);
   }

@@ -55,17 +55,23 @@ describe('PmuFormReviewDetailComponent — PMU review vs MoHUA view-only', () =>
       (button) => (button.textContent ?? '').trim(),
     );
 
+  /** The Back link's text and address when the page before is not known. */
+  const backLink = (fixture: ReturnType<typeof create>) => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[data-cy="back-button"]');
+    return [link?.textContent?.trim(), link?.getAttribute('href')];
+  };
+
   const text = (fixture: ReturnType<typeof create>) => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  it("PMU's own route keeps the approve and reject controls, the wording and the PMU breadcrumb", () => {
+  it("PMU's own route keeps the approve and reject controls, the wording and goes back to the PMU worklist", () => {
     const fixture = create({ viewOnly: false, canAct: true });
 
     expect(fixture.componentInstance.viewOnly).toBeFalse();
     expect(text(fixture)).toContain('then approve or reject');
     expect(buttons(fixture)).toEqual(['Return', 'Approve']);
-    expect(fixture.componentInstance.breadcrumbLinks().map((link) => link.label)).toEqual([
-      'Review State Submissions',
-      'SFC Status',
+    expect(backLink(fixture)).toEqual([
+      'Back to Review State Submissions',
+      jasmine.stringMatching(/^\/xvifc\/year-1\/review-state-submissions\?.*form=/),
     ]);
   });
 
@@ -91,10 +97,6 @@ describe('PmuFormReviewDetailComponent — PMU review vs MoHUA view-only', () =>
     expect(fixture.componentInstance.viewOnly).toBeTrue();
     expect(text(fixture)).toContain("Viewing the state's submitted SFC Status form");
     expect(buttons(fixture)).toEqual([]);
-    expect(fixture.componentInstance.breadcrumbLinks()).toEqual([
-      { label: 'All States', routerLink: ['/xvifc', 'year-1', 'overview'] },
-      { label: 'Rajasthan', routerLink: ['/xvifc', 'year-1', 'review-state-submissions', 'state-1'] },
-      { label: 'SFC Status' },
-    ]);
+    expect(backLink(fixture)).toEqual(['Back to Rajasthan', '/xvifc/year-1/review-state-submissions/state-1']);
   });
 });

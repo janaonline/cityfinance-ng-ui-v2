@@ -33,39 +33,7 @@
   gap: 10px;
 }
 
-// ── Breadcrumb + header ──────────────────────────────────────────────────────
-.ud-crumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.6875rem;
-  color: var(--ud-muted);
-
-  a,
-  .ud-crumb__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-    color: var(--color-primary, #12535c);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
-// Going back in history is a button (see the template); it looks like the crumb links.
-.ud-crumb__back {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: inherit;
-  cursor: pointer;
-}
-
+// ── Header ───────────────────────────────────────────────────────────────────
 .ud-head {
   --mat-card-outlined-container-color: transparent;
   --mat-card-outlined-outline-color: color-mix(in srgb, var(--color-primary, #12535c) 28%, transparent);
@@ -355,11 +323,6 @@
   color: var(--color-primary, #12535c);
   background: color-mix(in srgb, var(--color-primary, #12535c) 14%, transparent);
   border-radius: 50%;
-}
-
-.ud-link {
-  font-weight: 600;
-  color: var(--color-primary, #12535c);
 }
 
 // ── "What the system checked" ────────────────────────────────────────────────

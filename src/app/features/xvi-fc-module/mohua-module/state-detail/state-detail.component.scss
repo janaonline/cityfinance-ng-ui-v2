@@ -37,27 +37,6 @@
 }
 
 // ── Header ───────────────────────────────────────────────────────────────────
-.sd-crumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.6875rem;
-  color: var(--sd-muted);
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-    color: var(--color-primary, #12535c);
-    text-decoration: none;
-
-    &:hover {
-      text-decoration: underline;
-    }
-  }
-}
-
 .sd-head {
   display: flex;
   flex-wrap: wrap;

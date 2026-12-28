@@ -131,14 +131,6 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   text-align: center;
 }
 
-// The Back button looks like the shared Back link.
-.ue-back {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
 // On the selected (solid teal) option the teal count would vanish, so it turns white.
 .mat-button-toggle-checked .ue-count {
   color: #fff;
