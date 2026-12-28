@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { AuthPermissionService } from '../../../../../core/auth/auth-permission.service';
 import { UtilityService } from '../../../../../core/services/utility.service';
 import { FileService } from '../../../../../shared/dynamic-form/components/file/file.service';
@@ -69,6 +69,15 @@ describe('DurComponent replacing a passed file', () => {
       file: { originalName: `${docId}.pdf`, sizeKb: 268, fileUrl: 'https://files.example.com/x.pdf' },
       ocrInfo: { validationStatus: 'PASS', failedChecks: [] },
     },
+  });
+
+  const returnedForm = (...documents: ReturnType<typeof savedDoc>[]) => ({
+    id: 'dur1',
+    currentFormStatus: 4,
+    stateDecision: { status: 'RETURNED', note: null },
+    mohuaDecision: null,
+    passedReplacementsLimit: 3,
+    documents,
   });
 
   /** Both files passed; the tied file has `left` replacements left and the untied file has none. */
@@ -237,21 +246,43 @@ describe('DurComponent replacing a passed file', () => {
     expect(page.card().textContent).toContain('tiedGrant.pdf');
   });
 
+  it('keeps an upload that was confirmed while the form was being re-read', async () => {
+    const page = await render(4, 3);
+    passFileCheck(page.component);
+    const setUntied = (change: { status: 'uploading' | 'processing'; versionLabel?: string; uploadId?: string }) =>
+      page.component.documents.update((docs) => docs.map((d) => (d.id === 'untiedGrant' ? { ...d, ...change } : d)));
+    const response = new Subject<unknown>();
+    const reReadSent = new Promise<void>((resolve) =>
+      get.and.callFake(() => {
+        resolve();
+        return response;
+      }),
+    );
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 500 }));
+
+    setUntied({ status: 'uploading' });
+    const failedReplacement = page.replaceWith(pdf());
+    await reReadSent;
+    setUntied({ status: 'processing', versionLabel: 'v3', uploadId: 'untiedGrant-v3' });
+    // Read before the untied upload was saved, so it still has that card's old file.
+    response.next({ data: returnedForm(savedDoc('tiedGrant', 2), savedDoc('untiedGrant', 0)) });
+    response.complete();
+    await failedReplacement;
+
+    const [tied, untied] = page.component.documents();
+    expect([untied.status, untied.versionLabel, untied.uploadId]).toEqual(['processing', 'v3', 'untiedGrant-v3']);
+    expect(page.component.canConfirmSubmit()).toBeFalse();
+    // The card that did not change still takes the response.
+    expect([tied.status, tied.passedReplacementsLeft]).toEqual(['passed', 2]);
+  });
+
   it('re-reads the form after an API refusal, and leaves the message to the interceptor', async () => {
     const page = await render(4, 1);
     passFileCheck(page.component);
     spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 200 }));
     // Another tab used the last replacement meanwhile.
     post.and.callFake(() => {
-      const form = {
-        id: 'dur1',
-        currentFormStatus: 4,
-        stateDecision: { status: 'RETURNED', note: null },
-        mohuaDecision: null,
-        passedReplacementsLimit: 3,
-        documents: [savedDoc('tiedGrant', 0, 'v5'), savedDoc('untiedGrant', 0)],
-      };
-      get.and.returnValue(of({ data: form }));
+      get.and.returnValue(of({ data: returnedForm(savedDoc('tiedGrant', 0, 'v5'), savedDoc('untiedGrant', 0)) }));
       return throwError(() => new HttpErrorResponse({ status: 409 }));
     });
     await page.replaceWith(pdf());
