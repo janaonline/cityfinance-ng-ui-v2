@@ -1,0 +1,97 @@
+:host {
+  display: block;
+}
+
+.cop-how {
+  position: sticky;
+  top: 24px;
+
+  h2 {
+    margin: 0 0 18px;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--cop-ink);
+  }
+}
+
+.cop-path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    column-gap: 14px;
+    padding-bottom: 22px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 13px;
+      top: 30px;
+      bottom: 2px;
+      width: 2px;
+      background: #c9d6e5;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+
+      &::before {
+        display: none;
+      }
+    }
+
+    // Steps still ahead are dimmed; the current one is marked with aria-current="step".
+    &.is-next {
+      opacity: 0.55;
+    }
+
+    &[aria-current='step'] b {
+      color: var(--cop-navy);
+    }
+  }
+
+  b {
+    display: block;
+    padding-top: 3px;
+    font-size: 0.92rem;
+  }
+
+  p {
+    grid-column: 2;
+    margin: 4px 0 0;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--cop-muted);
+  }
+}
+
+.cop-n {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cop-navy);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+
+  li.is-next & {
+    background: #8a97a8;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .cop-how {
+    position: static;
+    padding: 20px;
+    background: #fff;
+    border: 1px solid var(--cop-line);
+    border-radius: 12px;
+  }
+}

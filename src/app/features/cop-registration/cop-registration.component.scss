@@ -254,137 +254,50 @@
   }
 }
 
-.cop-sub {
-  margin: 0 0 20px;
-  font-size: 0.875rem;
-  color: var(--cop-muted);
+.cop-card h2 {
+  outline: none;
 }
 
-.cop-req {
-  margin-left: 2px;
-  color: #c62828;
-}
+// ─── Result screens (not eligible, the choice, emailed, received, link problem) ─
 
-// The * Material adds to the label of every required field: red, like .cop-req.
-:host ::ng-deep .mat-mdc-form-field-required-marker {
-  color: #c62828;
-}
+.cop-done {
+  padding: 24px 8px;
+  text-align: center;
 
-.cop-field {
-  margin-bottom: 18px;
-}
-
-.cop-fieldset {
-  border: 0;
-  padding: 0;
-  min-width: 0;
-}
-
-.cop-label {
-  float: none;
-  width: auto;
-  margin-bottom: 6px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--cop-ink-2);
-}
-
-.cop-checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 18px;
-}
-
-.cop-consent {
-  margin-top: 4px;
-
-  ::ng-deep .mdc-form-field {
-    align-items: flex-start;
+  h2 {
+    margin: 12px 0 8px;
   }
 
-  ::ng-deep label {
-    padding-top: 9px;
-    line-height: 1.45;
+  p {
+    max-width: 56ch;
+    margin: 0 auto 8px;
+    line-height: 1.6;
+    color: var(--cop-ink-2);
   }
 }
 
-// ─── OTP rows ───────────────────────────────────────────────────────────────
-
-.cop-otp-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  flex-wrap: wrap;
-
-  > button {
-    margin-top: 8px;
-    white-space: nowrap;
-  }
-}
-
-.cop-otp-input {
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-.cop-otp-code {
-  flex: 0 1 170px;
-
-  input {
-    letter-spacing: 0.3em;
-  }
-}
-
-.cop-otp-box {
-  margin-top: 10px;
-  padding: 12px 14px;
-  background: var(--cop-wash);
-  border-radius: 8px;
-}
-
-.cop-otp-info {
-  font-size: 0.8125rem;
-  color: var(--cop-ink-2);
-}
-
-.cop-verified {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 14px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--cop-green-tint);
+.cop-done-icon {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
   color: var(--cop-green);
-  font-size: 0.8125rem;
-  font-weight: 600;
 
-  mat-icon {
-    width: 18px;
-    height: 18px;
-    font-size: 18px;
+  &.cop-warn {
+    color: var(--cop-orange);
   }
 }
 
-.cop-resend {
-  margin-top: 16px;
-  border: 0;
-  background: none;
-  padding: 0 4px;
-  color: var(--cop-navy);
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-
-  &:disabled {
-    color: #8a97a8;
-    text-decoration: none;
-    cursor: default;
-  }
+.cop-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
 }
 
-// ─── Buttons (dark blue, as in the design) ──────────────────────────────────
+.cop-error {
+  color: #c62828;
+}
 
 .cop-btn-primary.mat-mdc-unelevated-button:not(:disabled) {
   background-color: var(--cop-navy);
@@ -400,111 +313,8 @@
   color: var(--cop-navy);
 }
 
-.cop-submit {
-  min-width: 200px;
-  margin-top: 4px;
-}
-
-// ─── Success / load states ──────────────────────────────────────────────────
-
-.cop-done {
-  padding: 24px 8px;
-  text-align: center;
-
-  h2 {
-    margin: 12px 0 8px;
-  }
-
-  p {
-    max-width: 52ch;
-    margin: 0 auto 8px;
-    line-height: 1.6;
-    color: var(--cop-ink-2);
-  }
-}
-
-.cop-done-icon {
-  width: 40px;
-  height: 40px;
-  font-size: 40px;
-  color: var(--cop-green);
-}
-
 .cop-load-error {
   padding: 16px 0;
-}
-
-// ─── How it works ───────────────────────────────────────────────────────────
-
-.cop-how {
-  position: sticky;
-  top: 24px;
-
-  h2 {
-    margin: 0 0 18px;
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--cop-ink);
-  }
-}
-
-.cop-path {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  li {
-    position: relative;
-    display: grid;
-    grid-template-columns: 28px 1fr;
-    column-gap: 14px;
-    padding-bottom: 22px;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 13px;
-      top: 30px;
-      bottom: 2px;
-      width: 2px;
-      background: #c9d6e5;
-    }
-
-    &:last-child {
-      padding-bottom: 0;
-
-      &::before {
-        display: none;
-      }
-    }
-  }
-
-  b {
-    display: block;
-    padding-top: 3px;
-    font-size: 0.92rem;
-  }
-
-  p {
-    grid-column: 2;
-    margin: 4px 0 0;
-    font-size: 0.875rem;
-    line-height: 1.55;
-    color: var(--cop-muted);
-  }
-}
-
-.cop-n {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--cop-navy);
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 700;
 }
 
 // ─── Small screens ──────────────────────────────────────────────────────────
@@ -521,14 +331,6 @@
   .cop-preview {
     max-width: 520px;
     margin-left: 24px;
-  }
-
-  .cop-how {
-    position: static;
-    padding: 20px;
-    background: #fff;
-    border: 1px solid var(--cop-line);
-    border-radius: 12px;
   }
 }
 
