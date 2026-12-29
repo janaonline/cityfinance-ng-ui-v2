@@ -12,6 +12,8 @@
   </header>
 
   <div class="landing__column">
+    <app-latest-announcements-card />
+
     @for (section of sections(); track $index) {
       <section class="bucket">
         @if (section.title) {

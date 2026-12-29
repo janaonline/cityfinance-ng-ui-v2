@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -10,7 +12,7 @@ describe('LandingComponent', () => {
   async function createComponent(): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [LandingComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LandingComponent);
@@ -31,11 +33,16 @@ describe('LandingComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('puts the announcements above every module card', async () => {
+    await createComponent();
+    const column = (fixture.nativeElement as HTMLElement).querySelector('.landing__column');
+    expect(column?.firstElementChild?.tagName).toBe('APP-LATEST-ANNOUNCEMENTS-CARD');
+  });
+
   it('shows only the cards open to every role when no role is known', async () => {
     await createComponent();
 
     expect(titles()).toEqual([
-      'Announcements',
       'XV-FC Data Review',
       'Discussion Board',
       'Newsletters',
@@ -52,7 +59,6 @@ describe('LandingComponent', () => {
     await createComponent();
 
     expect(component['sections']().map((s) => s.title)).toEqual([
-      undefined,
       'ULB Data Hub',
       'Finance Commission Modules',
       'Platform',
@@ -105,11 +111,12 @@ describe('LandingComponent', () => {
     expect(anchors.some((a) => a.textContent?.includes('State Dashboard'))).toBeFalse();
   });
 
-  it('shows a Delhi ULB only Announcements and ULB Data Submission', async () => {
+  it('shows a Delhi ULB the announcements and only the ULB Data Submission card', async () => {
     localStorage.setItem('userData', JSON.stringify({ role: 'ULB', name: 'NDMC', stateCode: 'DL' }));
     await createComponent();
 
-    expect(titles()).toEqual(['Announcements', 'Excel Data Submission']);
+    expect(titles()).toEqual(['Excel Data Submission']);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-latest-announcements-card')).not.toBeNull();
     const hub = component['sections']().find((s) => s.cards.some((c) => c.title === 'Excel Data Submission'));
     expect(hub?.title).toBe('ULB Data Hub');
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.card[href*="xvifc/year"]');

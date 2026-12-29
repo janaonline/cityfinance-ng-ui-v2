@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthPermissionService } from '../../core/auth/auth-permission.service';
 import { isDataSubmissionUlb } from '../../core/auth/data-submission-access';
+import { LatestAnnouncementsCardComponent } from '../announcements/latest-announcements-card/latest-announcements-card.component';
 import { isEligibleForMunicipalDataHub } from './municipal-data-hub.eligibility';
 import { landingSections } from './cards.constant';
 
@@ -42,7 +43,7 @@ export interface HomeSection {
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink, NgTemplateOutlet, MatIconModule],
+  imports: [RouterLink, NgTemplateOutlet, MatIconModule, LatestAnnouncementsCardComponent],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.scss',
 })
