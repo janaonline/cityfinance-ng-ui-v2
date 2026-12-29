@@ -9,19 +9,6 @@ const pilotStates = MUNICIPAL_DATA_HUB_STATES.join(', ').replace(/, ([^,]*)$/, '
 // clickable); the prototype's "Mockup" links point at its own mock pages, which don't exist here.
 export const landingSections: HomeSection[] = [
   {
-    cards: [
-      {
-        title: 'Announcements',
-        description: 'Program updates and notices from MoHUA and the Finance Commission secretariat.',
-        icon: 'campaign',
-        accent: 'teal',
-        status: 'comingSoon',
-        wide: true,
-        forDataSubmissionUlb: true,
-      },
-    ],
-  },
-  {
     title: 'ULB Data Hub',
     cards: [
       {

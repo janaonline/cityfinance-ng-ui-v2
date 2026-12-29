@@ -1,0 +1,64 @@
+// The home page's colours (src/styles/_cf-theme.scss, once that file is on main) and shared controls.
+$navy: #075296;
+$ink: #0f1b2d;
+$muted: #5b6b7f;
+$line: #dce3ec;
+$wash: #f4f6f9;
+$navy-tint: #eaf0f7;
+$danger: #b42318;
+$focus: #e57d16;
+
+@mixin focus-ring {
+  outline: 2px solid $focus;
+  outline-offset: 2px;
+}
+
+@mixin btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border: 1px solid $navy;
+  border-radius: 8px;
+  background: $navy;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: #053e72;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+@mixin btn-outline {
+  @include btn-primary;
+
+  background: #fff;
+  color: $navy;
+
+  &:hover:not(:disabled) {
+    background: $navy-tint;
+  }
+}
+
+@mixin link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $navy;
+  font-weight: 600;
+  text-decoration: underline;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

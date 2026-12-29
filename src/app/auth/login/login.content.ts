@@ -28,7 +28,7 @@ export const LOGIN_HERO_MODULES: readonly HeroModule[] = [
   { title: 'Municipal Finance Data Hub', icon: 'data', live: true },
   { title: 'XVI-FC Grants', icon: 'grants', fc: true, live: true },
   { title: 'Community of Practitioners', icon: 'people' },
-  { title: 'MoHUA Announcements', icon: 'announce' },
+  { title: 'MoHUA Announcements', icon: 'announce', live: true },
   // Live in this app (the prototype still says "Coming soon").
   { title: 'Discussion Board', icon: 'chat', live: true },
   { title: 'ULB Best Practices', icon: 'medal' },
@@ -73,6 +73,10 @@ export const LOGIN_FAQS: readonly LoginFaq[] = [
             },
           ],
           [{ text: 'XVI-FC Grants:', bold: true }, { text: ' file conditions and track each grant to release.' }],
+          [
+            { text: 'MoHUA Announcements:', bold: true },
+            { text: ' deadlines, guidelines and data calls from MoHUA, for your role and State.' },
+          ],
         ],
       },
       p({ text: 'Coming soon', bold: true }),
@@ -82,10 +86,6 @@ export const LOGIN_FAQS: readonly LoginFaq[] = [
           [
             { text: 'Community of Practitioners:', bold: true },
             { text: ' a directory of approved municipal finance experts.' },
-          ],
-          [
-            { text: 'MoHUA Announcements:', bold: true },
-            { text: ' deadlines, guidelines and data calls from MoHUA, for your role and State.' },
           ],
           [
             { text: 'Discussion Board:', bold: true },

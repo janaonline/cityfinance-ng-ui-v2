@@ -136,7 +136,7 @@ describe('LoginComponent', () => {
     const boxes = el.querySelectorAll('.lv3-mod');
     expect(boxes.length).toBe(6);
     expect(el.querySelectorAll('.lv3-mods button, .lv3-mods a').length).toBe(0);
-    expect(el.querySelectorAll('.lv3-mod__status--live').length).toBe(3);
+    expect(el.querySelectorAll('.lv3-mod__status--live').length).toBe(4);
   });
 
   it('should run the ticker with the Data Hub states, and link CoP to its registration page', () => {
