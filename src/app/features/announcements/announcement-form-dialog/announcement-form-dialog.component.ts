@@ -11,18 +11,32 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, map } from 'rxjs';
 
 import { IState } from '../../../core/models/state/state';
 import { StateService } from '../../../core/services/state/state.service';
+import { provideMaterialThemeScope } from '../../../core/theming/material-theme.providers';
+import { FileIconComponent } from '../../../shared/components/file-icon/file-icon.component';
+import {
+  UTC_ISO_DATE_FORMATS,
+  UtcIsoDateAdapter,
+} from '../../../shared/dynamic-form/components/date/utc-iso-date-adapter';
+import { DndDirective } from '../../../shared/dynamic-form/components/file/dnd.directive';
 import {
   ANNOUNCEMENT_LIMITS,
   ANNOUNCEMENT_ROLE_LABELS,
+  ANNOUNCEMENT_THEME,
   AnnouncementAudience,
   AnnouncementErrors,
-  AnnouncementField,
   AnnouncementPayload,
   AnnouncementRole,
   DEFAULT_EXPIRY_DAYS,
@@ -36,7 +50,23 @@ import { AnnouncementsService } from '../announcements.service';
 /** "New announcement" form. Closes with `true` once published. */
 @Component({
   selector: 'app-announcement-form-dialog',
-  imports: [ReactiveFormsModule, MatDialogModule],
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatDatepickerModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatRadioModule,
+    MatSelectModule,
+    DndDirective,
+    FileIconComponent,
+  ],
+  providers: [
+    ...provideMaterialThemeScope(ANNOUNCEMENT_THEME),
+    { provide: DateAdapter, useClass: UtcIsoDateAdapter },
+    { provide: MAT_DATE_FORMATS, useValue: UTC_ISO_DATE_FORMATS },
+  ],
   templateUrl: './announcement-form-dialog.component.html',
   styleUrl: './announcement-form-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,22 +86,23 @@ export class AnnouncementFormDialogComponent implements OnInit {
     ['ROLES', 'Selected roles'],
     ['STATES', 'Selected States'],
   ];
-  protected readonly tomorrow = istDay(1);
+  protected readonly theme = ANNOUNCEMENT_THEME;
+  protected readonly tomorrow = toDate(istDay(1));
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     title: '',
     message: '',
     audience: 'EVERYONE' as AnnouncementAudience,
+    roles: [[] as AnnouncementRole[]],
+    states: [[] as string[]],
     hasExpiry: true,
-    expiryDate: istDay(DEFAULT_EXPIRY_DAYS),
+    expiryDate: toDate(istDay(DEFAULT_EXPIRY_DAYS)) as Date | null,
   });
   protected readonly value = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
     initialValue: this.form.getRawValue(),
   });
   protected readonly words = computed(() => countWords(this.value().message));
 
-  protected readonly roles = signal<ReadonlySet<AnnouncementRole>>(new Set());
-  protected readonly states = signal<ReadonlySet<string>>(new Set());
   protected readonly stateOptions = signal<IState[]>([]);
   protected readonly statesFailed = signal(false);
   protected readonly file = signal<File | null>(null);
@@ -84,8 +115,9 @@ export class AnnouncementFormDialogComponent implements OnInit {
   static open(dialog: MatDialog): Observable<boolean> {
     return dialog
       .open<AnnouncementFormDialogComponent, void, boolean>(AnnouncementFormDialogComponent, {
-        width: '680px',
-        maxWidth: '96vw',
+        width: '640px',
+        maxWidth: '95vw',
+        panelClass: ANNOUNCEMENT_THEME,
         // A click outside must not throw away a typed message; Cancel closes it.
         disableClose: true,
         autoFocus: '#ann-title',
@@ -110,31 +142,25 @@ export class AnnouncementFormDialogComponent implements OnInit {
       });
   }
 
-  protected toggleRole(role: AnnouncementRole): void {
-    this.roles.update((set) => toggled(set, role));
-    this.recheck();
-  }
-
-  protected toggleState(id: string): void {
-    this.states.update((set) => toggled(set, id));
-    this.recheck();
-  }
-
   /** A wrong file is refused at once; a good one shows its name with a Remove button. */
   protected onFile(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
+    this.takeFile(input.files?.[0]);
+    // So the same file can be picked again after a refusal or Remove.
+    input.value = '';
+  }
+
+  protected takeFile(file: File | undefined): void {
     if (!file) return;
     const error = fileError(file);
-    this.setError('file', error);
-    if (error) input.value = '';
-    else this.file.set(file);
+    this.setFileError(error);
+    if (!error) this.file.set(file);
   }
 
   protected removeFile(): void {
     this.file.set(null);
-    this.setError('file', '');
-    setTimeout(() => this.focus('#ann-file'));
+    this.setFileError('');
+    setTimeout(() => this.focus('.ann-drop'));
   }
 
   protected cancel(): void {
@@ -147,7 +173,8 @@ export class AnnouncementFormDialogComponent implements OnInit {
     this.formError.set('');
     const payload = this.payload();
     const errors = checkAnnouncement(payload);
-    this.errors.set(errors);
+    this.form.markAllAsTouched();
+    this.showErrors(errors);
     if (Object.keys(errors).length) {
       this.focusFirstError();
       return;
@@ -167,14 +194,14 @@ export class AnnouncementFormDialogComponent implements OnInit {
   }
 
   private payload(): AnnouncementPayload {
-    const { title, message, audience, hasExpiry, expiryDate } = this.form.getRawValue();
+    const { title, message, audience, roles, states, hasExpiry, expiryDate } = this.form.getRawValue();
     return {
       title: title.trim(),
       message: message.trim(),
       audience,
-      roles: audience === 'ROLES' ? [...this.roles()] : [],
-      states: audience === 'STATES' ? [...this.states()] : [],
-      expiryDate: hasExpiry ? expiryDate : null,
+      roles: audience === 'ROLES' ? roles : [],
+      states: audience === 'STATES' ? states : [],
+      expiryDate: hasExpiry ? toDay(expiryDate) : null,
     };
   }
 
@@ -188,22 +215,25 @@ export class AnnouncementFormDialogComponent implements OnInit {
 
   /** After the first Publish click, errors follow what is typed. */
   private recheck(): void {
-    if (this.submitted) this.errors.set(checkAnnouncement(this.payload()));
+    if (this.submitted) this.showErrors(checkAnnouncement(this.payload()));
   }
 
-  private setError(field: AnnouncementField, message: string): void {
-    this.errors.update((errors) => {
-      const next = { ...errors };
-      if (message) next[field] = message;
-      else delete next[field];
-      return next;
-    });
+  /** Marks the fields too, so Material shows them in red with the message below. */
+  private showErrors(errors: AnnouncementErrors): void {
+    this.errors.set(errors);
+    for (const field of ['title', 'message', 'roles', 'states', 'expiryDate'] as const) {
+      this.form.controls[field].setErrors(errors[field] ? { announcement: true } : null);
+    }
+  }
+
+  private setFileError(message: string): void {
+    this.errors.update((errors) => ({ ...errors, file: message || undefined }));
   }
 
   private showServerError(err: HttpErrorResponse): void {
     const fields = (err.error?.data?.errors ?? {}) as AnnouncementErrors;
-    if (err.status === 413) this.errors.set({ file: 'This file is larger than 5 MB. Choose a smaller PDF.' });
-    else if (Object.keys(fields).length) this.errors.set(fields);
+    if (err.status === 413) this.showErrors({ file: 'This file is larger than 5 MB. Choose a smaller PDF.' });
+    else if (Object.keys(fields).length) this.showErrors(fields);
     else {
       this.formError.set(
         err.status === 403
@@ -216,7 +246,7 @@ export class AnnouncementFormDialogComponent implements OnInit {
   }
 
   private focusFirstError(): void {
-    setTimeout(() => this.focus('[aria-invalid="true"], [data-invalid="true"] input'));
+    setTimeout(() => this.focus('.mat-form-field-invalid :is(input, textarea, mat-select), .ann-drop--invalid'));
   }
 
   private focus(selector: string): void {
@@ -224,8 +254,14 @@ export class AnnouncementFormDialogComponent implements OnInit {
   }
 }
 
-function toggled<T>(set: ReadonlySet<T>, item: T): ReadonlySet<T> {
-  const next = new Set(set);
-  if (!next.delete(item)) next.add(item);
-  return next;
+/** The picker works with local dates, the API with YYYY-MM-DD days. */
+function toDate(day: string): Date {
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date);
+}
+
+function toDay(date: Date | null): string {
+  if (!date) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
 }

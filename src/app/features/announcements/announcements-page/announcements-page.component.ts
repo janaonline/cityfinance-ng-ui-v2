@@ -10,17 +10,25 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
 
 import { AuthPermissionService } from '../../../core/auth/auth-permission.service';
+import { provideMaterialThemeScope } from '../../../core/theming/material-theme.providers';
+import { themedDialogConfig } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogService } from '../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { AnnouncementFormDialogComponent } from '../announcement-form-dialog/announcement-form-dialog.component';
+import { MohuaPageLoaderComponent } from '../../xvi-fc-module/mohua-module/page-loader/page-loader.component';
 import {
   ANNOUNCEMENT_ROLE_LABELS,
-  AnnouncementAudience,
+  ANNOUNCEMENT_THEME,
   AnnouncementPage,
   AnnouncementQuery,
   AnnouncementRole,
@@ -35,7 +43,18 @@ const FIRST_PAGE: AnnouncementQuery = { page: 1, audience: '', status: 'ACTIVE' 
 /** /announcements — every announcement the user can see. `?open=<id>` opens one (from the home page card). */
 @Component({
   selector: 'app-announcements-page',
-  imports: [DatePipe, RouterLink],
+  imports: [
+    DatePipe,
+    RouterLink,
+    MatButtonModule,
+    MatCardModule,
+    MatFormFieldModule,
+    MatPaginatorModule,
+    MatSelectModule,
+    MohuaPageLoaderComponent,
+  ],
+  providers: [...provideMaterialThemeScope(ANNOUNCEMENT_THEME)],
+  host: { class: ANNOUNCEMENT_THEME },
   templateUrl: './announcements-page.component.html',
   styleUrl: './announcements-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,6 +66,8 @@ export class AnnouncementsPageComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  /** Must be resolved here, in the injection context — see themedDialogConfig's own doc. */
+  private readonly dialogConfig = themedDialogConfig();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Opened once, after the first load. */
@@ -61,12 +82,18 @@ export class AnnouncementsPageComponent implements OnInit {
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly withdrawing = signal<string | null>(null);
 
+  protected readonly statusLabels: Record<AnnouncementStatus, string> = {
+    ACTIVE: 'Active',
+    EXPIRED: 'Expired',
+    ARCHIVED: 'Archived',
+    WITHDRAWN: 'Withdrawn',
+  };
   protected readonly statusOptions: [AnnouncementQuery['status'], string][] = [
     ['ACTIVE', 'Active'],
     ['EXPIRED', 'Expired'],
     ['ARCHIVED', 'Archived'],
     ['WITHDRAWN', 'Withdrawn'],
-    ['ALL', 'All'],
+    ['ALL', 'All statuses'],
   ];
 
   protected readonly audienceOptions = computed<[AnnouncementQuery['audience'], string][]>(() => {
@@ -117,12 +144,12 @@ export class AnnouncementsPageComponent implements OnInit {
     this.reload$.next();
   }
 
-  protected setAudience(value: string): void {
-    this.load({ audience: value as AnnouncementAudience | '', page: 1 });
+  protected setAudience(value: AnnouncementQuery['audience']): void {
+    this.load({ audience: value, page: 1 });
   }
 
-  protected setStatus(value: string): void {
-    this.load({ status: value as AnnouncementStatus | 'ALL', page: 1 });
+  protected setStatus(value: AnnouncementQuery['status']): void {
+    this.load({ status: value, page: 1 });
   }
 
   protected goTo(page: number): void {
@@ -144,6 +171,12 @@ export class AnnouncementsPageComponent implements OnInit {
       : row.states.map((s) => s.name);
   }
 
+  /** For the table cell; the full list is in the opened row. */
+  protected audienceSummary(row: AnnouncementRow): string {
+    const tags = this.audienceTags(row);
+    return tags.length > 3 ? `${tags.length} States` : tags.join(', ');
+  }
+
   protected totalViews(row: AnnouncementRow): number {
     return (row.viewsByState ?? []).reduce((sum, v) => sum + v.count, 0);
   }
@@ -156,12 +189,16 @@ export class AnnouncementsPageComponent implements OnInit {
 
   protected withdraw(row: AnnouncementRow): void {
     this.confirmDialog
-      .confirm({
-        title: 'Withdraw this announcement?',
-        message: `"${row.title}" will stop showing to users at once. This cannot be undone.`,
-        confirmText: 'Yes, withdraw',
-        cancelText: 'Cancel',
-      })
+      .confirm(
+        {
+          title: 'Withdraw this announcement?',
+          message: `"${row.title}" will stop showing to users at once. This cannot be undone.`,
+          confirmText: 'Yes, withdraw',
+          cancelText: 'Cancel',
+          confirmButtonColor: 'warn',
+        },
+        this.dialogConfig,
+      )
       .subscribe((confirmed) => {
         if (!confirmed) return;
         this.withdrawing.set(row.id);

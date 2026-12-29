@@ -22,16 +22,13 @@ describe('AnnouncementFormDialogComponent', () => {
     input.value = value;
     input.dispatchEvent(new Event('input'));
   };
-  const option = (text: string) =>
-    Array.from(el().querySelectorAll('label.ann-form__option'))
-      .find((label) => label.textContent?.trim() === text)!
-      .querySelector('input')!;
-  const pick = (text: string) => {
-    option(text).click();
+  const set = (value: Partial<ReturnType<AnnouncementFormDialogComponent['form']['getRawValue']>>) => {
+    fixture.componentInstance['form'].patchValue(value);
     fixture.detectChanges();
   };
+  const errors = () => Array.from(el().querySelectorAll('mat-error')).map((error) => error.textContent!.trim());
   const publish = () => {
-    $<HTMLButtonElement>('.ann-form__publish').click();
+    $<HTMLButtonElement>('.ann-publish').click();
     fixture.detectChanges();
   };
   const fill = () => {
@@ -69,33 +66,35 @@ describe('AnnouncementFormDialogComponent', () => {
   });
 
   it('starts with everyone and an expiry 30 days away', () => {
-    expect(option('Everyone').checked).toBeTrue();
-    expect($<HTMLInputElement>('#ann-expiry').value).toBe(istDay(30));
+    expect($<HTMLInputElement>('mat-radio-button input').checked).toBeTrue();
+    expect(fixture.componentInstance['payload']()).toEqual(
+      jasmine.objectContaining({ audience: 'EVERYONE', expiryDate: istDay(30) }),
+    );
+    // The app's usual date format, e.g. 28 Jan 2027.
+    expect($<HTMLInputElement>('#ann-expiry').value).toMatch(/^\d{2} [A-Z][a-z]{2} \d{4}$/);
   });
 
   it('shows errors at the fields and sends nothing', () => {
     publish();
-    expect($('#ann-title-err').textContent).toContain('at least 8');
-    expect($('#ann-message-err').textContent).toContain('Enter the message.');
+    expect(errors()).toEqual(['Enter a title of at least 8 characters.', 'Enter the message.']);
     expect(service.publish).not.toHaveBeenCalled();
     fill();
-    expect($('#ann-title-err').textContent).toBe('');
+    expect(errors()).toEqual([]);
   });
 
   it('counts words as they are typed', () => {
     type('#ann-message', 'one two three');
     fixture.detectChanges();
-    expect($('#ann-message-count').textContent).toContain('3 of 250 words');
+    expect(el().textContent).toContain('3 of 250 words');
   });
 
   it('publishes to the picked States, closes and confirms', () => {
     service.publish.and.returnValue(of({ id: 'a1' }));
     fill();
-    pick('Selected States');
+    set({ audience: 'STATES' });
     publish();
-    expect($('#ann-states-err').textContent).toBe('Select at least one State.');
-    pick('Kerala');
-    pick('No expiry date');
+    expect(errors()).toEqual(['Select at least one State.']);
+    set({ states: ['kl'], hasExpiry: false });
     publish();
     expect(service.publish).toHaveBeenCalledOnceWith(
       {
@@ -116,7 +115,7 @@ describe('AnnouncementFormDialogComponent', () => {
     service.publish.and.returnValue(new Subject());
     fill();
     publish();
-    expect($<HTMLButtonElement>('.ann-form__publish').disabled).toBeTrue();
+    expect($<HTMLButtonElement>('.ann-publish').disabled).toBeTrue();
     $('form').dispatchEvent(new Event('submit'));
     expect(service.publish).toHaveBeenCalledTimes(1);
   });
@@ -131,10 +130,10 @@ describe('AnnouncementFormDialogComponent', () => {
       fixture.detectChanges();
     };
     choose('note.docx');
-    expect($('#ann-file-err').textContent).toContain('not a PDF');
+    expect($('#ann-file-error').textContent).toContain('not a PDF');
     choose('note.pdf');
-    expect($('#ann-file-err').textContent).toBe('');
-    expect($('.ann-form__file').textContent).toContain('note.pdf');
+    expect($('#ann-file-error').textContent).toBe('');
+    expect($('.ann-file').textContent).toContain('note.pdf');
   });
 
   it('puts server errors at their fields and keeps the form open', () => {
@@ -145,12 +144,12 @@ describe('AnnouncementFormDialogComponent', () => {
       ),
     );
     publish();
-    expect($('#ann-file-err').textContent).toBe('Attach a PDF file.');
+    expect($('#ann-file-error').textContent).toBe('Attach a PDF file.');
 
     service.publish.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     publish();
-    expect($('[role="alert"].ann-form__error').textContent).toContain('was not published');
+    expect($('.alert-danger').textContent).toContain('was not published');
     expect(ref.close).not.toHaveBeenCalled();
-    expect($<HTMLButtonElement>('.ann-form__publish').disabled).toBeFalse();
+    expect($<HTMLButtonElement>('.ann-publish').disabled).toBeFalse();
   });
 });

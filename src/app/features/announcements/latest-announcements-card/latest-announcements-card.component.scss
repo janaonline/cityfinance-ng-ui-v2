@@ -1,4 +1,13 @@
-@use '../announcements' as a;
+// The home page's own look and colours (src/styles/_cf-theme.scss, once that file is on main), not the XVI-FC theme.
+$navy: #075296;
+$ink: #0f1b2d;
+$muted: #5b6b7f;
+$orange: #e57d16;
+
+@mixin focus-ring {
+  outline: 2px solid $orange;
+  outline-offset: 2px;
+}
 
 .ann-card {
   padding: 22px 26px;
@@ -23,12 +32,29 @@
     margin: 0;
     font-size: 18px;
     font-weight: 700;
-    color: a.$ink;
+    color: $ink;
   }
 }
 
 .ann-card__new {
-  @include a.btn-primary;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: $navy;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+
+  &:hover {
+    background: #053e72;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
 }
 
 .ann-card__list {
@@ -49,12 +75,12 @@
   text-decoration: none;
 
   &:hover .ann-card__title {
-    color: a.$navy;
+    color: $navy;
     text-decoration: underline;
   }
 
   &:focus-visible {
-    @include a.focus-ring;
+    @include focus-ring;
   }
 
   @media (max-width: 600px) {
@@ -76,7 +102,7 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 22px;
-  color: a.$ink;
+  color: $ink;
   overflow-wrap: anywhere;
 }
 
@@ -92,11 +118,20 @@
   margin: 0;
   padding: 8px 0;
   font-size: 14px;
-  color: a.$muted;
+  color: $muted;
 }
 
 .ann-card__retry {
-  @include a.link-button;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $navy;
+  font-weight: 600;
+  text-decoration: underline;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
 }
 
 .ann-card__all {
@@ -106,7 +141,7 @@
   margin-top: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: a.$navy;
+  color: $navy;
   text-decoration: none;
 
   &:hover {
@@ -114,6 +149,6 @@
   }
 
   &:focus-visible {
-    @include a.focus-ring;
+    @include focus-ring;
   }
 }

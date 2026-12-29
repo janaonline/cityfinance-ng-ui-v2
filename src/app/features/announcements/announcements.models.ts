@@ -79,6 +79,9 @@ export const ANNOUNCEMENT_ROLE_LABELS: Record<AnnouncementRole, string> = {
   PARTNER: 'Institutional',
 };
 
+/** The XVI-FC theme, for the page, its dialogs and their dropdowns. */
+export const ANNOUNCEMENT_THEME = 'xvifc-theme';
+
 /** Dates are Indian calendar days, as on the API. For Angular's date pipe. */
 export const IST = '+0530';
 
