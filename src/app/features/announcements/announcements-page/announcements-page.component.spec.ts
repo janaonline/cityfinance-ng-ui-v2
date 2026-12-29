@@ -45,12 +45,9 @@ describe('AnnouncementsPageComponent', () => {
 
   const el = () => fixture.nativeElement as HTMLElement;
   const text = () => el().textContent!.replace(/\s+/g, ' ');
-  const options = (index: number) =>
-    Array.from(el().querySelectorAll('select')[index].options).map((option) => option.textContent!.trim());
-  const choose = (index: number, value: string) => {
-    const select = el().querySelectorAll('select')[index];
-    select.value = value;
-    select.dispatchEvent(new Event('change'));
+  const options = () => fixture.componentInstance['audienceOptions']().map(([, label]) => label);
+  const click = (selector: string) => {
+    el().querySelector<HTMLElement>(selector)!.click();
     fixture.detectChanges();
   };
 
@@ -82,32 +79,33 @@ describe('AnnouncementsPageComponent', () => {
 
   it('gives a ULB user its own audience filter and no writer controls', () => {
     render({ role: 'ULB', state: 'kl', stateName: 'Kerala' });
-    expect(options(0)).toEqual(['All announcements', 'Everyone', 'For ULB', 'For Kerala']);
-    expect(el().querySelectorAll('select').length).toBe(1);
-    expect(el().querySelector('.ann-page__new, .ann-item__withdraw, .ann-item__views')).toBeNull();
+    expect(options()).toEqual(['All announcements', 'Everyone', 'For ULB', 'For Kerala']);
+    expect(el().querySelectorAll('mat-select').length).toBe(1);
+    expect(el().querySelector('.ann-new, .ann-withdraw, .ann-views')).toBeNull();
     expect(text()).toContain('A Viewer, Section Officer');
-    expect(text()).toContain('Expires 10 Jan 2027');
+    expect(text()).toContain('10 Jan 2027');
   });
 
   it('shows the message as text, never as HTML', () => {
-    render({ role: 'ULB' });
-    expect(el().querySelector('.ann-item__message')!.textContent).toBe('Line one\n<b>line two</b>');
-    expect(el().querySelector('.ann-item__message b')).toBeNull();
+    render({ role: 'ULB' }, 'a1');
+    expect(el().querySelector('.ann-message')!.textContent).toBe('Line one\n<b>line two</b>');
+    expect(el().querySelector('.ann-message b')).toBeNull();
   });
 
   it('opens the announcement named in the link', () => {
     render({ role: 'ULB' }, 'a1');
-    expect(el().querySelector('.ann-item__row')!.getAttribute('aria-expanded')).toBe('true');
-    el().querySelector<HTMLButtonElement>('.ann-item__row')!.click();
-    fixture.detectChanges();
-    expect(el().querySelector<HTMLElement>('.ann-item__body')!.hidden).toBeTrue();
+    expect(el().querySelector('.ann-view')!.getAttribute('aria-expanded')).toBe('true');
+    expect(el().querySelector('.ann-detail')).not.toBeNull();
+    click('.ann-view');
+    expect(el().querySelector('.ann-detail')).toBeNull();
   });
 
   it('lets MoHUA filter by status, back on page 1', () => {
     service.getPage.and.returnValue(of(page([row()], { canFilterStatus: true, page: 2, totalPages: 2 })));
     render({ role: 'MoHUA' });
-    expect(options(0)).toEqual(['All announcements', 'Everyone', 'Selected roles', 'Selected States']);
-    choose(1, 'WITHDRAWN');
+    expect(options()).toEqual(['All announcements', 'Everyone', 'Selected roles', 'Selected States']);
+    expect(el().querySelectorAll('mat-select').length).toBe(2);
+    fixture.componentInstance['setStatus']('WITHDRAWN');
     expect(service.getPage.calls.mostRecent().args[0]).toEqual({ page: 1, audience: '', status: 'WITHDRAWN' });
   });
 
@@ -116,7 +114,8 @@ describe('AnnouncementsPageComponent', () => {
     service.getPage.and.returnValue(slow);
     render({ role: 'ULB' });
     service.getPage.and.returnValue(of(page([row({ title: 'Newest result' })])));
-    choose(0, 'EVERYONE');
+    fixture.componentInstance['setAudience']('EVERYONE');
+    fixture.detectChanges();
     slow.next(page([row({ title: 'Late result' })]));
     fixture.detectChanges();
     expect(text()).toContain('Newest result');
@@ -130,11 +129,12 @@ describe('AnnouncementsPageComponent', () => {
     ];
     service.getPage.and.returnValue(of(page([row({ viewsByState: views })], { canWrite: true })));
     service.withdraw.and.returnValue(of({ id: 'a1' }));
-    render({ role: 'MoHUA' });
-    expect(text()).toContain('Views by State (90)');
+    render({ role: 'MoHUA' }, 'a1');
+    expect(text()).toContain('90');
+    expect(text()).toContain('Views by State:');
     expect(text()).toContain('Kerala: 88');
 
-    const button = el().querySelector<HTMLButtonElement>('.ann-item__withdraw')!;
+    const button = el().querySelector<HTMLButtonElement>('.ann-withdraw')!;
     confirm.confirm.and.returnValue(of(false));
     button.click();
     expect(service.withdraw).not.toHaveBeenCalled();
@@ -150,23 +150,23 @@ describe('AnnouncementsPageComponent', () => {
       row({ id: 'r', status: 'ARCHIVED', expiryDate: null }),
       row({ id: 'w', status: 'WITHDRAWN', withdrawnAt: '2026-12-21T06:00:00Z' }),
     ];
-    service.getPage.and.returnValue(of(page(items, { canWrite: true })));
+    service.getPage.and.returnValue(of(page(items, { canWrite: true, canFilterStatus: true })));
     render({ role: 'MoHUA' });
-    expect(text()).toContain('Expired 10 Jan 2027');
+    const badges = Array.from(el().querySelectorAll('.cs-badge')).map((badge) => badge.textContent!.trim());
+    expect(badges).toEqual(['Expired', 'Archived', 'Withdrawn']);
     expect(text()).toContain('Archived 11 Jan 2027');
-    expect(text()).toContain('Withdrawn 21 Dec 2026');
-    expect(el().querySelector('.ann-item__withdraw')).toBeNull();
+    expect(text()).toContain('21 Dec 2026');
+    expect(el().querySelector('.ann-withdraw')).toBeNull();
   });
 
   it('steps back when the last page has become empty', () => {
     service.getPage.and.returnValues(
-      of(page([row()], { totalPages: 2 })),
+      of(page([row()], { total: 11, totalPages: 2 })),
       of(page([], { page: 2, totalPages: 1 })),
       of(page([row({ title: 'Back on page 1' })])),
     );
     render({ role: 'ULB' });
-    el().querySelector<HTMLButtonElement>('.ann-page__pager button:last-child')!.click();
-    fixture.detectChanges();
+    click('.mat-mdc-paginator-navigation-next');
     expect(service.getPage.calls.allArgs().map(([query]) => query.page)).toEqual([1, 2, 1]);
     expect(text()).toContain('Back on page 1');
   });
@@ -176,8 +176,7 @@ describe('AnnouncementsPageComponent', () => {
     render({ role: 'ULB' });
     expect(text()).toContain('could not be loaded');
     service.getPage.and.returnValue(of(page([row()])));
-    el().querySelector<HTMLButtonElement>('.ann-page__link')!.click();
-    fixture.detectChanges();
+    click('.ann-retry');
     expect(text()).toContain('1 announcement');
   });
 });

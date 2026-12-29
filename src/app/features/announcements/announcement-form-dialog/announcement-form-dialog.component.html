@@ -1,154 +1,152 @@
 <h2 mat-dialog-title>New announcement</h2>
 
-<form [formGroup]="form" (ngSubmit)="publish()" novalidate>
-  <mat-dialog-content>
-    <p class="ann-form__intro">
-      It shows to the audience you choose as soon as you publish it, and stops after the expiry date. You cannot edit it
-      later, but you can withdraw it.
-    </p>
+<mat-dialog-content>
+  <p class="text-muted small mb-3">
+    It shows to the audience you choose as soon as you publish it, and stops after the expiry date. You cannot edit it
+    later, but you can withdraw it.
+  </p>
 
-    <div class="ann-form__field">
-      <label for="ann-title">Title <span class="ann-form__req" aria-hidden="true">*</span></label>
-      <input
-        id="ann-title"
-        type="text"
-        formControlName="title"
-        required
-        [attr.maxlength]="limits.titleMax"
-        [attr.aria-invalid]="errors().title ? 'true' : null"
-        aria-describedby="ann-title-err"
-      />
-      <p class="ann-form__error" id="ann-title-err">{{ errors().title }}</p>
-    </div>
+  <form [formGroup]="form" (ngSubmit)="publish()" id="ann-form" class="d-flex flex-column gap-3" novalidate>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Title</mat-label>
+      <input matInput id="ann-title" formControlName="title" required [maxlength]="limits.titleMax" />
+      <mat-error>{{ errors().title }}</mat-error>
+    </mat-form-field>
 
-    <div class="ann-form__field">
-      <label for="ann-message">Message <span class="ann-form__req" aria-hidden="true">*</span></label>
-      <textarea
-        id="ann-message"
-        rows="6"
-        formControlName="message"
-        required
-        [attr.aria-invalid]="errors().message ? 'true' : null"
-        aria-describedby="ann-message-count ann-message-err"
-      ></textarea>
-      <p class="ann-form__hint" id="ann-message-count" [class.ann-form__hint--over]="words() > limits.messageWords">
-        {{ words() }} of {{ limits.messageWords }} words
-      </p>
-      <p class="ann-form__error" id="ann-message-err">{{ errors().message }}</p>
-    </div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Message</mat-label>
+      <textarea matInput id="ann-message" formControlName="message" required rows="5"></textarea>
+      <mat-hint align="end">{{ words() }} of {{ limits.messageWords }} words</mat-hint>
+      <mat-error>{{ errors().message }}</mat-error>
+    </mat-form-field>
 
-    <fieldset class="ann-form__field">
-      <legend>Audience <span class="ann-form__req" aria-hidden="true">*</span></legend>
-      <div class="ann-form__options">
+    <div>
+      <p class="fw-semibold small mb-1" id="ann-audience-label">Audience</p>
+      <mat-radio-group formControlName="audience" aria-labelledby="ann-audience-label" class="d-flex flex-wrap gap-2">
         @for (option of audienceOptions; track option[0]) {
-          <label class="ann-form__option">
-            <input type="radio" formControlName="audience" [value]="option[0]" /> {{ option[1] }}
-          </label>
+          <mat-radio-button [value]="option[0]">{{ option[1] }}</mat-radio-button>
         }
-      </div>
-    </fieldset>
+      </mat-radio-group>
+    </div>
 
     @if (value().audience === 'ROLES') {
-      <fieldset class="ann-form__field" [attr.data-invalid]="!!errors().roles" aria-describedby="ann-roles-err">
-        <legend>Roles <span class="ann-form__req" aria-hidden="true">*</span></legend>
-        <div class="ann-form__options">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Roles</mat-label>
+        <mat-select formControlName="roles" multiple required>
           @for (role of roleOptions; track role[0]) {
-            <label class="ann-form__option">
-              <input type="checkbox" [checked]="roles().has(role[0])" (change)="toggleRole(role[0])" /> {{ role[1] }}
-            </label>
+            <mat-option [value]="role[0]">{{ role[1] }}</mat-option>
           }
-        </div>
-        <p class="ann-form__error" id="ann-roles-err">{{ errors().roles }}</p>
-      </fieldset>
+        </mat-select>
+        <mat-error>{{ errors().roles }}</mat-error>
+      </mat-form-field>
     }
 
     @if (value().audience === 'STATES') {
-      <fieldset class="ann-form__field" [attr.data-invalid]="!!errors().states" aria-describedby="ann-states-err">
-        <legend>States ({{ states().size }} selected) <span class="ann-form__req" aria-hidden="true">*</span></legend>
-        @if (statesFailed()) {
-          <p class="ann-form__hint" role="alert">
-            The State list could not be loaded.
-            <button type="button" class="ann-form__link" (click)="loadStates()">Retry</button>
-          </p>
-        } @else {
-          <div class="ann-form__options ann-form__options--states">
+      @if (statesFailed()) {
+        <div class="alert alert-danger py-2 px-3 small mb-0" role="alert">
+          The State list could not be loaded.
+          <button matButton type="button" (click)="loadStates()">Try again</button>
+        </div>
+      } @else {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>States</mat-label>
+          <mat-select formControlName="states" multiple required>
             @for (state of stateOptions(); track state._id) {
-              <label class="ann-form__option">
-                <input type="checkbox" [checked]="states().has(state._id)" (change)="toggleState(state._id)" />
-                {{ state.name }}
-              </label>
-            } @empty {
-              <span class="ann-form__hint">Loading States…</span>
+              <mat-option [value]="state._id">{{ state.name }}</mat-option>
             }
-          </div>
-        }
-        <p class="ann-form__error" id="ann-states-err">{{ errors().states }}</p>
-      </fieldset>
+          </mat-select>
+          <mat-hint>{{ value().states.length }} selected</mat-hint>
+          <mat-error>{{ errors().states }}</mat-error>
+        </mat-form-field>
+      }
     }
 
-    <div class="ann-form__columns">
-      <div>
-        <fieldset class="ann-form__field">
-          <legend>Expiry <span class="ann-form__req" aria-hidden="true">*</span></legend>
-          <div class="ann-form__options">
-            <label class="ann-form__option">
-              <input type="radio" formControlName="hasExpiry" [value]="true" /> Set expiry
-            </label>
-            <label class="ann-form__option">
-              <input type="radio" formControlName="hasExpiry" [value]="false" /> No expiry date
-            </label>
-          </div>
-        </fieldset>
-        @if (value().hasExpiry) {
-          <div class="ann-form__field">
-            <label for="ann-expiry">Expiry date <span class="ann-form__req" aria-hidden="true">*</span></label>
-            <input
-              id="ann-expiry"
-              type="date"
-              formControlName="expiryDate"
-              required
-              [min]="tomorrow"
-              [attr.aria-invalid]="errors().expiryDate ? 'true' : null"
-              aria-describedby="ann-expiry-err"
-            />
-            <p class="ann-form__error" id="ann-expiry-err">{{ errors().expiryDate }}</p>
-          </div>
-        } @else {
-          <p class="ann-form__hint">It is archived automatically 3 months after you publish it.</p>
-        }
-      </div>
-
-      <div class="ann-form__field">
-        @if (file(); as pdf) {
-          <span class="ann-form__label">Attachment</span>
-          <div class="ann-form__file">
-            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
-            <span>{{ pdf.name }}</span>
-            <button type="button" class="ann-form__link" (click)="removeFile()">Remove</button>
-          </div>
-        } @else {
-          <label for="ann-file">Attachment (optional)</label>
-          <input
-            id="ann-file"
-            type="file"
-            accept=".pdf,application/pdf"
-            (change)="onFile($event)"
-            [attr.aria-invalid]="errors().file ? 'true' : null"
-            aria-describedby="ann-file-hint ann-file-err"
-          />
-          <p class="ann-form__hint" id="ann-file-hint">PDF only, up to 5 MB.</p>
-        }
-        <p class="ann-form__error" id="ann-file-err">{{ errors().file }}</p>
-      </div>
+    <div>
+      <p class="fw-semibold small mb-1" id="ann-expiry-label">Expiry</p>
+      <mat-radio-group formControlName="hasExpiry" aria-labelledby="ann-expiry-label" class="d-flex flex-wrap gap-2">
+        <mat-radio-button [value]="true">Set an expiry date</mat-radio-button>
+        <mat-radio-button [value]="false">No expiry date</mat-radio-button>
+      </mat-radio-group>
     </div>
 
-    <p class="ann-form__error" role="alert">{{ formError() }}</p>
-  </mat-dialog-content>
+    @if (value().hasExpiry) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Expiry date</mat-label>
+        <input
+          matInput
+          id="ann-expiry"
+          formControlName="expiryDate"
+          required
+          readonly
+          [matDatepicker]="picker"
+          [min]="tomorrow"
+          (click)="picker.open()"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="picker" />
+        <mat-datepicker #picker [panelClass]="theme" />
+        <mat-hint>The last day it shows.</mat-hint>
+        <mat-error>{{ errors().expiryDate }}</mat-error>
+      </mat-form-field>
+    } @else {
+      <p class="text-muted small mb-0">It is archived automatically 3 months after you publish it.</p>
+    }
 
-  <mat-dialog-actions align="end">
-    <button type="button" class="ann-form__cancel" [disabled]="publishing()" (click)="cancel()">Cancel</button>
-    <button type="submit" class="ann-form__publish" [disabled]="publishing()">
-      {{ publishing() ? 'Publishing…' : 'Publish' }}
-    </button>
-  </mat-dialog-actions>
-</form>
+    <div>
+      <p class="fw-semibold small mb-1">Attachment (optional)</p>
+      @if (file(); as pdf) {
+        <div class="ann-file d-flex align-items-center gap-2 p-2">
+          <app-file-icon [fileName]="pdf.name" />
+          <span class="flex-grow-1 fw-semibold text-break">{{ pdf.name }}</span>
+          <button
+            type="button"
+            class="ann-file__remove border-0 bg-transparent"
+            [attr.aria-label]="'Remove file ' + pdf.name"
+            (click)="removeFile()"
+          >
+            <i class="bi bi-x-circle fs-5 text-danger" aria-hidden="true"></i>
+          </button>
+        </div>
+      } @else {
+        <input
+          #picked
+          id="ann-file"
+          type="file"
+          class="d-none"
+          accept=".pdf,application/pdf"
+          (change)="onFile($event)"
+        />
+        <div
+          class="ann-drop"
+          [class.ann-drop--invalid]="errors().file"
+          appDnd
+          role="button"
+          tabindex="0"
+          aria-describedby="ann-file-error"
+          (click)="picked.click()"
+          (keydown.enter)="picked.click()"
+          (keydown.space)="$event.preventDefault(); picked.click()"
+          (fileDropped)="takeFile($event[0])"
+        >
+          <i class="bi bi-file-earmark-arrow-up-fill fs-4" aria-hidden="true"></i>
+          <p class="fw-semibold m-0">Upload PDF</p>
+          <small class="text-secondary">Drag and drop the file here. PDF only, up to 5 MB.</small>
+        </div>
+      }
+      <div class="text-danger small mt-1" id="ann-file-error" role="alert">{{ errors().file }}</div>
+    </div>
+  </form>
+
+  @if (formError()) {
+    <div class="alert alert-danger py-2 px-3 small mt-3 mb-0" role="alert">{{ formError() }}</div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button matButton type="button" class="ann-cancel" [disabled]="publishing()" (click)="cancel()">Cancel</button>
+  <button matButton="filled" type="submit" form="ann-form" class="ann-publish" [disabled]="publishing()">
+    @if (publishing()) {
+      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+    }
+    {{ publishing() ? 'Publishing…' : 'Publish' }}
+  </button>
+</mat-dialog-actions>
