@@ -85,6 +85,15 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'announcements',
+    title: 'MoHUA Announcements',
+    loadComponent: () =>
+      import('./features/announcements/announcements-page/announcements-page.component').then(
+        (m) => m.AnnouncementsPageComponent,
+      ),
+    canActivate: [authGuard],
+  },
+  {
     path: 'events-dashboard',
     loadComponent: () => import('./admin/events/events.component').then((m) => m.EventsComponent),
     canActivate: [authGuard],

@@ -1,0 +1,162 @@
+@let page = data();
+
+<section class="ann-page">
+  <a class="ann-page__back" routerLink="/"><i class="bi bi-arrow-left" aria-hidden="true"></i> All modules</a>
+
+  <header class="ann-page__head">
+    <div>
+      <h1>MoHUA Announcements</h1>
+      <p>Announcements from MoHUA to ULBs, States and partners: deadlines, guidelines and data calls.</p>
+    </div>
+    @if (page?.canWrite) {
+      <button type="button" class="ann-page__new" (click)="openForm()">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> New announcement
+      </button>
+    }
+  </header>
+
+  <div class="ann-page__filters">
+    <label>
+      Audience
+      <select #audience [value]="query().audience" (change)="setAudience(audience.value)">
+        @for (option of audienceOptions(); track option[0]) {
+          <option [value]="option[0]" [selected]="option[0] === query().audience">{{ option[1] }}</option>
+        }
+      </select>
+    </label>
+    @if (page?.canFilterStatus) {
+      <label>
+        Status
+        <select #status [value]="query().status" (change)="setStatus(status.value)">
+          @for (option of statusOptions; track option[0]) {
+            <option [value]="option[0]" [selected]="option[0] === query().status">{{ option[1] }}</option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+
+  @if (failed()) {
+    <div class="ann-page__empty" role="alert">
+      <b>Announcements could not be loaded</b>
+      <button type="button" class="ann-page__link" (click)="retry()">Retry</button>
+    </div>
+  } @else if (page) {
+    <p class="ann-page__count" role="status">
+      {{ loading() ? 'Loading…' : page.total + (page.total === 1 ? ' announcement' : ' announcements') }}
+    </p>
+
+    @if (page.items.length) {
+      <ul class="ann-list" [class.ann-list--loading]="loading()">
+        @for (row of page.items; track row.id) {
+          <li class="ann-item" [class.ann-item--ended]="row.status !== 'ACTIVE'">
+            <button
+              type="button"
+              class="ann-item__row"
+              [id]="'ann-row-' + row.id"
+              [attr.aria-expanded]="expanded().has(row.id)"
+              [attr.aria-controls]="'ann-body-' + row.id"
+              (click)="toggle(row.id)"
+            >
+              <span class="ann-item__date">{{ row.publishedAt | date: 'd MMM y' : ist }}</span>
+              <span class="ann-item__main">
+                <span class="ann-item__title">
+                  {{ row.title }}
+                  @if (row.isNew && row.status === 'ACTIVE') {
+                    <span class="ann-item__new">New</span>
+                  }
+                </span>
+                <span class="ann-item__by"
+                  >{{ row.publishedBy.name
+                  }}{{ row.publishedBy.designation ? ', ' + row.publishedBy.designation : '' }}</span
+                >
+                <span class="ann-item__tags">
+                  @for (tag of audienceTags(row); track tag) {
+                    <span class="ann-tag">{{ tag }}</span>
+                  }
+                  @switch (row.status) {
+                    @case ('EXPIRED') {
+                      <span class="ann-tag ann-tag--red">Expired</span>
+                      <span>Expired {{ row.expiryDate | date: 'd MMM y' }}</span>
+                    }
+                    @case ('ARCHIVED') {
+                      <span class="ann-tag ann-tag--grey">Archived</span>
+                      <span>Archived {{ row.endsAt | date: 'd MMM y' : ist }}</span>
+                    }
+                    @case ('WITHDRAWN') {
+                      <span class="ann-tag ann-tag--red">Withdrawn</span>
+                      <span>Withdrawn {{ row.withdrawnAt | date: 'd MMM y' : ist }}</span>
+                    }
+                    @default {
+                      @if (row.expiryDate) {
+                        <span>Expires {{ row.expiryDate | date: 'd MMM y' }}</span>
+                      } @else {
+                        <span>No expiry date · archives {{ row.endsAt | date: 'd MMM y' : ist }}</span>
+                      }
+                    }
+                  }
+                  @if (row.attachment) {
+                    <span><i class="bi bi-paperclip" aria-hidden="true"></i> 1 attachment</span>
+                  }
+                </span>
+              </span>
+              <i class="bi bi-chevron-down ann-item__caret" aria-hidden="true"></i>
+            </button>
+
+            <div class="ann-item__body" [id]="'ann-body-' + row.id" [hidden]="!expanded().has(row.id)">
+              <p class="ann-item__message">{{ row.message }}</p>
+              @if (row.attachment; as file) {
+                <a class="ann-item__file" [href]="file.url" target="_blank" rel="noopener noreferrer">
+                  <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ file.name }}
+                  <span class="visually-hidden">(PDF, opens in a new tab)</span>
+                </a>
+              }
+              @if (page.canWrite && row.status === 'ACTIVE') {
+                <button
+                  type="button"
+                  class="ann-item__withdraw"
+                  [disabled]="withdrawing() === row.id"
+                  (click)="withdraw(row)"
+                >
+                  {{ withdrawing() === row.id ? 'Withdrawing…' : 'Withdraw' }}
+                </button>
+              }
+            </div>
+
+            @if (row.viewsByState; as views) {
+              <details class="ann-item__views">
+                <summary>Views by State ({{ totalViews(row) }})</summary>
+                @if (views.length) {
+                  <ul>
+                    @for (view of views; track view.state) {
+                      <li class="ann-tag ann-tag--grey">{{ view.state }}: {{ view.count }}</li>
+                    }
+                  </ul>
+                } @else {
+                  <p>No views yet.</p>
+                }
+              </details>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (page.totalPages > 1) {
+        <nav class="ann-page__pager" aria-label="Pages">
+          <button type="button" [disabled]="page.page <= 1 || loading()" (click)="goTo(page.page - 1)">Previous</button>
+          <span>Page {{ page.page }} of {{ page.totalPages }}</span>
+          <button type="button" [disabled]="page.page >= page.totalPages || loading()" (click)="goTo(page.page + 1)">
+            Next
+          </button>
+        </nav>
+      }
+    } @else {
+      <div class="ann-page__empty">
+        <b>No announcements here</b>
+        <span>Try another audience{{ page.canFilterStatus ? ' or status' : '' }}.</span>
+      </div>
+    }
+  } @else {
+    <p class="ann-page__count" role="status">Loading announcements…</p>
+  }
+</section>
