@@ -1,6 +1,7 @@
 import { ConditionalFieldConfig } from '../dynamic-form-visibility.service';
 import { WorklistStatusSummary } from '../shared/status-summary-cards/status-summary-cards.models';
 import type { EulbStatusSummary } from '../state-module/elected-body-status/eulb-status.models';
+import type { TermExpiry, TermExpiryView } from '../shared/term-expiry/term-expiry.models';
 
 // Generic envelope/error types mirror the backend's shared XviFcApiResponse / XviFcValidationErrorMap
 // — declared fresh here rather than imported from another module's models file, matching this
@@ -126,6 +127,8 @@ export interface PmuFormReviewData {
   validationStatus?: string;
   /** Only present for Elected Body — ULBs per elected-body status (the State page's summary cards). */
   statusSummary?: EulbStatusSummary;
+  /** Only present for Elected Body — the formjson's statuses, for the row table's status filter. */
+  electedBodyStatusOptions?: string[];
   permissions: PmuPermissions;
   actors: PmuActor[];
 }
@@ -169,6 +172,8 @@ export interface PmuRow {
   dateOfConstitution?: string | null;
   dateOfExpiry?: string | null;
   remarks?: string | null;
+  /** Elected Body only: set when the term has ended or ends before the cutoff. */
+  expiry?: TermExpiry | null;
   permissions: PmuRowPermissions;
 }
 
@@ -185,11 +190,22 @@ export interface PmuDevolutionRow {
   devolutionFormula: string;
 }
 
-/** No `search`/`rowStatus`/`eligibility` — Devolution Formula's row list has no such filters,
- *  unlike `PmuRowsQuery`. */
+/** Columns the ULB-wise Allocation row list sorts by (the API's `DF_PMU_SORT_FIELDS`). */
+export type PmuDevolutionSortField =
+  | 'rowNumber'
+  | 'censusCode'
+  | 'ulbName'
+  | 'installment1Amount'
+  | 'installment2Amount'
+  | 'totalGrantAllocation';
+
+/** Search and sort only: unlike `PmuRowsQuery`, this list has no status or eligibility filter. */
 export interface PmuDevolutionRowsQuery {
+  search?: string;
   page?: number;
   limit?: number;
+  sortBy?: PmuDevolutionSortField;
+  sortDir?: 'asc' | 'desc';
 }
 
 export interface PmuDevolutionRowsResult {
@@ -199,14 +215,42 @@ export interface PmuDevolutionRowsResult {
   total: number;
 }
 
+/** Columns the Elected Body / FC Unspent row lists sort by (each form's API allowlist takes its own columns). */
+export type PmuRowSortField =
+  | 'ulbName'
+  | 'censusCode'
+  | 'rowStatus'
+  | 'electedBodyStatus'
+  | 'dateOfConstitution'
+  | 'dateOfExpiry'
+  | 'allocationAmount'
+  | 'unspentAmount'
+  | 'previousFcUnspentBalance'
+  | 'eligibility';
+
 export interface PmuRowsQuery {
   search?: string;
   page?: number;
   limit?: number;
   /** Only meaningful for FC Unspent — silently ignored by Elected Body's endpoint. */
   eligibility?: boolean;
-  sortBy?: 'ulbName' | 'rowStatus';
+  /** Only meaningful for Elected Body: one of the review's `electedBodyStatusOptions`. */
+  electedBodyStatus?: string;
+  /** Review status codes, comma separated (e.g. "15,5,7" for Approved). */
+  rowStatus?: string;
+  /** Elected Body only: flag terms ending before this day (YYYY-MM-DD). */
+  expiryBefore?: string;
+  /** Elected Body only: list just the flagged rows. */
+  flaggedOnly?: boolean;
+  sortBy?: PmuRowSortField;
   sortDir?: 'asc' | 'desc';
+}
+
+/** Elected Body: the cutoff in use and how many rows it flags (whole form). */
+export interface PmuRowsExpiry extends TermExpiryView {
+  flaggedCount: number;
+  /** Of those, rows still awaiting PMU: what "Return these" acts on. */
+  flaggedPendingCount: number;
 }
 
 export interface PmuRowsResult {
@@ -214,4 +258,20 @@ export interface PmuRowsResult {
   page: number;
   limit: number;
   total: number;
+  /** Elected Body only. */
+  expiry: PmuRowsExpiry | null;
+}
+
+/** "Select all matching" for a bulk row decision: always rows awaiting PMU, narrowed by these. */
+export interface PmuRowsSelection {
+  search?: string;
+  electedBodyStatus?: string;
+  expiryBefore?: string;
+}
+
+/** Response `data` of a bulk row approve/reject. */
+export interface PmuBulkRowsResult {
+  updatedRowCount: number;
+  currentFormStatus: number;
+  currentFormStatusLabel: string;
 }

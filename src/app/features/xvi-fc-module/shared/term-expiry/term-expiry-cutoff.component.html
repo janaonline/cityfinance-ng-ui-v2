@@ -1,0 +1,58 @@
+<div class="term-cutoff" role="group" aria-label="Elected body term check" data-cy="term-expiry-cutoff">
+  <div class="term-cutoff__row">
+    <label class="term-cutoff__control">
+      <span class="term-cutoff__label">Term ends before</span>
+      <select
+        class="form-select form-select-sm term-cutoff__select"
+        [disabled]="disabled()"
+        (change)="onPick($event)"
+        data-cy="term-expiry-window"
+      >
+        @for (w of windows(); track w.token) {
+          <option [value]="w.iso" [selected]="w.iso === selected()">{{ w.label }}</option>
+        }
+        <option value="custom" [selected]="isCustom()">Pick a date…</option>
+      </select>
+    </label>
+    @if (isCustom()) {
+      <input
+        type="date"
+        class="form-control form-control-sm term-cutoff__date"
+        aria-label="Term ends before date"
+        [min]="view().today"
+        [value]="view().cutoff"
+        [disabled]="disabled()"
+        (change)="onDate($event)"
+        (blur)="onDateDone($event)"
+        (keydown.enter)="onDateDone($event)"
+        data-cy="term-expiry-date"
+      />
+    }
+  </div>
+
+  <div class="term-cutoff__row term-cutoff__row--split">
+    <p class="term-cutoff__line mb-0" data-cy="term-expiry-line">
+      @if (count() > 0) {
+        <i class="bi bi-clock-history me-1" aria-hidden="true"></i>
+        <strong>{{ count() }} {{ nounText() }}</strong> {{ verb() }} a term ending before {{ cutoffLabel() }}.
+      } @else {
+        No {{ noun() }} has a term ending before {{ cutoffLabel() }}.
+      }
+    </p>
+
+    <div class="term-cutoff__actions">
+      @if (count() > 0 || flaggedOnly()) {
+        <button
+          type="button"
+          class="btn btn-sm btn-link px-1"
+          [disabled]="disabled()"
+          (click)="toggleOnly()"
+          data-cy="term-expiry-only"
+        >
+          {{ flaggedOnly() ? 'Show all' : 'Show only these' }}
+        </button>
+      }
+      <ng-content />
+    </div>
+  </div>
+</div>

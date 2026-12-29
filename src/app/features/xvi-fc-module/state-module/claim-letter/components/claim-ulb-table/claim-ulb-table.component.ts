@@ -38,6 +38,8 @@ import {
   ClaimLetterUlbPickerDialogComponent,
   ClaimLetterUlbPickerDialogData,
 } from '../ulb-picker-dialog/claim-letter-ulb-picker-dialog.component';
+import { TermExpiryHintComponent } from '../../../../shared/term-expiry/term-expiry-hint.component';
+import type { ClaimLetterExpiryNote } from '../../claim-letter.models';
 
 export interface ClaimUlbRowForm {
   ulbId: FormControl<string | null>;
@@ -100,6 +102,8 @@ interface ClaimUlbRowViewModel {
   /** A refused ULB or amount: shown first, so it can't hide on a later page. */
   flagged: boolean;
   exemptionBadges: ClaimLetterExemptionBadge[];
+  /** Elected Body term ended or ending soon; null otherwise. */
+  termNote: ClaimLetterExpiryNote | null;
   /** Saved rows only; `liveDifferencePercentage` is the typing-time preview. */
   savedDifferencePercentage: number | null;
   /** Recomputed on every keystroke; the backend decides at save. */
@@ -155,6 +159,7 @@ function claimedAmountErrorText(control: AbstractControl): string | null {
     InfoIconComponent,
     DecimalLimitDirective,
     ZeroOnStepChangeDirective,
+    TermExpiryHintComponent,
   ],
   templateUrl: './claim-ulb-table.component.html',
   styleUrl: './claim-ulb-table.component.scss',
@@ -253,6 +258,7 @@ export class ClaimUlbTableComponent {
         refusal,
         flagged: !!refusal || !!rejection?.claimedAmount,
         exemptionBadges: buildExemptionBadges(picked?.exemptionNotes ?? saved?.exemptionNotes),
+        termNote: (picked?.expiryNotes ?? saved?.expiryNotes)?.[0] ?? null,
         savedDifferencePercentage: claimAmountEditable ? (saved?.differencePercentage ?? null) : null,
         liveDifferencePercentage: hasLiveInputs
           ? computeClaimDifferencePercentage(allocationAmount as number, value.claimedAmount as number)

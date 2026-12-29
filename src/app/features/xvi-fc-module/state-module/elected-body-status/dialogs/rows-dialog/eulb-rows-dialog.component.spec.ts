@@ -90,6 +90,63 @@ describe('EulbRowsDialogComponent', () => {
     });
   });
 
+  // ─── Elected Body term expiry ───────────────────────────────────────────────
+
+  describe('term expiry', () => {
+    const expiry = {
+      today: '2026-12-22',
+      cutoff: '2026-12-29',
+      defaultCutoff: '2026-12-29',
+      flagWithin: '1w',
+      filterWindows: ['1w', '1m'],
+      blocksEnded: true,
+      flaggedCount: 1,
+    };
+
+    beforeEach(() => {
+      service.getRows.and.returnValue(
+        of({
+          data: {
+            rows: [
+              {
+                ...row,
+                electedBodyStatus: 'Constituted' as const,
+                dateOfExpiry: '2026-12-20',
+                validationStatus: 'VALID' as const,
+                expiry: { state: 'ENDED' as const, expiresOn: '2026-12-20', daysLeft: -2 },
+              },
+            ],
+            total: 1,
+            page: 1,
+            limit: 20,
+            expiry,
+          },
+        }),
+      );
+    });
+
+    it('shows the cutoff line and an Ended chip in the Date of Expiry cell, with no return button', () => {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-cy="term-expiry-line"]')?.textContent).toContain(
+        '1 row has a term ending before 29 Dec 2026 (1 week from today).',
+      );
+      expect(host.querySelector('[data-cy="term-expiry-chip"]')?.textContent?.trim()).toBe('Ended');
+      expect(host.querySelector('[data-cy="pmu-return-flagged"], [data-cy="so-mark-flagged"]')).toBeNull();
+    });
+
+    it('reloads from page 1 with the picked cutoff and only the flagged rows', () => {
+      fixture.detectChanges();
+      component.onCutoffChange('2027-01-22');
+      component.onFlaggedOnlyChange(true);
+      expect(service.getRows).toHaveBeenCalledWith(
+        stateId,
+        yearId,
+        jasmine.objectContaining({ page: 1, expiryBefore: '2027-01-22', flaggedOnly: true }),
+      );
+    });
+  });
+
   // ─── "Error field" filter removed (now matches Devolution Formula, which never had one) ────
 
   it('no longer has an errorField control on the filter form', () => {
@@ -120,6 +177,73 @@ describe('EulbRowsDialogComponent', () => {
       remarks: '',
     });
     expect(utilityService.triggerSnackbar).toHaveBeenCalledOnceWith('Row updated successfully.');
+  });
+
+  it('saveRow refreshes the page in place, with the same cutoff, so the term count and flag update', () => {
+    fixture.detectChanges();
+    component.onCutoffChange('2027-01-22');
+    service.getRows.calls.reset();
+    component.rows.set([row]);
+    component.editForm = createEditForm({
+      electedBodyStatus: 'Constituted',
+      dateOfConstitution: '2026-01-01',
+      dateOfExpiry: '2031-01-01',
+      remarks: '',
+    });
+
+    component.saveRow(row._id);
+
+    expect(service.getRows).toHaveBeenCalledOnceWith(
+      stateId,
+      yearId,
+      jasmine.objectContaining({ expiryBefore: '2027-01-22' }),
+    );
+    expect(component.isLoading()).toBeFalse();
+  });
+
+  describe('the refresh after a save', () => {
+    const editAndSave = () => {
+      component.rows.set([row]);
+      component.editForm = createEditForm({
+        electedBodyStatus: 'Constituted',
+        dateOfConstitution: '2026-01-01',
+        dateOfExpiry: '2031-01-01',
+        remarks: '',
+      });
+      component.saveRow(row._id);
+    };
+
+    it('shows the page before when the fixed row was the last one on the last page', () => {
+      fixture.detectChanges();
+      component.page.set(2);
+      service.getRows.calls.reset();
+      service.getRows.and.returnValues(
+        of({ data: { rows: [], total: 20, page: 2, limit: 20 } }),
+        of({ data: { rows: [row], total: 20, page: 1, limit: 20 } }),
+      );
+
+      editAndSave();
+
+      expect(service.getRows.calls.allArgs().map((args) => args[2]?.page)).toEqual([2, 1]);
+      expect(component.page()).toBe(1);
+      expect(component.rows()).toEqual([row]);
+    });
+
+    it('stops the loader when it replaced a filter load and then failed', () => {
+      fixture.detectChanges();
+      service.getRows.and.returnValue(new Subject<never>());
+      component.loadRows();
+      expect(component.isLoading()).toBeTrue();
+
+      service.getRows.and.returnValue(throwError(() => new Error('boom')));
+      editAndSave();
+
+      expect(component.isLoading()).toBeFalse();
+      expect(utilityService.triggerSnackbar).not.toHaveBeenCalledWith(
+        'Failed to load uploaded rows.',
+        'snackbar-danger',
+      );
+    });
   });
 
   it('saveRow never includes censusCode or ulbName in the payload — identity fields are not portal-editable', () => {

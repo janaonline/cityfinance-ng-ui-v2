@@ -97,6 +97,7 @@ describe('ClaimLetterDetailComponent', () => {
       'approveClaimLetter',
       'decideUlb',
       'decideStateForm',
+      'decideUlbs',
     ]);
     stateDetail = jasmine.createSpyObj<MohuaStateDetailService>('MohuaStateDetailService', ['getDetail']);
     stateDetail.getDetail.and.returnValue(
@@ -972,6 +973,143 @@ describe('ClaimLetterDetailComponent', () => {
       expect(snackbar).toHaveBeenCalledWith('The claim letter changed.', 'snackbar-danger');
       expect(service.getClaimLetter).toHaveBeenCalledTimes(1);
       expect(approveButton(host).disabled).toBeFalse();
+    });
+  });
+
+  describe('Elected Body term flags', () => {
+    const termView = {
+      today: '2026-12-22',
+      cutoff: '2026-12-29',
+      defaultCutoff: '2026-12-29',
+      flagWithin: '1w',
+      filterWindows: ['1w', '1m'],
+      blocksEnded: true,
+      flaggedCount: 2,
+      flaggedUlbIds: ['u1', 'u2'],
+    };
+    const remark = 'Elected body term ends before 29 Dec 2026. Update with the latest election details.';
+
+    beforeEach(() => {
+      service.getClaimLetterUlbs.and.returnValue(
+        of({
+          ...ulbs,
+          items: [
+            { ...ulbs.items[0], expiry: { state: 'FLAGGED' as const, expiresOn: '2026-12-26', daysLeft: 4 } },
+            ulbs.items[1],
+          ],
+          expiry: termView,
+        }),
+      );
+      spyOn(MatDialog.prototype, 'open').and.returnValue({ afterClosed: () => of(remark) } as never);
+    });
+
+    it('shows the cutoff line, a clock beside a flagged ULB, and Mark 2 for return to the SO', () => {
+      const host = create();
+      expect(host.querySelector('[data-cy="term-expiry-line"]')?.textContent).toContain(
+        '2 ULBs have a term ending before 29 Dec 2026 (1 week from today).',
+      );
+      expect(host.querySelectorAll('tbody [data-cy="term-expiry-icon"]').length).toBe(1);
+      expect(host.querySelector('[data-cy="so-mark-flagged"]')?.textContent?.trim()).toBe('Mark 2 for return');
+    });
+
+    it('gives PMU the line but not the button', () => {
+      isMohuaUser = false;
+      const host = create();
+      expect(host.querySelector('[data-cy="term-expiry-line"]')).not.toBeNull();
+      expect(host.querySelector('[data-cy="so-mark-flagged"]')).toBeNull();
+    });
+
+    it('reloads from the top with the picked cutoff, and keeps it when more ULBs load', () => {
+      create();
+      fixture.componentInstance.onCutoffChange('2027-01-22');
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({
+        search: '',
+        page: 1,
+        limit: 50,
+        expiryBefore: '2027-01-22',
+      });
+      fixture.componentInstance.onFlaggedOnlyChange(true);
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({
+        search: '',
+        page: 1,
+        limit: 50,
+        expiryBefore: '2027-01-22',
+        flaggedOnly: true,
+      });
+    });
+
+    it('drops "only flagged" once the letter has no term check (approved), so every ULB shows again', () => {
+      create();
+      fixture.componentInstance.onFlaggedOnlyChange(true);
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual(
+        jasmine.objectContaining({ flaggedOnly: true }),
+      );
+
+      // The reload after approving: the letter is past SO review, so the API sends no term check.
+      service.getClaimLetterUlbs.calls.reset();
+      service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, expiry: null }));
+      fixture.componentInstance.loadUlbs();
+      fixture.detectChanges();
+
+      expect(service.getClaimLetterUlbs).toHaveBeenCalledTimes(2);
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({ search: '', page: 1, limit: 50 });
+      expect(fixture.componentInstance.flaggedOnly()).toBeFalse();
+      expect(fixture.componentInstance.ulbs()?.items.length).toBe(ulbs.items.length);
+    });
+
+    it('holds every decision while the letter reloads, with the old copy still on screen', () => {
+      const host = create();
+      const reload = new Subject<ClaimLetterDetail>();
+      service.getClaimLetter.and.returnValue(reload);
+
+      fixture.componentInstance.load();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.busy()).toBeTrue();
+      expect(host.querySelector('[data-cy="so-mark-flagged"]')).not.toBeNull();
+      expect((host.querySelector('[data-cy="so-mark-flagged"]') as HTMLButtonElement).disabled).toBeTrue();
+
+      reload.next(detail);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.busy()).toBeFalse();
+    });
+
+    it('holds Mark while the ULBs for a new cutoff load, and after that load fails', () => {
+      const host = create();
+      const mark = () => host.querySelector('[data-cy="so-mark-flagged"]') as HTMLButtonElement;
+      const pending = new Subject<ClaimLetterUlbs>();
+      service.getClaimLetterUlbs.and.returnValue(pending);
+
+      fixture.componentInstance.onCutoffChange('2027-01-22');
+      fixture.detectChanges();
+      expect(mark().disabled).toBeTrue();
+      fixture.componentInstance.markFlaggedForReturn();
+      expect(MatDialog.prototype.open).not.toHaveBeenCalled();
+
+      pending.error(new Error('boom'));
+      fixture.detectChanges();
+      fixture.componentInstance.markFlaggedForReturn();
+      expect(MatDialog.prototype.open).not.toHaveBeenCalled();
+    });
+
+    it('marks every flagged ULB for return with the Elected Body row, names the skipped ones, and reloads', () => {
+      service.decideUlbs.and.returnValue(
+        of({
+          markedUlbIds: ['u1'],
+          skipped: [{ ulbId: 'u2', name: 'Vizianagaram', reason: 'Eligible via exemption' }],
+          soDecision: null,
+        }),
+      );
+      const snackbar = spyOn(TestBed.inject(UtilityService), 'triggerSnackbar');
+      const host = create();
+      (host.querySelector('[data-cy="so-mark-flagged"]') as HTMLButtonElement).click();
+
+      expect(service.decideUlbs).toHaveBeenCalledOnceWith('c3', { ulbIds: ['u1', 'u2'], rowFormIds: [23], remark });
+      expect(snackbar).toHaveBeenCalledWith(
+        '1 ULB marked for return. 1 ULB left for you to decide: Vizianagaram.',
+        'snackbar-success',
+        { persistent: true },
+      );
+      expect(service.getClaimLetter).toHaveBeenCalledTimes(2);
     });
   });
 

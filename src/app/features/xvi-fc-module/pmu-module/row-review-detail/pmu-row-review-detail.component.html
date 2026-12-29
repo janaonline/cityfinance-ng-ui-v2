@@ -1,5 +1,5 @@
 <!-- Whole-page loader while an approve, a reject or an undo is in flight (through the refresh that follows it). -->
-@if (isApproving() || isRejecting() || isUndoing()) {
+@if (isApproving() || isRejecting() || isUndoing() || isReturningFlagged()) {
   <div role="status" aria-live="polite" aria-label="Saving your decision">
     <app-loader></app-loader>
   </div>
@@ -105,17 +105,36 @@
       <div>
         <h2 class="h6 fw-bold mb-1">ULB Rows</h2>
         @if (datasetSize() > 0) {
-        <div class="my-2 d-flex align-items-center gap-2">
-          <input
-            type="text"
-            id="search_ulb"
-            class="form-control form-control-sm flex-grow-1"
-            placeholder="Census code or ULB name"
-            [value]="searchInputValue()"
-            (input)="onSearchInput($event)"
-            aria-label="Search ULB rows"
-          />
-        </div>
+        <app-pmu-rows-filter-bar
+          class="my-2"
+          [filters]="rowFilters()"
+          (changed)="onFiltersChanged($event)"
+          (cleared)="onFiltersReset()"
+        />
+
+        @if (showElectedBodyColumns && expiry(); as termView) {
+          <app-term-expiry-cutoff
+            class="d-block my-2"
+            [view]="termView"
+            [count]="termView.flaggedCount"
+            [flaggedOnly]="flaggedOnly()"
+            [disabled]="isLoadingRows() || isBusy()"
+            (cutoffChange)="onCutoffChange($event)"
+            (flaggedOnlyChange)="onFlaggedOnlyChange($event)"
+          >
+            @if (canReturnFlagged()) {
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                [disabled]="isBusy() || !termViewCurrent()"
+                (click)="onReturnFlagged()"
+                data-cy="pmu-return-flagged"
+              >
+                {{ returnFlaggedLabel() }}
+              </button>
+            }
+          </app-term-expiry-cutoff>
+        }
 
         @if (showMoneyColumns) {
           <div class="d-flex justify-content-end mb-2">
@@ -138,6 +157,7 @@
                 <col class="pmu-rows-col-elected-status" />
                 <col class="pmu-rows-col-elected-date" />
                 <col class="pmu-rows-col-elected-date" />
+                <col class="pmu-rows-col-elected-term" />
                 <col class="pmu-rows-col-remarks" />
               }
               @if (showMoneyColumns) {
@@ -155,24 +175,48 @@
             <thead class="table-light border-bottom">
               <tr>
                 <th scope="col" class="small fw-semibold ps-3" mat-sort-header="ulbName">ULB Name</th>
-                <th scope="col" class="small fw-semibold">Census Code</th>
+                <th scope="col" class="small fw-semibold" mat-sort-header="censusCode">Census Code</th>
                 @if (showElectedBodyColumns) {
-                  <th scope="col" class="small fw-semibold">Elected Body Status</th>
-                  <th scope="col" class="small fw-semibold">Date on which the elected body is in place</th>
-                  <th scope="col" class="small fw-semibold">Date of Expiry</th>
+                  <th scope="col" class="small fw-semibold" mat-sort-header="electedBodyStatus">Elected Body Status</th>
+                  <th scope="col" class="small fw-semibold" mat-sort-header="dateOfConstitution">
+                    Date on which the elected body is in place
+                  </th>
+                  <th scope="col" class="small fw-semibold" mat-sort-header="dateOfExpiry">Date of Expiry</th>
+                  <th scope="col" class="small fw-semibold">Elected Body Term</th>
                   <th scope="col" class="small fw-semibold">Remarks</th>
                 }
                 @if (showMoneyColumns) {
                   @if (showAllocationColumn()) {
-                    <th scope="col" class="small fw-semibold text-end">16th FC Allocation (in {{ unitSuffix() }})</th>
+                    <th
+                      scope="col"
+                      class="small fw-semibold text-end sort-end"
+                      mat-sort-header="allocationAmount"
+                      arrowPosition="before"
+                    >
+                      16th FC Allocation (in {{ unitSuffix() }})
+                    </th>
                   }
-                  <th scope="col" class="small fw-semibold text-end">FC Unspent Amount (in {{ unitSuffix() }})</th>
-                  <th scope="col" class="small fw-semibold text-end">
+                  <th
+                    scope="col"
+                    class="small fw-semibold text-end sort-end"
+                    mat-sort-header="unspentAmount"
+                    arrowPosition="before"
+                  >
+                    FC Unspent Amount (in {{ unitSuffix() }})
+                  </th>
+                  <th
+                    scope="col"
+                    class="small fw-semibold text-end sort-end"
+                    mat-sort-header="previousFcUnspentBalance"
+                    arrowPosition="before"
+                  >
                     Previous FC Unspent Balance (in {{ unitSuffix() }})
                   </th>
                 }
                 @if (showEligibility) {
-                  <th scope="col" class="small fw-semibold text-center">Eligibility</th>
+                  <th scope="col" class="small fw-semibold text-center sort-center" mat-sort-header="eligibility">
+                    Eligibility
+                  </th>
                 }
                 <th scope="col" class="small fw-semibold pe-3" mat-sort-header="rowStatus">Status</th>
               </tr>
@@ -182,6 +226,13 @@
                 <tr>
                   <td [attr.colspan]="colSpan()" class="text-center py-4 text-secondary small">
                     <span class="spinner-border spinner-border-sm text-primary me-2"></span>Loading rows…
+                  </td>
+                </tr>
+              } @else if (rowsError()) {
+                <tr>
+                  <td [attr.colspan]="colSpan()" class="text-center py-4 small" data-cy="pmu-rows-error">
+                    <span class="text-danger">Unable to load rows.</span>
+                    <button type="button" class="btn btn-sm btn-link px-1" (click)="retryRows()">Try again</button>
                   </td>
                 </tr>
               } @else if (!rows().length) {
@@ -199,6 +250,13 @@
                       <td class="small">{{ row.electedBodyStatus || '-' }}</td>
                       <td class="small text-nowrap">{{ formatRowDate(row.dateOfConstitution) }}</td>
                       <td class="small text-nowrap">{{ formatRowDate(row.dateOfExpiry) }}</td>
+                      <td class="small">
+                        @if (row.expiry) {
+                          <app-term-expiry-hint [expiry]="row.expiry" />
+                        } @else {
+                          -
+                        }
+                      </td>
                       <td class="small"><app-truncated-text [text]="row.remarks || '-'" mode="clamp" [lines]="3" /></td>
                     }
                     @if (showMoneyColumns) {
@@ -227,35 +285,14 @@
           </table>
         </div>
 
-        @if (total() > 0) {
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small">
-            <span class="text-secondary">Showing {{ startIndex() }}–{{ endIndex() }} of {{ total() }} rows</span>
-            <div class="d-flex align-items-center gap-2">
-              @if (isLoadingRows()) {
-                <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
-              }
-              <button
-                type="button"
-                class="btn btn-link btn-sm p-0 text-decoration-none"
-                [disabled]="!hasPrev() || isLoadingRows()"
-                (click)="goToPage(page() - 1)"
-                aria-label="Previous page"
-              >
-                &lsaquo; Prev
-              </button>
-              <span class="text-secondary">{{ page() }} / {{ totalPages() }}</span>
-              <button
-                type="button"
-                class="btn btn-link btn-sm p-0 text-decoration-none"
-                [disabled]="!hasNext() || isLoadingRows()"
-                (click)="goToPage(page() + 1)"
-                aria-label="Next page"
-              >
-                Next &rsaquo;
-              </button>
-            </div>
-          </div>
-        }
+        <app-pmu-rows-pager
+          [page]="page()"
+          [limit]="limit"
+          [total]="total()"
+          [shown]="rows().length"
+          [loading]="isLoadingRows()"
+          (pageChange)="goToPage($event)"
+        />
         } @else {
           <p class="text-secondary small fst-italic mb-0">No ULB rows found for this submission.</p>
         }
@@ -269,7 +306,7 @@
   [canApprove]="canApprove()"
   [canReject]="canReject()"
   [busy]="isBusy()"
-  approveLabel="Approve Form"
+  [approveLabel]="approveLabel()"
   rejectLabel="Return Form"
   (approveClicked)="onApprove()"
   (rejectConfirmed)="onReject($event, ack)"

@@ -449,6 +449,32 @@
             }
           </div>
 
+          @if (termView(); as tv) {
+            <app-term-expiry-cutoff
+              class="d-block mb-2"
+              noun="ULB"
+              [view]="tv"
+              [count]="tv.flaggedCount"
+              [flaggedOnly]="flaggedOnly()"
+              [disabled]="ulbsLoading() || busy()"
+              (cutoffChange)="onCutoffChange($event)"
+              (flaggedOnlyChange)="onFlaggedOnlyChange($event)"
+            >
+              @if (canReview() && tv.flaggedCount > 0) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="busy() || !termViewCurrent()"
+                  [attr.aria-busy]="markingFlagged()"
+                  (click)="markFlaggedForReturn()"
+                  data-cy="so-mark-flagged"
+                >
+                  Mark {{ tv.flaggedCount }} for return
+                </button>
+              }
+            </app-term-expiry-cutoff>
+          }
+
           @if (ulbsError()) {
             <div class="cs-state cs-error" role="alert">
               <p>{{ ulbsError() }}</p>
@@ -493,6 +519,7 @@
                             <span class="cs-icon cs-icon--sm" aria-hidden="true"><i class="bi bi-building"></i></span>
                             <span>{{ row.name }}</span>
                           </a>
+                          <app-term-expiry-hint [expiry]="row.expiry" mode="icon" />
                         </td>
                         <td class="text-end fw-semibold">{{ formatCrore(row.installmentShare) }}</td>
                         <td>

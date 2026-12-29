@@ -157,6 +157,8 @@ export class EulbStatusService {
     if (query.limit !== undefined) params = params.set('limit', String(query.limit));
     if (query.search) params = params.set('search', query.search);
     if (query.validationStatus) params = params.set('validationStatus', query.validationStatus);
+    if (query.expiryBefore) params = params.set('expiryBefore', query.expiryBefore);
+    if (query.flaggedOnly) params = params.set('flaggedOnly', 'true');
 
     return this.http
       .get<EulbRowsApiResponse>(`${this.baseUrl}${stateId}/${yearId}/rows`, { params })

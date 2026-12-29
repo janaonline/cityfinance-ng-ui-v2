@@ -45,6 +45,9 @@ import {
 } from '../../shared/eulb-row-edit.utils';
 import { EulbEditableFieldCellComponent } from '../../components/editable-field-cell/eulb-editable-field-cell.component';
 import { EulbValidationBadgeComponent } from '../../components/validation-badge/eulb-validation-badge.component';
+import { TermExpiryCutoffComponent } from '../../../../shared/term-expiry/term-expiry-cutoff.component';
+import { TermExpiryHintComponent } from '../../../../shared/term-expiry/term-expiry-hint.component';
+import type { EulbRowsExpiry } from '../../eulb-status.models';
 
 function toStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
@@ -62,6 +65,8 @@ type EulbRowStringEditField = 'dateOfConstitution' | 'dateOfExpiry' | 'remarks';
     MatTooltipModule,
     EulbEditableFieldCellComponent,
     EulbValidationBadgeComponent,
+    TermExpiryCutoffComponent,
+    TermExpiryHintComponent,
   ],
   templateUrl: './eulb-rows-dialog.component.html',
   styleUrl: './eulb-rows-dialog.component.scss',
@@ -92,6 +97,10 @@ export class EulbRowsDialogComponent implements OnInit {
   readonly editingRowId = signal<string | null>(null);
   readonly isUpdatingRowId = signal<string | null>(null);
   readonly latestSummary = signal<EulbValidationSummary | null>(null);
+  /** Elected Body term check: the cutoff in use and how many rows it flags. */
+  readonly expiry = signal<EulbRowsExpiry | null>(null);
+  private readonly cutoff = signal<string | null>(null);
+  readonly flaggedOnly = signal(false);
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.total() / this.limit)));
   readonly hasPrev = computed(() => this.page() > 1);
@@ -131,10 +140,11 @@ export class EulbRowsDialogComponent implements OnInit {
   /**
    * Fetches the current page of rows from the API using active filter values.
    * Sets `isLoading` while the request is in flight and clears it on success or error.
+   * @param quiet - Refresh in place after a save: no loader over the table, and a failure keeps what is shown.
    */
-  loadRows(): void {
+  loadRows(quiet = false): void {
     const requestId = ++this.loadRequestId;
-    this.isLoading.set(true);
+    if (!quiet) this.isLoading.set(true);
 
     const { search, validationStatus } = this.filterForm.getRawValue();
     const query: EulbRowsQuery = {
@@ -142,6 +152,8 @@ export class EulbRowsDialogComponent implements OnInit {
       limit: this.limit,
       search: search || undefined,
       validationStatus: isEulbRowValidationStatus(validationStatus) ? validationStatus : undefined,
+      expiryBefore: this.cutoff(),
+      flaggedOnly: this.flaggedOnly(),
     };
 
     this.service
@@ -150,14 +162,22 @@ export class EulbRowsDialogComponent implements OnInit {
       .subscribe({
         next: (res) => {
           if (requestId !== this.loadRequestId) return;
+          // A saved fix can move the last row of the last page out of the filter: show the page before instead.
+          if (!res.data.rows.length && this.page() > 1) {
+            this.page.update((page) => page - 1);
+            this.loadRows(quiet);
+            return;
+          }
           this.rows.set(res.data.rows);
           this.total.set(res.data.total);
+          this.expiry.set(res.data.expiry ?? null);
           this.isLoading.set(false);
         },
         error: () => {
           if (requestId !== this.loadRequestId) return;
-          this.utilityService.triggerSnackbar('Failed to load uploaded rows.', 'snackbar-danger');
+          // A quiet refresh may have replaced a filter load, so it stops the loader too.
           this.isLoading.set(false);
+          if (!quiet) this.utilityService.triggerSnackbar('Failed to load uploaded rows.', 'snackbar-danger');
         },
       });
   }
@@ -268,6 +288,8 @@ export class EulbRowsDialogComponent implements OnInit {
             this.latestSummary.set(res.data.validationSummary);
           }
           this.hasSavedRowChanges = true;
+          // The update carries no term flag, and the count may change: refresh the page in place.
+          this.loadRows(true);
 
           this.utilityService.triggerSnackbar('Row updated successfully.');
         },
@@ -542,6 +564,18 @@ export class EulbRowsDialogComponent implements OnInit {
    * Subscribes to filter form value changes and reloads rows on any change, resetting to page 1.
    * The `search` field is debounced by 400 ms; all other controls react immediately.
    */
+  onCutoffChange(day: string): void {
+    this.cutoff.set(day);
+    this.page.set(1);
+    this.loadRows();
+  }
+
+  onFlaggedOnlyChange(only: boolean): void {
+    this.flaggedOnly.set(only);
+    this.page.set(1);
+    this.loadRows();
+  }
+
   private setupFilterSubscription(): void {
     const { search, validationStatus } = this.filterForm.controls;
 

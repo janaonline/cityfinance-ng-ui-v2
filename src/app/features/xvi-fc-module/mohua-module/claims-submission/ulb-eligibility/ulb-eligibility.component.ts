@@ -671,6 +671,19 @@ export class UlbEligibilityComponent implements OnInit {
     return row.failedConditions.includes(columnKey);
   }
 
+  /** An Elected Body term ending soon (not ended: that cell is already failed). */
+  isTermSoonCell(row: UlbEligibilityRow, index: number): boolean {
+    return row.flags?.[index] === 'FLAGGED';
+  }
+
+  /** The term detail for a flagged cell, else the exact amount for an amount column. */
+  cellTooltip(row: UlbEligibilityRow, index: number): string {
+    const detail = row.details?.[index];
+    if (detail) return detail;
+    const amount = row.amounts?.[index] ?? null;
+    return amount ? this.exactAmount(amount) : '';
+  }
+
   hasNoAllocation(row: UlbEligibilityRow): boolean {
     return row.failedConditions.includes(ULB_ELIGIBILITY_NO_ALLOCATION);
   }

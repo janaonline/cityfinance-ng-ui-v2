@@ -1,0 +1,39 @@
+// Soft tints only: a flagged term is a prompt to check, never an error.
+:host {
+  display: inline;
+}
+
+.term-chip {
+  display: inline-block;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: #8a4b0f;
+  background: #fff4e0;
+  cursor: default;
+}
+
+// Beside a ULB name: the full text may wrap.
+.term-chip--label {
+  margin-left: 0.375rem;
+  white-space: normal;
+  border-radius: 0.375rem;
+}
+
+.term-chip--ended {
+  color: #5b6b73;
+  background: #eef0f2;
+}
+
+.term-icon {
+  margin-left: 0.375rem;
+  color: #8a4b0f;
+  cursor: default;
+}
+
+.term-icon--ended {
+  color: #5b6b73;
+}

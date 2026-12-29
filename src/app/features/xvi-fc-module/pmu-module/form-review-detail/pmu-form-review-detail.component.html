@@ -100,17 +100,30 @@
       @if (formOption.hasReadOnlyRows) {
         <!-- Read-only — this form's PMU reviewer never mutates row data (whole-form reject only),
              so there's no checkbox/bulk-action UI here, unlike the row-level detail component. -->
-        @if (isLoadingRows()) {
+        @if (datasetTotal() === null && rowsError()) {
+          <p class="small mb-0" data-cy="pmu-df-rows-error">
+            <span class="text-danger">Unable to load the ULB-wise allocation rows.</span>
+            <button type="button" class="btn btn-sm btn-link px-1" (click)="retryRows()">Try again</button>
+          </p>
+        } @else if (datasetTotal() === null) {
           <app-pre-loader></app-pre-loader>
-        } @else if (!rows().length) {
+        } @else if (datasetTotal() === 0) {
           <p class="text-secondary small fst-italic mb-0">No ULB-wise allocation rows found for this submission.</p>
         } @else {
-          <div class="d-flex justify-content-end mb-2">
+          <app-pmu-rows-filter-bar (changed)="onFiltersChanged($event)" (cleared)="onFiltersReset()" />
+
+          <div class="d-flex justify-content-end my-2">
             <app-amount-display-toggle />
           </div>
 
           <div class="table-responsive">
-            <table class="table table-sm table-hover align-middle mb-0 pmu-df-rows-table">
+            <table
+              class="table table-sm table-hover align-middle mb-0 pmu-df-rows-table"
+              matSort
+              [matSortActive]="sort()?.active ?? ''"
+              [matSortDirection]="sort()?.direction ?? ''"
+              (matSortChange)="onSortChange($event)"
+            >
               <colgroup>
                 <col class="pmu-df-col-row-number" />
                 <col class="pmu-df-col-census" />
@@ -122,65 +135,86 @@
               </colgroup>
               <thead class="table-light border-bottom">
                 <tr>
-                  <th class="ps-3 small fw-semibold">#</th>
-                  <th class="small fw-semibold">Census Code</th>
-                  <th class="small fw-semibold">ULB Name</th>
-                  <th class="small fw-semibold text-end">Installment 1 (in {{ unitSuffix() }})</th>
-                  <th class="small fw-semibold text-end">Installment 2 (in {{ unitSuffix() }})</th>
-                  <th class="small fw-semibold text-end">Total Grant Allocation (in {{ unitSuffix() }})</th>
+                  <th class="ps-3 small fw-semibold" mat-sort-header="rowNumber">#</th>
+                  <th class="small fw-semibold" mat-sort-header="censusCode">Census Code</th>
+                  <th class="small fw-semibold" mat-sort-header="ulbName">ULB Name</th>
+                  <th
+                    class="small fw-semibold text-end sort-end"
+                    mat-sort-header="installment1Amount"
+                    arrowPosition="before"
+                  >
+                    Installment 1 (in {{ unitSuffix() }})
+                  </th>
+                  <th
+                    class="small fw-semibold text-end sort-end"
+                    mat-sort-header="installment2Amount"
+                    arrowPosition="before"
+                  >
+                    Installment 2 (in {{ unitSuffix() }})
+                  </th>
+                  <th
+                    class="small fw-semibold text-end sort-end"
+                    mat-sort-header="totalGrantAllocation"
+                    arrowPosition="before"
+                  >
+                    Total Grant Allocation (in {{ unitSuffix() }})
+                  </th>
                   <th class="small fw-semibold ps-3 pe-3">Allocation Formula</th>
                 </tr>
               </thead>
               <tbody>
-                @for (row of rows(); track row.rowNumber) {
+                @if (isLoadingRows()) {
                   <tr>
-                    <td class="ps-3 small text-secondary">{{ row.rowNumber }}</td>
-                    <td class="small text-secondary text-nowrap">{{ row.censusCode }}</td>
-                    <td class="small fw-medium">{{ row.ulbName }}</td>
-                    <td class="small text-end" [title]="formatAmountExact(row.installment1Amount)">
-                      {{ formatAmount(row.installment1Amount) }}
-                    </td>
-                    <td class="small text-end" [title]="formatAmountExact(row.installment2Amount)">
-                      {{ formatAmount(row.installment2Amount) }}
-                    </td>
-                    <td class="small text-end" [title]="formatAmountExact(row.totalGrantAllocation)">
-                      {{ formatAmount(row.totalGrantAllocation) }}
-                    </td>
-                    <td class="small text-secondary ps-3 pe-3">
-                      <app-truncated-text [text]="row.devolutionFormula" mode="clamp" [lines]="3" />
+                    <td colspan="7" class="text-center py-4 text-secondary small">
+                      <span class="spinner-border spinner-border-sm text-primary me-2"></span>Loading rows…
                     </td>
                   </tr>
+                } @else if (rowsError()) {
+                  <tr>
+                    <td colspan="7" class="text-center py-4 small" data-cy="pmu-df-rows-error">
+                      <span class="text-danger">Unable to load rows.</span>
+                      <button type="button" class="btn btn-sm btn-link px-1" (click)="retryRows()">Try again</button>
+                    </td>
+                  </tr>
+                } @else if (!rows().length) {
+                  <tr>
+                    <td colspan="7" class="text-center py-4 text-secondary small" data-cy="pmu-df-no-match">
+                      No rows match your search.
+                    </td>
+                  </tr>
+                } @else {
+                  @for (row of rows(); track row.rowNumber) {
+                    <tr>
+                      <td class="ps-3 small text-secondary">{{ row.rowNumber }}</td>
+                      <td class="small text-secondary text-nowrap">{{ row.censusCode }}</td>
+                      <td class="small fw-medium">{{ row.ulbName }}</td>
+                      <td class="small text-end" [title]="formatAmountExact(row.installment1Amount)">
+                        {{ formatAmount(row.installment1Amount) }}
+                      </td>
+                      <td class="small text-end" [title]="formatAmountExact(row.installment2Amount)">
+                        {{ formatAmount(row.installment2Amount) }}
+                      </td>
+                      <td class="small text-end" [title]="formatAmountExact(row.totalGrantAllocation)">
+                        {{ formatAmount(row.totalGrantAllocation) }}
+                      </td>
+                      <td class="small text-secondary ps-3 pe-3">
+                        <app-truncated-text [text]="row.devolutionFormula" mode="clamp" [lines]="3" />
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>
           </div>
 
-          @if (totalPages() > 1) {
-            <div class="d-flex align-items-center justify-content-end gap-2 small mt-2">
-              @if (isLoadingRows()) {
-                <div class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></div>
-              }
-              <span class="text-secondary">{{ page() }} / {{ totalPages() }}</span>
-              <button
-                type="button"
-                class="btn btn-link btn-sm p-0 text-decoration-none"
-                [disabled]="!hasPrev() || isLoadingRows()"
-                (click)="goToPage(page() - 1)"
-                aria-label="Previous page"
-              >
-                &lsaquo; Prev
-              </button>
-              <button
-                type="button"
-                class="btn btn-link btn-sm p-0 text-decoration-none"
-                [disabled]="!hasNext() || isLoadingRows()"
-                (click)="goToPage(page() + 1)"
-                aria-label="Next page"
-              >
-                Next &rsaquo;
-              </button>
-            </div>
-          }
+          <app-pmu-rows-pager
+            [page]="page()"
+            [limit]="limit"
+            [total]="total()"
+            [shown]="rows().length"
+            [loading]="isLoadingRows()"
+            (pageChange)="goToPage($event)"
+          />
         }
       } @else if (visibleFields().length === 0) {
         <p class="text-secondary small fst-italic mb-0">

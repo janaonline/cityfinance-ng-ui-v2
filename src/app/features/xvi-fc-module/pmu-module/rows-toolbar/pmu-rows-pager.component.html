@@ -1,0 +1,31 @@
+@if (total() > 0) {
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 small">
+    <span class="text-secondary" data-cy="pmu-rows-showing"
+      >Showing {{ start() }}–{{ end() }} of {{ total() }} rows</span
+    >
+    <div class="d-flex align-items-center gap-2">
+      @if (loading()) {
+        <div class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></div>
+      }
+      <button
+        type="button"
+        class="btn btn-link btn-sm p-0 text-decoration-none"
+        [disabled]="!hasPrev() || loading()"
+        (click)="pageChange.emit(page() - 1)"
+        aria-label="Previous page"
+      >
+        &lsaquo; Prev
+      </button>
+      <span class="text-secondary">{{ page() }} / {{ totalPages() }}</span>
+      <button
+        type="button"
+        class="btn btn-link btn-sm p-0 text-decoration-none"
+        [disabled]="!hasNext() || loading()"
+        (click)="pageChange.emit(page() + 1)"
+        aria-label="Next page"
+      >
+        Next &rsaquo;
+      </button>
+    </div>
+  </div>
+}
