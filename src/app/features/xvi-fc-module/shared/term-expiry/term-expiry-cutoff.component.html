@@ -4,15 +4,14 @@
       <span class="term-cutoff__label">Term ends before</span>
       <select
         class="form-select form-select-sm term-cutoff__select"
-        [value]="selected()"
         [disabled]="disabled()"
         (change)="onPick($event)"
         data-cy="term-expiry-window"
       >
         @for (w of windows(); track w.token) {
-          <option [value]="w.iso">{{ w.label }}</option>
+          <option [value]="w.iso" [selected]="w.iso === selected()">{{ w.label }}</option>
         }
-        <option value="custom">Pick a date…</option>
+        <option value="custom" [selected]="isCustom()">Pick a date…</option>
       </select>
     </label>
     @if (isCustom()) {
@@ -24,6 +23,8 @@
         [value]="view().cutoff"
         [disabled]="disabled()"
         (change)="onDate($event)"
+        (blur)="onDateDone($event)"
+        (keydown.enter)="onDateDone($event)"
         data-cy="term-expiry-date"
       />
     }

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { PmuFormReviewData, PmuRow, PmuRowsQuery } from '../pmu-review.models';
@@ -370,6 +370,50 @@ describe('PmuRowReviewDetailComponent — Elected Body term expiry', () => {
       { expiryBefore: '2026-12-29' },
       'Elected body term ends before 29 Dec 2026. Update with the latest election details.',
     );
+  });
+
+  it('holds "Return N rows" while the rows for a new cutoff load, and after that load fails, with a retry', () => {
+    const fixture = createFor('ELECTED_BODY');
+    const button = () => el(fixture).querySelector('[data-cy="pmu-return-flagged"]') as HTMLButtonElement;
+    const pending = new Subject<never>();
+    getRows.and.returnValue(pending);
+
+    fixture.componentInstance.onCutoffChange('2027-01-22');
+    fixture.detectChanges();
+    expect(button().disabled).toBeTrue();
+    fixture.componentInstance.onReturnFlagged();
+    expect(returnRows).not.toHaveBeenCalled();
+
+    pending.error(new Error('boom'));
+    fixture.detectChanges();
+    expect(button().disabled).toBeTrue();
+    expect(el(fixture).querySelector('[data-cy="pmu-rows-error"]')?.textContent).toContain('Unable to load rows.');
+    expect(el(fixture).querySelector('[data-cy="term-expiry-chip"]')).toBeNull();
+
+    getRows.and.returnValue(of({ rows: [], page: 1, limit: 25, total: 0, expiry }));
+    (el(fixture).querySelector('[data-cy="pmu-rows-error"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ expiryBefore: '2027-01-22' }));
+    expect(el(fixture).querySelector('[data-cy="pmu-rows-error"]')).toBeNull();
+    expect(button().disabled).toBeFalse();
+  });
+
+  it('"Try again" asks for the page that failed, not the page shown before it', () => {
+    const fixture = createFor('ELECTED_BODY');
+    const flagged = fixture.componentInstance.rows();
+    getRows.and.returnValue(of({ rows: flagged, page: 1, limit: 25, total: 100, expiry }));
+    fixture.componentInstance.retryRows();
+    getRows.and.returnValue(of({ rows: flagged, page: 3, limit: 25, total: 100, expiry }));
+    fixture.componentInstance.goToPage(3);
+    expect(fixture.componentInstance.page()).toBe(3);
+
+    getRows.and.returnValue(throwError(() => new Error('boom')));
+    fixture.componentInstance.onCutoffChange('2027-01-22');
+    getRows.and.returnValue(of({ rows: flagged, page: 1, limit: 25, total: 1, expiry }));
+    fixture.componentInstance.retryRows();
+
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ page: 1, expiryBefore: '2027-01-22' }));
+    expect(fixture.componentInstance.page()).toBe(1);
   });
 
   it('does nothing when the dialog is cancelled', () => {

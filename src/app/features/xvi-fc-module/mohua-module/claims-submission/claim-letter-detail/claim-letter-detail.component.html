@@ -323,7 +323,7 @@
               <button
                 mat-stroked-button
                 type="button"
-                [disabled]="busy()"
+                [disabled]="busy() || !termViewCurrent()"
                 [attr.aria-busy]="markingFlagged()"
                 (click)="markFlaggedForReturn()"
                 data-cy="so-mark-flagged"

@@ -239,9 +239,13 @@ export class ClaimLetterDetailComponent implements OnInit {
 
   /** ULBs marked for return across all pages: Approve is blocked while any is. */
   readonly returnedUlbCount = computed(() => this.letter()?.returnedUlbCount ?? 0);
+  /** Also while the letter reloads (after a bulk mark or a conflict), so nothing acts on the old copy. */
   readonly busy = computed(
-    () => this.approving() || this.returning() || this.decidingUlbId() !== null || this.markingFlagged(),
+    () =>
+      this.loading() || this.approving() || this.returning() || this.decidingUlbId() !== null || this.markingFlagged(),
   );
+  /** The shown cutoff and flagged ULBs belong to the list on screen: not while a new cutoff loads, nor after a failure. */
+  readonly termViewCurrent = computed(() => !this.ulbsLoading() && !this.ulbsError());
 
   readonly firstRowNumber = computed(() => ((this.ulbs()?.pagination.page ?? 1) - 1) * ULBS_PAGE_SIZE + 1);
 
@@ -484,7 +488,7 @@ export class ClaimLetterDetailComponent implements OnInit {
    *  or already marked are skipped (named in the message) for a one-by-one decision. */
   markFlaggedForReturn(): void {
     const view = this.termView();
-    if (!view || !view.flaggedCount || !this.canReview() || this.busy()) return;
+    if (!view || !view.flaggedCount || !this.canReview() || this.busy() || !this.termViewCurrent()) return;
     const n = view.flaggedCount;
     this.dialog
       .open<TermExpiryReturnDialogComponent, TermExpiryReturnDialogData, string>(TermExpiryReturnDialogComponent, {
@@ -560,6 +564,13 @@ export class ClaimLetterDetailComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (ulbs) => {
+          // Approved meanwhile: no term check, so "only flagged" would list nothing with no "Show all" to undo it.
+          if (!ulbs.expiry && this.flaggedOnly()) {
+            this.flaggedOnly.set(false);
+            this.page.set(1);
+            this.loadUlbs();
+            return;
+          }
           this.ulbs.set(ulbs);
           this.page.set(ulbs.pagination.page);
           this.ulbsLoading.set(false);

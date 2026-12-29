@@ -273,6 +273,10 @@ export class PmuRowReviewDetailComponent {
    *  on the backend for the matching server-side change. */
   readonly rows = signal<PmuRow[]>([]);
   readonly isLoadingRows = signal(false);
+  /** The last rows load failed: the table says so instead of showing the previous rows. */
+  readonly rowsError = signal(false);
+  /** The page the last load asked for; `page()` only moves on success, so "Try again" uses this. */
+  private requestedPage = 1;
   readonly page = signal(1);
   readonly total = signal(0);
   readonly limit = ROWS_PAGE_SIZE;
@@ -329,6 +333,8 @@ export class PmuRowReviewDetailComponent {
   /** PMU reviewer on a form still under PMU review (not MoHUA's read-only view). */
   readonly canReviewRows = computed(() => !this.viewOnly && (this.review()?.permissions.canReviewRows ?? false));
   readonly canReturnFlagged = computed(() => this.canReviewRows() && (this.expiry()?.flaggedPendingCount ?? 0) > 0);
+  /** The shown cutoff and count belong to the rows on screen: not while a new cutoff loads, nor after a failed load. */
+  readonly termViewCurrent = computed(() => !this.isLoadingRows() && !this.rowsError());
   readonly returnFlaggedLabel = computed(() => {
     const n = this.expiry()?.flaggedPendingCount ?? 0;
     return `Return ${n} ${n === 1 ? 'row' : 'rows'}`;
@@ -396,6 +402,8 @@ export class PmuRowReviewDetailComponent {
     const eligibility = filters['eligibility'];
 
     this.isLoadingRows.set(true);
+    this.rowsError.set(false);
+    this.requestedPage = page;
     this.rowsSub?.unsubscribe();
     this.rowsSub = this.reviewService
       .getRows(this.formOption, this.stateId, yearId, {
@@ -428,6 +436,7 @@ export class PmuRowReviewDetailComponent {
         },
         error: () => {
           this.isLoadingRows.set(false);
+          this.rowsError.set(true);
           this.utilityService.triggerSnackbar('Unable to load rows.', 'snackbar-danger');
         },
       });
@@ -527,6 +536,10 @@ export class PmuRowReviewDetailComponent {
     this.loadRows(1);
   }
 
+  retryRows(): void {
+    this.loadRows(this.requestedPage);
+  }
+
   onCutoffChange(day: string): void {
     this.cutoff.set(day);
     this.loadRows(1);
@@ -542,7 +555,7 @@ export class PmuRowReviewDetailComponent {
   onReturnFlagged(): void {
     const view = this.expiry();
     const yearId = this.moduleService.yearId();
-    if (!view || !yearId || !this.canReturnFlagged() || this.isBusy()) return;
+    if (!view || !yearId || !this.canReturnFlagged() || this.isBusy() || !this.termViewCurrent()) return;
     const count = view.flaggedPendingCount;
     const noun = count === 1 ? 'row' : 'rows';
 

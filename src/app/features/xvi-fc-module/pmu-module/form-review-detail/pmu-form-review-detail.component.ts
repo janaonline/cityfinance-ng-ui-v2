@@ -155,6 +155,10 @@ export class PmuFormReviewDetailComponent {
    *  backend request, same convention as `request-exemption-list.component.ts`. */
   readonly rows = signal<PmuDevolutionRow[]>([]);
   readonly isLoadingRows = signal(false);
+  /** The last rows load failed: shown with "Try again" instead of the previous rows or "no rows". */
+  readonly rowsError = signal(false);
+  /** The page the last load asked for; `page()` only moves on success, so "Try again" uses this. */
+  private requestedPage = 1;
   readonly page = signal(1);
   readonly total = signal(0);
   readonly limit = 25;
@@ -218,6 +222,8 @@ export class PmuFormReviewDetailComponent {
     const search = this.filterValue.search;
 
     this.isLoadingRows.set(true);
+    this.rowsError.set(false);
+    this.requestedPage = page;
     this.rowsSub?.unsubscribe();
     this.rowsSub = this.reviewService
       .getRows(this.formOption, this.stateId, yearId, this.resolveInstallment(), {
@@ -238,8 +244,7 @@ export class PmuFormReviewDetailComponent {
         },
         error: () => {
           this.isLoadingRows.set(false);
-          // As before: a failed first load reads as an empty table rather than a page stuck loading.
-          if (this.datasetTotal() === null) this.datasetTotal.set(0);
+          this.rowsError.set(true);
           this.utilityService.triggerSnackbar('Unable to load the ULB-wise allocation rows.', 'snackbar-danger');
         },
       });
@@ -248,6 +253,11 @@ export class PmuFormReviewDetailComponent {
   private reloadRows(): void {
     const yearId = this.moduleService.yearId();
     if (yearId) this.loadRows(yearId, 1);
+  }
+
+  retryRows(): void {
+    const yearId = this.moduleService.yearId();
+    if (yearId) this.loadRows(yearId, this.requestedPage);
   }
 
   goToPage(page: number): void {

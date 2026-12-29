@@ -96,7 +96,12 @@
       @if (formOption.hasReadOnlyRows) {
         <!-- Read-only — this form's PMU reviewer never mutates row data (whole-form reject only),
              so there's no checkbox/bulk-action UI here, unlike the row-level detail component. -->
-        @if (datasetTotal() === null) {
+        @if (datasetTotal() === null && rowsError()) {
+          <p class="small mb-0" data-cy="pmu-df-rows-error">
+            <span class="text-danger">Unable to load the ULB-wise allocation rows.</span>
+            <button type="button" class="btn btn-sm btn-link px-1" (click)="retryRows()">Try again</button>
+          </p>
+        } @else if (datasetTotal() === null) {
           <app-pre-loader></app-pre-loader>
         } @else if (datasetTotal() === 0) {
           <p class="text-secondary small fst-italic mb-0">No ULB-wise allocation rows found for this submission.</p>
@@ -158,6 +163,13 @@
                   <tr>
                     <td colspan="7" class="text-center py-4 text-secondary small">
                       <span class="spinner-border spinner-border-sm text-primary me-2"></span>Loading rows…
+                    </td>
+                  </tr>
+                } @else if (rowsError()) {
+                  <tr>
+                    <td colspan="7" class="text-center py-4 small" data-cy="pmu-df-rows-error">
+                      <span class="text-danger">Unable to load rows.</span>
+                      <button type="button" class="btn btn-sm btn-link px-1" (click)="retryRows()">Try again</button>
                     </td>
                   </tr>
                 } @else if (!rows().length) {
