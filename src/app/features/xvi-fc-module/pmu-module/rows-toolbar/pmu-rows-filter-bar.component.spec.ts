@@ -79,4 +79,15 @@ describe('PmuRowsFilterBarComponent', () => {
     tick(300);
     expect(changes.at(-1)).toEqual({ search: 'kekri', filters: {} });
   }));
+
+  it('reset drops a search still waiting for the pause, so it never lands after the reset', fakeAsync(() => {
+    bar.search.setValue('kekri');
+    tick(100);
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-cy="pmu-rows-reset"]')!.click();
+    tick(300);
+
+    expect(resets).toBe(1);
+    expect(changes).toEqual([]);
+  }));
 });
