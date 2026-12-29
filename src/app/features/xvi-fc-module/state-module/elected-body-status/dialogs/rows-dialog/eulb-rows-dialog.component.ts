@@ -140,10 +140,11 @@ export class EulbRowsDialogComponent implements OnInit {
   /**
    * Fetches the current page of rows from the API using active filter values.
    * Sets `isLoading` while the request is in flight and clears it on success or error.
+   * @param quiet - Refresh in place after a save: no loader over the table, and a failure keeps what is shown.
    */
-  loadRows(): void {
+  loadRows(quiet = false): void {
     const requestId = ++this.loadRequestId;
-    this.isLoading.set(true);
+    if (!quiet) this.isLoading.set(true);
 
     const { search, validationStatus } = this.filterForm.getRawValue();
     const query: EulbRowsQuery = {
@@ -161,6 +162,12 @@ export class EulbRowsDialogComponent implements OnInit {
       .subscribe({
         next: (res) => {
           if (requestId !== this.loadRequestId) return;
+          // A saved fix can move the last row of the last page out of the filter: show the page before instead.
+          if (!res.data.rows.length && this.page() > 1) {
+            this.page.update((page) => page - 1);
+            this.loadRows(quiet);
+            return;
+          }
           this.rows.set(res.data.rows);
           this.total.set(res.data.total);
           this.expiry.set(res.data.expiry ?? null);
@@ -168,8 +175,9 @@ export class EulbRowsDialogComponent implements OnInit {
         },
         error: () => {
           if (requestId !== this.loadRequestId) return;
-          this.utilityService.triggerSnackbar('Failed to load uploaded rows.', 'snackbar-danger');
+          // A quiet refresh may have replaced a filter load, so it stops the loader too.
           this.isLoading.set(false);
+          if (!quiet) this.utilityService.triggerSnackbar('Failed to load uploaded rows.', 'snackbar-danger');
         },
       });
   }
@@ -280,6 +288,8 @@ export class EulbRowsDialogComponent implements OnInit {
             this.latestSummary.set(res.data.validationSummary);
           }
           this.hasSavedRowChanges = true;
+          // The update carries no term flag, and the count may change: refresh the page in place.
+          this.loadRows(true);
 
           this.utilityService.triggerSnackbar('Row updated successfully.');
         },

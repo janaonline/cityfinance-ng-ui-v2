@@ -1038,6 +1038,59 @@ describe('ClaimLetterDetailComponent', () => {
       });
     });
 
+    it('drops "only flagged" once the letter has no term check (approved), so every ULB shows again', () => {
+      create();
+      fixture.componentInstance.onFlaggedOnlyChange(true);
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual(
+        jasmine.objectContaining({ flaggedOnly: true }),
+      );
+
+      // The reload after approving: the letter is past SO review, so the API sends no term check.
+      service.getClaimLetterUlbs.calls.reset();
+      service.getClaimLetterUlbs.and.returnValue(of({ ...ulbs, expiry: null }));
+      fixture.componentInstance.loadUlbs();
+      fixture.detectChanges();
+
+      expect(service.getClaimLetterUlbs).toHaveBeenCalledTimes(2);
+      expect(service.getClaimLetterUlbs.calls.mostRecent().args[1]).toEqual({ search: '', page: 1, limit: 50 });
+      expect(fixture.componentInstance.flaggedOnly()).toBeFalse();
+      expect(fixture.componentInstance.ulbs()?.items.length).toBe(ulbs.items.length);
+    });
+
+    it('holds every decision while the letter reloads, with the old copy still on screen', () => {
+      const host = create();
+      const reload = new Subject<ClaimLetterDetail>();
+      service.getClaimLetter.and.returnValue(reload);
+
+      fixture.componentInstance.load();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.busy()).toBeTrue();
+      expect(host.querySelector('[data-cy="so-mark-flagged"]')).not.toBeNull();
+      expect((host.querySelector('[data-cy="so-mark-flagged"]') as HTMLButtonElement).disabled).toBeTrue();
+
+      reload.next(detail);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.busy()).toBeFalse();
+    });
+
+    it('holds Mark while the ULBs for a new cutoff load, and after that load fails', () => {
+      const host = create();
+      const mark = () => host.querySelector('[data-cy="so-mark-flagged"]') as HTMLButtonElement;
+      const pending = new Subject<ClaimLetterUlbs>();
+      service.getClaimLetterUlbs.and.returnValue(pending);
+
+      fixture.componentInstance.onCutoffChange('2027-01-22');
+      fixture.detectChanges();
+      expect(mark().disabled).toBeTrue();
+      fixture.componentInstance.markFlaggedForReturn();
+      expect(MatDialog.prototype.open).not.toHaveBeenCalled();
+
+      pending.error(new Error('boom'));
+      fixture.detectChanges();
+      fixture.componentInstance.markFlaggedForReturn();
+      expect(MatDialog.prototype.open).not.toHaveBeenCalled();
+    });
+
     it('marks every flagged ULB for return with the Elected Body row, names the skipped ones, and reloads', () => {
       service.decideUlbs.and.returnValue(
         of({

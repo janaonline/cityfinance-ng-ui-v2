@@ -179,6 +179,73 @@ describe('EulbRowsDialogComponent', () => {
     expect(utilityService.triggerSnackbar).toHaveBeenCalledOnceWith('Row updated successfully.');
   });
 
+  it('saveRow refreshes the page in place, with the same cutoff, so the term count and flag update', () => {
+    fixture.detectChanges();
+    component.onCutoffChange('2027-01-22');
+    service.getRows.calls.reset();
+    component.rows.set([row]);
+    component.editForm = createEditForm({
+      electedBodyStatus: 'Constituted',
+      dateOfConstitution: '2026-01-01',
+      dateOfExpiry: '2031-01-01',
+      remarks: '',
+    });
+
+    component.saveRow(row._id);
+
+    expect(service.getRows).toHaveBeenCalledOnceWith(
+      stateId,
+      yearId,
+      jasmine.objectContaining({ expiryBefore: '2027-01-22' }),
+    );
+    expect(component.isLoading()).toBeFalse();
+  });
+
+  describe('the refresh after a save', () => {
+    const editAndSave = () => {
+      component.rows.set([row]);
+      component.editForm = createEditForm({
+        electedBodyStatus: 'Constituted',
+        dateOfConstitution: '2026-01-01',
+        dateOfExpiry: '2031-01-01',
+        remarks: '',
+      });
+      component.saveRow(row._id);
+    };
+
+    it('shows the page before when the fixed row was the last one on the last page', () => {
+      fixture.detectChanges();
+      component.page.set(2);
+      service.getRows.calls.reset();
+      service.getRows.and.returnValues(
+        of({ data: { rows: [], total: 20, page: 2, limit: 20 } }),
+        of({ data: { rows: [row], total: 20, page: 1, limit: 20 } }),
+      );
+
+      editAndSave();
+
+      expect(service.getRows.calls.allArgs().map((args) => args[2]?.page)).toEqual([2, 1]);
+      expect(component.page()).toBe(1);
+      expect(component.rows()).toEqual([row]);
+    });
+
+    it('stops the loader when it replaced a filter load and then failed', () => {
+      fixture.detectChanges();
+      service.getRows.and.returnValue(new Subject<never>());
+      component.loadRows();
+      expect(component.isLoading()).toBeTrue();
+
+      service.getRows.and.returnValue(throwError(() => new Error('boom')));
+      editAndSave();
+
+      expect(component.isLoading()).toBeFalse();
+      expect(utilityService.triggerSnackbar).not.toHaveBeenCalledWith(
+        'Failed to load uploaded rows.',
+        'snackbar-danger',
+      );
+    });
+  });
+
   it('saveRow never includes censusCode or ulbName in the payload — identity fields are not portal-editable', () => {
     component.rows.set([row]);
     component.editingRowId.set(row._id);
