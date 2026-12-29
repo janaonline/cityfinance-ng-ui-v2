@@ -343,6 +343,8 @@ export class ClaimLetterDetailComponent implements OnInit {
   readonly ulbsError = signal<string | null>(null);
   /** The next ULBs could not be loaded; the ones shown stay. */
   readonly moreUlbsFailed = signal(false);
+  /** The letter is being fetched again while the old copy stays on screen: decisions wait for the new one. */
+  readonly reloadingLetter = signal(false);
   readonly search = signal(this.place?.search ?? '');
   readonly ulbsPerLoad = ULBS_PER_LOAD;
   readonly canLoadMoreUlbs = computed(() => {
@@ -380,8 +382,10 @@ export class ClaimLetterDetailComponent implements OnInit {
 
   /** ULBs marked for return in the whole letter, loaded here or not: Approve is blocked while any is. */
   readonly returnedUlbCount = computed(() => this.letter()?.returnedUlbCount ?? 0);
+  /** Also while the letter reloads (after a bulk mark or a conflict), so nothing acts on the old copy. */
   readonly busy = computed(
     () =>
+      this.reloadingLetter() ||
       this.approving() ||
       this.returning() ||
       this.decidingUlbId() !== null ||
@@ -396,6 +400,8 @@ export class ClaimLetterDetailComponent implements OnInit {
         ? 'A State form is marked returned: return the letter, or undo that mark'
         : '',
   );
+  /** The shown cutoff and flagged ULBs belong to the list on screen: not while a new cutoff loads, nor after a failure. */
+  readonly termViewCurrent = computed(() => !this.ulbsLoading() && !this.ulbsError());
 
   /** ulbId -> what the State filed for the exemptions this letter relied on; stays after MoHUA decides them. */
   readonly requestsByUlb = computed<ReadonlyMap<string, ExemptionRequestDetails[]>>(
@@ -423,6 +429,12 @@ export class ClaimLetterDetailComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((ulbs) => {
+        // Approved meanwhile: no term check, so "only flagged" would list nothing with no "Show all" to undo it.
+        if (!ulbs.expiry && this.flaggedOnly()) {
+          this.flaggedOnly.set(false);
+          this.restartUlbs();
+          return;
+        }
         this.ulbs.set(ulbs);
         this.ulbsLoading.set(false);
       });
@@ -432,6 +444,7 @@ export class ClaimLetterDetailComponent implements OnInit {
   load(): void {
     // A letter already shown stays while it is loaded again (after a conflict), and with it the user's place in the list.
     this.loading.set(!this.letter() || !!this.error());
+    this.reloadingLetter.set(true);
     this.error.set(null);
     this.service
       .getClaimLetter(this.claimLetterId)
@@ -440,12 +453,14 @@ export class ClaimLetterDetailComponent implements OnInit {
         next: (letter) => {
           this.letter.set(letter);
           this.loading.set(false);
+          this.reloadingLetter.set(false);
           this.loadUlbs();
           this.loadStateFormStatuses(letter.yearId);
         },
         error: () => {
           this.error.set(LOAD_ERROR);
           this.loading.set(false);
+          this.reloadingLetter.set(false);
         },
       });
   }
@@ -714,7 +729,7 @@ export class ClaimLetterDetailComponent implements OnInit {
    *  or already marked are skipped (named in the message) for a one-by-one decision. */
   markFlaggedForReturn(): void {
     const view = this.termView();
-    if (!view || !view.flaggedCount || !this.canReview() || this.busy()) return;
+    if (!view || !view.flaggedCount || !this.canReview() || this.busy() || !this.termViewCurrent()) return;
     const n = view.flaggedCount;
     this.dialog
       .open<TermExpiryReturnDialogComponent, TermExpiryReturnDialogData, string>(TermExpiryReturnDialogComponent, {

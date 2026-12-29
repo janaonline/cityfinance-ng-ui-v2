@@ -2,7 +2,7 @@ import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { UtilityService } from '../../../../core/services/utility.service';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
 import { PmuFormReviewService } from '../pmu-form-review.service';
@@ -114,8 +114,8 @@ describe('PmuFormReviewDetailComponent — ULB-wise Allocation rows search and s
   };
   const result = (rows: PmuDevolutionRow[], total = rows.length) => of({ rows, page: 1, limit: 25, total });
 
-  const create = (firstRows: PmuDevolutionRow[]) => {
-    getRows = jasmine.createSpy('getRows').and.returnValue(result(firstRows));
+  const create = (firstRows: PmuDevolutionRow[], firstLoad: Observable<unknown> = result(firstRows)) => {
+    getRows = jasmine.createSpy('getRows').and.returnValue(firstLoad);
     TestBed.configureTestingModule({
       imports: [PmuFormReviewDetailComponent, HttpClientTestingModule],
       providers: [
@@ -171,6 +171,57 @@ describe('PmuFormReviewDetailComponent — ULB-wise Allocation rows search and s
       'No rows match your search.',
     );
     expect(host(fixture).textContent).not.toContain('No ULB-wise allocation rows found');
+  });
+
+  it('shows a failed search as an error with a retry, not the old rows', () => {
+    const fixture = create([row]);
+    getRows.and.returnValue(throwError(() => new Error('boom')));
+    fixture.componentInstance.onFiltersChanged({ search: 'zzz', filters: {} });
+    fixture.detectChanges();
+
+    expect(host(fixture).querySelector('[data-cy="pmu-df-rows-error"]')?.textContent).toContain('Unable to load rows.');
+    expect(host(fixture).textContent).not.toContain('Kekri Municipality');
+
+    getRows.and.returnValue(result([row]));
+    (host(fixture).querySelector('[data-cy="pmu-df-rows-error"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ search: 'zzz' }));
+    expect(host(fixture).querySelector('[data-cy="pmu-df-rows-error"]')).toBeNull();
+    expect(host(fixture).textContent).toContain('Kekri Municipality');
+  });
+
+  it('"Try again" after a failed search asks for page 1 of the search, not the page shown before it', () => {
+    const fixture = create([row], result([row], 100));
+    getRows.and.returnValue(of({ rows: [row], page: 3, limit: 25, total: 100 }));
+    fixture.componentInstance.goToPage(3);
+    expect(fixture.componentInstance.page()).toBe(3);
+
+    getRows.and.returnValue(throwError(() => new Error('boom')));
+    fixture.componentInstance.onFiltersChanged({ search: 'kekri', filters: {} });
+    getRows.and.returnValue(result([row]));
+    fixture.componentInstance.retryRows();
+    fixture.detectChanges();
+
+    expect(lastQuery()).toEqual(jasmine.objectContaining({ page: 1, search: 'kekri' }));
+    expect(host(fixture).querySelector('[data-cy="pmu-df-no-match"]')).toBeNull();
+    expect(host(fixture).textContent).toContain('Kekri Municipality');
+  });
+
+  it('says a failed first load failed, not that the submission has no rows', () => {
+    const fixture = create(
+      [],
+      throwError(() => new Error('boom')),
+    );
+
+    expect(host(fixture).querySelector('[data-cy="pmu-df-rows-error"]')?.textContent).toContain(
+      'Unable to load the ULB-wise allocation rows.',
+    );
+    expect(host(fixture).textContent).not.toContain('No ULB-wise allocation rows found');
+
+    getRows.and.returnValue(result([row]));
+    (host(fixture).querySelector('[data-cy="pmu-df-rows-error"] button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(host(fixture).textContent).toContain('Kekri Municipality');
   });
 
   it('says the submission has no rows, with no search bar, when there are none at all', () => {

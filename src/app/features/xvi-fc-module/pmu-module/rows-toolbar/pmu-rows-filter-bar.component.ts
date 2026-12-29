@@ -68,8 +68,9 @@ export class PmuRowsFilterBarComponent {
   }
 
   onReset(): void {
-    this.search.setValue('', { emitEvent: false });
+    // Emitting replaces text still waiting in the debounce; the '' then matches `lastSearch`, so nothing refetches.
     this.lastSearch = '';
+    this.search.setValue('');
     this.picked.set({});
     this.cleared.emit();
   }
