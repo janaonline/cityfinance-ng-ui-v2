@@ -23,9 +23,11 @@ export class AnnouncementsService {
       .pipe(map((res) => res.data));
   }
 
-  getPage(query: AnnouncementQuery): Observable<AnnouncementPage> {
+  /** With `open` (an id from a link) the API answers with the page that holds it, if the user can see it. */
+  getPage(query: AnnouncementQuery, open: string | null = null): Observable<AnnouncementPage> {
     let params = new HttpParams().set('page', query.page).set('status', query.status);
     if (query.audience) params = params.set('audience', query.audience);
+    if (open) params = params.set('open', open);
     return this.http
       .get<ApiEnvelope<AnnouncementPage>>(this.baseUrl, { params, context: this.quiet() })
       .pipe(map((res) => res.data));

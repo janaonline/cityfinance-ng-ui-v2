@@ -23,6 +23,11 @@
       <button mat-stroked-button type="button" class="ann-retry" (click)="retry()">Try again</button>
     </div>
   } @else if (page) {
+    @if (linkUnavailable()) {
+      <div class="alert alert-info py-2 px-3 small mb-2 ann-unavailable" role="status">
+        The announcement in this link is not available. It may have ended or been withdrawn.
+      </div>
+    }
     <mat-card appearance="outlined" class="cs-panel">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
         <mat-form-field class="cs-search ann-filter" appearance="outline" subscriptSizing="dynamic">

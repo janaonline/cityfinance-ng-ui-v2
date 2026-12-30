@@ -108,6 +108,8 @@ export class AnnouncementFormDialogComponent implements OnInit {
   protected readonly file = signal<File | null>(null);
 
   protected readonly errors = signal<AnnouncementErrors>({});
+  /** Apart from `errors`, which follow what is typed: this one stays until the file changes. */
+  protected readonly attachmentError = signal('');
   protected readonly formError = signal('');
   protected readonly publishing = signal(false);
   private submitted = false;
@@ -153,13 +155,13 @@ export class AnnouncementFormDialogComponent implements OnInit {
   protected takeFile(file: File | undefined): void {
     if (!file) return;
     const error = fileError(file);
-    this.setFileError(error);
+    this.attachmentError.set(error);
     if (!error) this.file.set(file);
   }
 
   protected removeFile(): void {
     this.file.set(null);
-    this.setFileError('');
+    this.attachmentError.set('');
     setTimeout(() => this.focus('.ann-drop'));
   }
 
@@ -226,15 +228,13 @@ export class AnnouncementFormDialogComponent implements OnInit {
     }
   }
 
-  private setFileError(message: string): void {
-    this.errors.update((errors) => ({ ...errors, file: message || undefined }));
-  }
-
   private showServerError(err: HttpErrorResponse): void {
     const fields = (err.error?.data?.errors ?? {}) as AnnouncementErrors;
-    if (err.status === 413) this.showErrors({ file: 'This file is larger than 5 MB. Choose a smaller PDF.' });
-    else if (Object.keys(fields).length) this.showErrors(fields);
-    else {
+    if (err.status === 413) this.attachmentError.set('This file is larger than 5 MB. Choose a smaller PDF.');
+    else if (Object.keys(fields).length) {
+      this.showErrors(fields);
+      if (fields.file) this.attachmentError.set(fields.file);
+    } else {
       this.formError.set(
         err.status === 403
           ? 'Your account cannot publish announcements.'

@@ -36,6 +36,11 @@ describe('AnnouncementsService', () => {
     http.expectOne(`${BASE}?page=1&status=ACTIVE&audience=STATES`).flush({ success: true, data: {} });
   });
 
+  it('asks for the page of a linked announcement', () => {
+    service.getPage({ page: 1, audience: '', status: 'ACTIVE' }, 'a11').subscribe();
+    http.expectOne(`${BASE}?page=1&status=ACTIVE&open=a11`).flush({ success: true, data: {} });
+  });
+
   it('publishes the form as JSON with the PDF beside it', () => {
     const payload: AnnouncementPayload = {
       title: 'Submit the claim letter',

@@ -117,7 +117,7 @@
         />
         <div
           class="ann-drop"
-          [class.ann-drop--invalid]="errors().file"
+          [class.ann-drop--invalid]="attachmentError()"
           appDnd
           role="button"
           tabindex="0"
@@ -132,7 +132,7 @@
           <small class="text-secondary">Drag and drop the file here. PDF only, up to 5 MB.</small>
         </div>
       }
-      <div class="text-danger small mt-1" id="ann-file-error" role="alert">{{ errors().file }}</div>
+      <div class="text-danger small mt-1" id="ann-file-error" role="alert">{{ attachmentError() }}</div>
     </div>
   </form>
 

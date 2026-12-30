@@ -100,6 +100,34 @@ describe('AnnouncementsPageComponent', () => {
     expect(el().querySelector('.ann-detail')).toBeNull();
   });
 
+  it('opens a linked announcement that is on a later page, and stays on that page', () => {
+    service.getPage.and.returnValue(of(page([row({ id: 'a11' })], { page: 2, total: 21, totalPages: 3 })));
+    render({ role: 'ULB' }, 'a11');
+    expect(service.getPage).toHaveBeenCalledOnceWith({ page: 1, audience: '', status: 'ACTIVE' }, 'a11');
+    expect(el().querySelector('.ann-detail')).not.toBeNull();
+    expect(el().querySelector('.ann-unavailable')).toBeNull();
+    fixture.componentInstance['retry']();
+    expect(service.getPage.calls.mostRecent().args).toEqual([{ page: 2, audience: '', status: 'ACTIVE' }, null]);
+  });
+
+  it('says so when the linked announcement cannot be opened, until the list changes', () => {
+    render({ role: 'ULB' }, 'gone');
+    expect(el().querySelector('.ann-unavailable')!.textContent).toContain('is not available');
+    expect(el().querySelector('.ann-detail')).toBeNull();
+    fixture.componentInstance['setAudience']('EVERYONE');
+    fixture.detectChanges();
+    expect(el().querySelector('.ann-unavailable')).toBeNull();
+  });
+
+  it('still opens the linked announcement after a failed first load', () => {
+    service.getPage.and.returnValue(throwError(() => new Error('down')));
+    render({ role: 'ULB' }, 'a1');
+    service.getPage.and.returnValue(of(page([row()])));
+    click('.ann-retry');
+    expect(service.getPage.calls.mostRecent().args[1]).toBe('a1');
+    expect(el().querySelector('.ann-detail')).not.toBeNull();
+  });
+
   it('lets MoHUA filter by status, back on page 1', () => {
     service.getPage.and.returnValue(of(page([row()], { canFilterStatus: true, page: 2, totalPages: 2 })));
     render({ role: 'MoHUA' });

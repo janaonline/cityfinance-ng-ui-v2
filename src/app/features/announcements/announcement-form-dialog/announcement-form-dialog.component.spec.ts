@@ -37,6 +37,15 @@ describe('AnnouncementFormDialogComponent', () => {
     fixture.detectChanges();
   };
 
+  const choose = (name: string) => {
+    const files = new DataTransfer();
+    files.items.add(new File(['%PDF-'], name));
+    const input = $<HTMLInputElement>('#ann-file');
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+
   beforeEach(() => {
     service = jasmine.createSpyObj('AnnouncementsService', ['publish']);
     ref = jasmine.createSpyObj('MatDialogRef', ['close']);
@@ -121,19 +130,35 @@ describe('AnnouncementFormDialogComponent', () => {
   });
 
   it('refuses a file that is not a PDF, and keeps a good one', () => {
-    const choose = (name: string) => {
-      const files = new DataTransfer();
-      files.items.add(new File(['%PDF-'], name));
-      const input = $<HTMLInputElement>('#ann-file');
-      input.files = files.files;
-      input.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-    };
     choose('note.docx');
     expect($('#ann-file-error').textContent).toContain('not a PDF');
     choose('note.pdf');
     expect($('#ann-file-error').textContent).toBe('');
     expect($('.ann-file').textContent).toContain('note.pdf');
+  });
+
+  it('keeps a server error on the file until the file changes', () => {
+    const refuse = (status: number, errors?: object) =>
+      service.publish.and.returnValue(
+        throwError(() => new HttpErrorResponse({ status, error: errors && { data: { errors } } })),
+      );
+    fill();
+    choose('note.pdf');
+    refuse(400, { file: 'Attach a PDF file.' });
+    publish();
+    type('#ann-title', 'Submit the claim letter today');
+    fixture.detectChanges();
+    expect($('#ann-file-error').textContent).toBe('Attach a PDF file.');
+    $('.ann-file__remove').click();
+    fixture.detectChanges();
+    expect($('#ann-file-error').textContent).toBe('');
+
+    choose('big.pdf');
+    refuse(413);
+    publish();
+    type('#ann-message', 'Please submit it by Monday.');
+    fixture.detectChanges();
+    expect($('#ann-file-error').textContent).toContain('larger than 5 MB');
   });
 
   it('puts server errors at their fields and keeps the form open', () => {
