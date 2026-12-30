@@ -56,12 +56,9 @@
     </div>
     @if (autoExemption(); as auto) {
       <dl class="erc-request erc-request--auto">
-        <dt>Reason</dt>
+        <dt>Constituted on</dt>
         <!-- UTC: the date is saved as midnight UTC. -->
-        <dd>
-          New ULB{{ auto.constitutedOn ? ', constituted on' : '' }}
-          <span class="text-nowrap">{{ auto.constitutedOn | date: 'd MMM y' : 'UTC' }}</span>
-        </dd>
+        <dd>{{ (auto.constitutedOn | date: 'd MMM y' : 'UTC') ?? 'Not recorded' }}</dd>
         <dt>Exempt from</dt>
         <dd>{{ auto.forms.join(', ') }}</dd>
         <dt>Gazette no.</dt>
