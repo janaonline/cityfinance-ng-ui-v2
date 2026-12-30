@@ -218,6 +218,24 @@ mat-card {
   background-color: #198754;
 }
 
+/* Digitized, graded by the digitization result */
+.status-legacy {
+  background-color: #0aa2c0;
+}
+
+.status-partial-warning {
+  background-color: #ffc107;
+  color: #212529;
+}
+
+.status-partial {
+  background-color: #fd7e14;
+}
+
+.status-unverified {
+  background-color: #7a8691;
+}
+
 .status-queued,
 .status-processing {
   background-color: #b58105;

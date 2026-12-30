@@ -176,13 +176,32 @@ export class AfsStandardizationComponent implements OnInit {
     return this.sidebarFilter?.filters?.years?.find((y) => y._id === this.filters.yearId)?.year ?? '…';
   }
 
+  /**
+   * Colour of a statement chip. A digitized statement is graded: green only when the digitization passed; old-flow
+   * files are their own colour; a partial result with the arithmetic check passed is a warning,
+   * any other partial is told apart from it; a failed one is red.
+   */
   docStatusClass(doc: StandardizationDoc): string {
-    return 'status-' + doc.status;
+    if (doc.status !== 'digitized') return 'status-' + doc.status;
+    if (doc.isLegacy) return 'status-legacy';
+    const overall = doc.overallAssessment;
+    if (overall === 'PASS') return 'status-digitized';
+    if (overall === 'FAIL') return 'status-failed';
+    if (overall === 'PARTIAL') {
+      return doc.arithmeticAssessment === 'PASS' ? 'status-partial-warning' : 'status-partial';
+    }
+    return 'status-unverified';
   }
 
   docTooltip(doc: StandardizationDoc): string {
-    const state = doc.status === 'missing' ? 'not uploaded' : doc.status.replace('-', ' ');
-    return `${doc.label}: ${state}`;
+    if (doc.status !== 'digitized') {
+      const state = doc.status === 'missing' ? 'not uploaded' : doc.status.replace('-', ' ');
+      return `${doc.label}: ${state}`;
+    }
+    if (doc.isLegacy) return `${doc.label}: digitized by the old flow`;
+    const result = (doc.overallAssessment ?? 'not assessed').toLowerCase();
+    const arithmetic = doc.arithmeticAssessment ? `, arithmetic ${doc.arithmeticAssessment.toLowerCase().replace('_', ' ')}` : '';
+    return `${doc.label}: digitized, ${result}${arithmetic}`;
   }
 
   /**
