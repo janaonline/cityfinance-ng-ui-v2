@@ -168,19 +168,19 @@ describe('buildExemptionBadges', () => {
       },
       {
         status: 'AUTOMATIC',
-        text: 'Auto Exempted',
-        tooltip: 'Automatically exempt as a new ULB: DUR',
+        text: 'Newly Formed ULB',
+        tooltip: 'Exempt as a newly formed ULB: DUR',
         cssClass: 'text-bg-info',
       },
     ]));
 
-  it('makes only "Auto Exempted" for a ULB with no request', () =>
+  it('makes only "Newly Formed ULB" for a ULB with no request', () =>
     expect(
       buildExemptionBadges([
         { label: 'AFS', status: 'AUTOMATIC' },
         { label: 'DUR', status: 'AUTOMATIC' },
       ]).map((badge) => [badge.text, badge.tooltip]),
-    ).toEqual([['Auto Exempted', 'Automatically exempt as a new ULB: AFS, DUR']]));
+    ).toEqual([['Newly Formed ULB', 'Exempt as a newly formed ULB: AFS, DUR']]));
 
   it('makes none without notes', () => {
     expect(buildExemptionBadges(undefined)).toEqual([]);

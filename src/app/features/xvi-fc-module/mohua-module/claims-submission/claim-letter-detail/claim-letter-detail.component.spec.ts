@@ -372,7 +372,7 @@ describe('ClaimLetterDetailComponent', () => {
     expect(trigger(host, 1)).toBeNull();
   });
 
-  it('shows an "Auto Exempted" pill with its own card, alone or under "Exemption sought"', () => {
+  it('shows a "Newly Formed ULB" pill with its own card, alone or under "Exemption sought"', () => {
     const autoExemption = {
       constitutedOn: '2025-12-13T00:00:00.000Z',
       gazetteNumber: '462',
@@ -391,7 +391,11 @@ describe('ClaimLetterDetailComponent', () => {
     const statusCells = Array.from(host.querySelectorAll('tbody tr')).map((tr) => tr.querySelectorAll('td')[3]);
     const pills = (cell: Element) => Array.from(cell.querySelectorAll('.cs-badge')).map((p) => p.textContent?.trim());
 
-    expect(statusCells.map(pills)).toEqual([['Eligible'], ['Auto Exempted'], ['Exemption sought', 'Auto Exempted']]);
+    expect(statusCells.map(pills)).toEqual([
+      ['Eligible'],
+      ['Newly Formed ULB'],
+      ['Exemption sought', 'Newly Formed ULB'],
+    ]);
 
     const triggers = Array.from(
       statusCells[2].querySelectorAll<HTMLButtonElement>('[data-cy="exemption-request-trigger"]'),
@@ -407,7 +411,7 @@ describe('ClaimLetterDetailComponent', () => {
     });
     expect(opened).toEqual([
       ['Exemption request from the State', 'Provisional'],
-      ['Auto exemption', 'New ULB, constituted on 13 Dec 2025'],
+      ['Newly Formed ULB', '13 Dec 2025'],
     ]);
   });
 

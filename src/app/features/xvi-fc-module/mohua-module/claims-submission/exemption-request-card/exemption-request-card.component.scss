@@ -100,7 +100,7 @@ $muted: #5b6b73;
 
 // Room for its longer labels on one line.
 .erc-request--auto {
-  grid-template-columns: 92px minmax(0, 1fr);
+  grid-template-columns: 100px minmax(0, 1fr);
 }
 
 // The State's own line breaks.

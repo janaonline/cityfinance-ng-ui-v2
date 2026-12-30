@@ -35,7 +35,7 @@ export class ExemptionRequestCardComponent {
   /** Starts with the visible text, as a label must. */
   readonly triggerLabel = computed(() => {
     const action = this.autoExemption()
-      ? `view why ${this.ulbName()} is automatically exempt`
+      ? `view why ${this.ulbName()} is exempt`
       : `view the State's exemption request for ${this.ulbName()}`;
     const label = this.label();
     return label ? `${label}: ${action}` : `V${action.slice(1)}`;
@@ -43,7 +43,7 @@ export class ExemptionRequestCardComponent {
 
   readonly title = computed(() =>
     this.autoExemption()
-      ? 'Auto exemption'
+      ? 'Newly Formed ULB'
       : `Exemption ${this.requests().length > 1 ? 'requests' : 'request'} from the State`,
   );
 

@@ -326,9 +326,9 @@ describe('ClaimLetterUlbPickerDialogComponent', () => {
         ]);
     expect(badges('a')).toEqual([
       ['Exemption under review', 'Exemption request under MoHUA review: Provisional FS'],
-      ['Auto Exempted', 'Automatically exempt as a new ULB: AFS, DUR'],
+      ['Newly Formed ULB', 'Exempt as a newly formed ULB: AFS, DUR'],
     ]);
-    expect(badges('b')).toEqual([['Auto Exempted', 'Automatically exempt as a new ULB: AFS']]);
+    expect(badges('b')).toEqual([['Newly Formed ULB', 'Exempt as a newly formed ULB: AFS']]);
     expect(badges('c')).toEqual([]);
     expect(component.selectedUnderReviewCount()).toBe(1);
   });

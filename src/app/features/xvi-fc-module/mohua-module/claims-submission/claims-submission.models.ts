@@ -299,7 +299,7 @@ export const ULB_ELIGIBILITY_EXEMPTION_STATUSES: readonly { status: number; labe
   { status: 5, label: 'Requested' },
   { status: 7, label: 'Approved' },
   { status: 6, label: 'Returned' },
-  { status: ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS, label: 'Auto' },
+  { status: ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS, label: 'Newly Formed ULB' },
 ];
 
 /** The failed-condition key for a ULB with no devolution allocation. */
