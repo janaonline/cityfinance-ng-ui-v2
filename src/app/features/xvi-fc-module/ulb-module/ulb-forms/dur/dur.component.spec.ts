@@ -119,6 +119,10 @@ describe('DurComponent replacing a passed file', () => {
       picker,
       note: () => card().querySelector('.attempts-remaining-note')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
       reupload: () => card().querySelector<HTMLButtonElement>('.doc-action-btn--reupload'),
+      setTied: (change: Partial<ReturnType<DurComponent['documents']>[number]>) => {
+        component.documents.update((docs) => docs.map((d) => (d.id === 'tiedGrant' ? { ...d, ...change } : d)));
+        fixture.detectChanges();
+      },
       /** Confirms the popup, then picks `file` for the tied grant. */
       replaceWith: async (file: File) => {
         card().querySelector<HTMLButtonElement>('.doc-action-btn--reupload')!.click();
@@ -212,6 +216,79 @@ describe('DurComponent replacing a passed file', () => {
     expect(snackbar.calls.mostRecent().args[0]).toBe('Please upload a PDF file only.');
     expect(page.card().textContent).toContain('tiedGrant.pdf');
     expect(page.component.allPassed()).toBeTrue();
+  });
+
+  it('locks the card while the new file is being checked, so a second file cannot be picked', async () => {
+    const page = await render(4, 3);
+    let finishCheck!: (message: string | null) => void;
+    const checkStarted = new Promise<void>((started) =>
+      spyOn(
+        page.component as unknown as { checkFileValidity: () => Promise<string | null> },
+        'checkFileValidity',
+      ).and.callFake(() => {
+        started();
+        return new Promise((resolve) => (finishCheck = resolve));
+      }),
+    );
+
+    const replacing = page.replaceWith(pdf());
+    await checkStarted;
+    page.fixture.detectChanges();
+    expect(page.component.documents()[0].status).toBe('uploading');
+    expect(page.reupload()).toBeNull();
+    expect(page.component.canConfirmSubmit()).toBeFalse();
+
+    finishCheck('This PDF appears to be blank.');
+    await replacing;
+    expect(snackbar.calls.mostRecent().args[0]).toBe('This PDF appears to be blank.');
+    expect(page.card().textContent).toContain('tiedGrant.pdf');
+    expect(page.component.canConfirmSubmit()).toBeTrue();
+  });
+
+  it('keeps the details of a failed file when the new file fails the file check', async () => {
+    const page = await render(4, 3);
+    page.setTied({ status: 'failed', failedChecks: ['Signature missing'] });
+    page.component.triggerUpload('tiedGrant');
+    await page.component.onFileSelected({
+      target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] },
+    } as unknown as Event);
+
+    const [tied] = page.component.documents();
+    expect([tied.status, tied.validationError]).toEqual(['error', 'Please upload a PDF file only.']);
+    expect([tied.uploadId, tied.failedChecks]).toEqual(['tiedGrant-v2', ['Signature missing']]);
+  });
+
+  it('frees the old preview once the new file is saved', async () => {
+    const page = await render(4, 3);
+    passFileCheck(page.component);
+    page.setTied({ localPreviewUrl: 'blob:old' });
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 200 }));
+    spyOn(URL, 'createObjectURL').and.returnValue('blob:new');
+    const revoke = spyOn(URL, 'revokeObjectURL');
+    const saved = { durId: 'dur1', uploadId: 'n', version: 3, versionLabel: 'v3', uploadedAt: '2026-12-30T00:00:00Z' };
+    post.and.returnValue(of({ data: saved }));
+    await page.replaceWith(pdf());
+
+    expect(revoke).toHaveBeenCalledOnceWith('blob:old');
+    expect(page.component.documents()[0].localPreviewUrl).toBe('blob:new');
+  });
+
+  it('keeps the preview when a re-read finds the same upload, and frees it when the upload differs', async () => {
+    const page = await render(4, 3);
+    passFileCheck(page.component);
+    page.setTied({ localPreviewUrl: 'blob:old' });
+    spyOn(window, 'fetch').and.resolveTo(new Response(null, { status: 500 }));
+    const revoke = spyOn(URL, 'revokeObjectURL');
+
+    await page.replaceWith(pdf());
+    expect(revoke).not.toHaveBeenCalled();
+    expect(page.component.documents()[0].localPreviewUrl).toBe('blob:old');
+
+    // Another tab replaced the file meanwhile.
+    get.and.returnValue(of({ data: returnedForm(savedDoc('tiedGrant', 2, 'v3'), savedDoc('untiedGrant', 0)) }));
+    await page.replaceWith(pdf());
+    expect(revoke).toHaveBeenCalledOnceWith('blob:old');
+    expect(page.component.documents()[0].localPreviewUrl).toBeNull();
   });
 
   it('keeps the passed file when the S3 upload fails', async () => {
