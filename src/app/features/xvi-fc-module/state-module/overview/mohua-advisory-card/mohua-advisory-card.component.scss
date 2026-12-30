@@ -1,0 +1,12 @@
+// Only the XVI FC theme colours; everything else is Bootstrap.
+.advisory-card {
+  --bs-border-color: var(--color-primary);
+}
+
+.advisory-card__header {
+  background: var(--color-primary);
+}
+
+.advisory-card .badge {
+  color: var(--color-primary);
+}

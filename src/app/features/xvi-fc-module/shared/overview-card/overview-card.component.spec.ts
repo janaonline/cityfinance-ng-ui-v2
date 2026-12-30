@@ -1,6 +1,7 @@
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { RouterTestingModule } from '@angular/router/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
@@ -8,6 +9,25 @@ import {
   AmountDisplayModeService,
 } from '../../../../core/services/amount-display-mode.service';
 import { OverviewCardComponent, OverviewData } from './overview-card.component';
+
+const SLOT_TEST_DATA: OverviewData = {
+  name: 'Test State',
+  financialYear: 'FY 2026-27',
+  totalAllocation: 1000,
+  totalAllocationNote: 'For 10 ULBs',
+  grantSections: [],
+};
+
+@Component({
+  imports: [OverviewCardComponent],
+  template: `
+    <app-overview-card id="with" [overviewData]="data"><p overviewAfterName>Slot content</p></app-overview-card>
+    <app-overview-card id="without" [overviewData]="data" />
+  `,
+})
+class SlotHostComponent {
+  readonly data = SLOT_TEST_DATA;
+}
 
 describe('OverviewCardComponent', () => {
   let component: OverviewCardComponent;
@@ -31,6 +51,19 @@ describe('OverviewCardComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('shows overviewAfterName content between the name and the hero band, and nothing when none is passed', () => {
+    const hostFixture = TestBed.createComponent(SlotHostComponent);
+    hostFixture.detectChanges();
+    const root = hostFixture.nativeElement as HTMLElement;
+
+    const slot = root.querySelector('#with [overviewAfterName]');
+    expect(slot?.previousElementSibling?.querySelector('h2')?.textContent).toContain('Test State');
+    expect(slot?.nextElementSibling?.classList).toContain('ap-overview__hero');
+
+    const nameRow = root.querySelector('#without h2')?.parentElement;
+    expect(nameRow?.nextElementSibling?.classList).toContain('ap-overview__hero');
   });
 
   it('reformats a fixed national-policy grant amount (e.g. Special Infrastructure) when the amount-display override changes', () => {
