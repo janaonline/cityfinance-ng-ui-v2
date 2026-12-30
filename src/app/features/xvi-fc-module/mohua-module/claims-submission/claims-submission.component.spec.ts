@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { fakePlaces } from '../../shared/back-navigation/back-navigation.testing';
 import { ClaimsSubmissionComponent } from './claims-submission.component';
 import { ClaimLettersStates } from './claims-submission.models';
 import { ClaimsSubmissionService } from './claims-submission.service';
@@ -77,6 +78,28 @@ describe('ClaimsSubmissionComponent', () => {
     expect(rows[0].textContent).toContain('₹432 cr');
     expect(rows[0].textContent).toContain('72');
     expect(rows[1].textContent).toContain('—');
+  });
+
+  it('comes back with its open rows, search and filters, and closes them only on Try again', () => {
+    const places = fakePlaces();
+    create();
+    const id = states.states[0].stateId;
+    fixture.componentInstance.toggle(id);
+    fixture.componentInstance.query.set('andhra');
+    fixture.componentInstance.filter.set('received');
+    expect(places.leave()).toBe('Claim Letters');
+    fixture.destroy();
+
+    const host = create();
+    const page = fixture.componentInstance;
+    expect(page.isExpanded(id)).toBeTrue();
+    expect([page.query(), page.filter(), page.stage()]).toEqual(['andhra', 'received', null]);
+    expect(host.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('andhra');
+
+    page.selectStage('returned');
+    page.retry();
+    expect(page.isExpanded(id)).toBeFalse();
+    expect(page.stage()).toBeNull();
   });
 
   it('has no first-claim status column; the status only decides the action', () => {
@@ -169,8 +192,8 @@ describe('ClaimsSubmissionComponent', () => {
         n.textContent?.replace(/\s+/g, ' ').trim(),
       );
     const filterButton = (host: HTMLElement, label: string) =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-label="Show states"] mat-button-toggle button')).find((b) =>
-        b.textContent?.includes(label),
+      Array.from(host.querySelectorAll<HTMLButtonElement>('[aria-label="Show states"] mat-button-toggle button')).find(
+        (b) => b.textContent?.includes(label),
       ) as HTMLButtonElement;
 
     it('counts the states that sent a claim, on the heading pill and the filter buttons', () => {
