@@ -1,0 +1,761 @@
+/* Sidebar, same behaviour as the AFS dashboard */
+.sideBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: clamp(20rem, 25vw, 28rem);
+  background-color: whitesmoke;
+  z-index: 20;
+  border-radius: 0 5px 5px 0;
+  transform: translateX(-100%);
+  transition: transform 250ms ease-in-out;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.sideBar_open {
+  transform: translateX(0);
+}
+
+.sidebar-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.35);
+  z-index: 15;
+  cursor: default;
+  border: none;
+  border-radius: 5px;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+}
+
+.layout {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding-bottom: 2rem;
+}
+
+/* Compact metric cards: icon beside the value, all in one row where there is room */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+// // The overall rows: auto-fill (not auto-fit), so a row with fewer cards keeps the same card width as the row above it
+// .metric-grid--rows {
+//   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+// }
+
+.metric-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.metric-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.metric-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.metric-value {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.metric-title {
+  font-size: 0.75rem;
+  color: #6c757d;
+  white-space: nowrap;
+}
+
+/* A card with several numbers: the title on top, then each value over its label in one centred row */
+.metric-card--multi {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  grid-column: span 2;
+}
+
+/* Info icon: hover or focus shows the rules panel under the card title */
+.info-wrap {
+  position: relative;
+  display: inline-flex;
+  font-weight: normal;
+}
+
+.info-icon {
+  cursor: help;
+  color: #6c757d;
+  outline: none;
+}
+
+.info-panel {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 20;
+  width: 17rem;
+  margin-top: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  font-size: 0.75rem;
+  text-align: left;
+  white-space: normal;
+  color: #212529;
+
+  ul {
+    margin: 0.4rem 0 0;
+    padding-left: 1rem;
+  }
+
+  li + li {
+    margin-top: 0.25rem;
+  }
+}
+
+.info-wrap:hover .info-panel,
+.info-icon:focus + .info-panel {
+  display: block;
+}
+
+.metric-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 600;
+
+  i {
+    font-size: 1rem;
+  }
+}
+
+.metric-parts {
+  display: flex;
+  justify-content: space-around;
+  gap: 0.75rem;
+}
+
+.metric-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+/* Digitization filters at the bottom of the sidebar, stacked full width */
+.v3-filters {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d9d9d9;
+}
+
+.v3-filters .mat-mdc-form-field {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.badge {
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.status-digitized {
+  background-color: #198754;
+}
+
+.status-queued,
+.status-processing {
+  background-color: #b58105;
+}
+
+.status-failed {
+  background-color: #dc3545;
+}
+
+.status-invalid {
+  background-color: #6c757d;
+}
+
+.status-not-digitized {
+  background-color: #6c757d;
+}
+
+/* Scores: label on the left, value on the right, every row on the same two columns */
+.score-list {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 2px 0;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+
+  > div {
+    display: grid;
+    grid-template-columns: 5.75rem 4rem;
+    align-items: center;
+    column-gap: 0.35rem;
+  }
+
+  /* Values and pills share one width and centre, so the column reads as a tidy stack */
+  .badge,
+  .score-good,
+  .score-mid,
+  .score-bad,
+  .text-muted {
+    min-width: 4rem;
+    text-align: center;
+  }
+
+  /* Overall is the verdict: set apart from the individual checks above it */
+  .score-overall {
+    margin-top: 2px;
+    padding-top: 6px;
+    border-top: 1px solid #e3e7ee;
+
+    .score-label {
+      font-weight: 700;
+      color: #3b4452;
+    }
+  }
+
+  .badge {
+    padding: 0.3em 0.55em;
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+  }
+}
+
+.score-label {
+  white-space: nowrap;
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6c757d;
+}
+
+.score-good {
+  color: #fff;
+  background-color: #198754;
+}
+
+.score-mid {
+  color: #fff;
+  background-color: #b58105;
+}
+
+.score-bad {
+  color: #fff;
+  background-color: #dc3545;
+}
+
+.assess {
+  color: #fff;
+}
+
+.assess-pass {
+  background-color: #198754;
+}
+
+.assess-partial {
+  background-color: #b58105;
+}
+
+.assess-fail {
+  background-color: #dc3545;
+}
+
+.assess-na {
+  background-color: #6c757d;
+}
+
+.chip {
+  display: inline-block;
+  margin: 2px 6px 2px 0;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: #e8f0fe;
+  color: #1a3d7c;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.contents-clip {
+  display: block;
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid #d0d7e2;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 0.85rem;
+}
+
+.chip-clear {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #6b7280;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    color: #b3261e;
+  }
+}
+
+.chip-duplicate {
+  background: #fdf0d5;
+  color: #7a5200;
+}
+
+/* Table, same look as the AFS dashboard table */
+.table-wrapper {
+  padding-bottom: 1rem;
+}
+
+mat-card {
+  width: 100%;
+}
+
+.table-container {
+  position: relative;
+  max-height: 75vh;
+  overflow: auto;
+}
+
+.table-loader-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+
+.bordered-mat-table {
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-collapse: collapse;
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell,
+  .mat-mdc-footer-cell {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+    border-right: 1px solid rgba(0, 0, 0, 0.12);
+  }
+
+  .mat-mdc-header-cell:last-child,
+  .mat-mdc-cell:last-child,
+  .mat-mdc-footer-cell:last-child {
+    border-right: none;
+  }
+
+  /* Header stays visible while the rows scroll */
+  .mat-mdc-header-cell {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 12px 14px;
+    background: #f4f6fa;
+    color: #3b4452;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.08);
+  }
+
+  .mat-mdc-cell {
+    padding: 10px 14px;
+    vertical-align: middle;
+  }
+
+  .mat-mdc-row {
+    transition: background-color 0.15s;
+  }
+
+  .mat-mdc-row:hover {
+    background: #f8faff;
+  }
+}
+/* Each row is split into a ULB half (top) and an AFS half (bottom), aligned across every column */
+.split-cell {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.split-half {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Only rows with an uploaded AFS PDF are split: equal-height halves so every column lines up */
+.split-cell .split-half {
+  min-height: 56px;
+}
+
+.split-half--stack {
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.split-start {
+  justify-content: flex-start;
+}
+
+.split-bottom {
+  border-top: 1px dashed rgba(0, 0, 0, 0.2);
+}
+
+.split-label {
+  min-width: 2.6rem;
+}
+
+/* Badge and icon stay on one line */
+.nowrap-cell {
+  white-space: nowrap;
+}
+
+.city-code {
+  flex: 0 0 6.5rem;
+}
+
+/* Same width for the ULB / AFS labels so their icons and counts line up */
+.pdf-label {
+  display: inline-block;
+  min-width: 2.75rem;
+}
+
+.section-tag {
+  margin-top: 2px;
+  font-size: 0.68rem;
+  color: #fff;
+}
+
+.section-audited {
+  background-color: #0d6efd;
+}
+
+.section-provisional {
+  background-color: #6f42c1;
+}
+
+.status-not-digitized {
+  background-color: #6c757d;
+}
+
+.audit-type {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  .audit-type-label {
+    font-size: 0.8rem;
+    color: #6c757d;
+  }
+}
+
+.doc-tag {
+  margin-left: 6px;
+  background: #e7f1ff;
+  color: #0b5ed7;
+  font-weight: 600;
+}
+
+.doc-tag {
+  &.doc-bs {
+    background: #e7f1ff;
+    color: #0b5ed7;
+  }
+  &.doc-bss {
+    background: #e0f2f1;
+    color: #00796b;
+  }
+  &.doc-ie {
+    background: #fff3e0;
+    color: #e65100;
+  }
+  &.doc-ies {
+    background: #f3e5f5;
+    color: #7b1fa2;
+  }
+  &.doc-cf {
+    background: #fce4ec;
+    color: #c2185b;
+  }
+}
+
+.state-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 4px;
+  margin-right: 6px;
+  border: 1.5px solid #6c757d;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #495057;
+  vertical-align: middle;
+}
+
+.ulb-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .state-circle {
+    flex: none;
+    margin-right: 0;
+  }
+
+  .ulb-details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .ulb-name {
+    font-weight: 600;
+  }
+
+  .ulb-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .doc-tag {
+    margin-left: 0;
+  }
+}
+
+button.state-circle {
+  background-clip: padding-box;
+  cursor: default;
+  font-family: inherit;
+
+  &:disabled {
+    opacity: 0.6;
+  }
+
+  &.selectable {
+    cursor: pointer;
+
+    &:hover {
+      box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.25);
+    }
+  }
+
+  &.selected {
+    background: #0d6efd !important;
+    border-color: #0d6efd !important;
+    color: #fff !important;
+    font-size: 1rem;
+  }
+}
+
+// Selected rows (ticked state circle) are tinted across all cells
+tr.row-selected td {
+  background: #eaf2ff;
+}
+
+tr.row-selected td:first-child {
+  box-shadow: inset 3px 0 0 #0d6efd;
+}
+
+/* ---------------------------------------------------------------------------
+   Soft admin look: pale page, borderless white cards, dashed stat tiles, pastel pill badges, flat light buttons.
+   Kept last so it wins over the shared rules above; it only touches this page.
+   --------------------------------------------------------------------------- */
+:host {
+  display: block;
+  background: #e9eef5;
+}
+
+.layout {
+  background: #e9eef5;
+  color: #252f4a;
+}
+
+/* White cards that lift off the tinted page */
+mat-card,
+.card {
+  --mdc-elevated-card-container-color: #fff;
+  --mat-table-background-color: #fff;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 24px rgba(76, 87, 125, 0.1) !important;
+}
+
+/* Stat tiles: dashed outline, no shadow, bold value over a muted label */
+.metric-card {
+  border: 1px dashed #dbdfe9;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(76, 87, 125, 0.06) !important;
+
+  .metric-value {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #071437;
+  }
+
+  .metric-title {
+    color: #99a1b7;
+    font-weight: 500;
+  }
+}
+
+/* Status and result: light tinted pill with the strong colour as text */
+.badge {
+  padding: 0.4em 0.7em;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+
+  &.status-digitized,
+  &.assess-pass {
+    background-color: #dfffea;
+    color: #17c653;
+  }
+
+  &.status-queued,
+  &.status-processing,
+  &.assess-partial {
+    background-color: #fff8dd;
+    color: #c99a00;
+  }
+
+  &.status-failed,
+  &.assess-fail {
+    background-color: #ffeef3;
+    color: #f8285a;
+  }
+
+  &.status-not-digitized,
+  &.status-invalid,
+  &.assess-na {
+    background-color: #f1f1f4;
+    color: #78829d;
+  }
+}
+
+/* Applied-filter chips: dashed, squarer */
+.filter-chip {
+  border: 1px dashed #dbdfe9;
+  border-radius: 6px;
+  color: #4b5675;
+}
+
+/* Flat light buttons for the secondary actions; the primary action keeps the brand colour */
+.btn-outline-cfPrimary {
+  border: 0;
+  border-radius: 6px;
+  background: #f9f9f9;
+  color: #4b5675;
+  font-weight: 500;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background: #f1f1f4;
+    color: #071437;
+  }
+
+  &:disabled {
+    background: #f9f9f9;
+    color: #b5b5c3;
+    opacity: 1;
+  }
+}
+
+.btn-cfPrimary {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+/* Table: no outer box or column rules, dashed row dividers, quiet uppercase header */
+.bordered-mat-table {
+  border: 0;
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell,
+  .mat-mdc-footer-cell {
+    border-right: 0;
+    border-bottom: 1px dashed #dbdfe9;
+  }
+
+  .mat-mdc-header-cell {
+    background: #fff;
+    color: #99a1b7;
+    font-weight: 600;
+    box-shadow: inset 0 -1px 0 #dbdfe9;
+  }
+
+  .mat-mdc-row:hover {
+    background: #fafbfd;
+  }
+
+  .mat-mdc-row:last-child .mat-mdc-cell {
+    border-bottom: 0;
+  }
+}
+
+.table-container {
+  padding: 0 0.5rem;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.bordered-mat-table {
+  background: #fff;
+}
+
+.ulb-cell .ulb-name {
+  color: #071437;
+}

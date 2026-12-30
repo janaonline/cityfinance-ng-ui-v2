@@ -1,0 +1,123 @@
+<h2 mat-dialog-title>{{ data.action.label }}: {{ data.scopeLabel }}</h2>
+<mat-dialog-content>
+  @if (result(); as outcome) {
+    <div
+      class="alert py-2 px-3 small mb-2"
+      [class.alert-success]="outcome.failed === 0"
+      [class.alert-warning]="outcome.failed > 0"
+      role="status"
+    >
+      <strong>{{ outcome.succeeded }}</strong> of {{ outcome.total }} ULB(s) moved to
+      <strong>{{ data.action.toStatusLabel }}</strong
+      >.
+      @if (outcome.failed > 0) {
+        {{ outcome.failed }} could not be changed:
+      }
+    </div>
+    @if (skipped().length) {
+      <ul class="ulb-list list-unstyled small mb-0" aria-label="ULBs not changed">
+        @for (row of skipped(); track row.ulbId) {
+          <li>
+            <span class="fw-semibold">{{ row.ulbName || row.ulbId }}</span>
+            @if (codeOf(row.ulbId); as code) {
+              <span class="text-muted"> ({{ code }})</span>
+            }
+            <span class="text-muted"> - {{ row.error }}</span>
+          </li>
+        }
+      </ul>
+    }
+  } @else {
+    <p class="text-secondary small mb-2">
+      {{ data.formName }}: <strong>{{ data.items.length }}</strong> ULB(s) &rarr;
+      <strong>{{ data.action.toStatusLabel }}</strong
+      >. Each ULB is checked again when you confirm; one that can't be changed by then is skipped with the reason.
+    </p>
+    @if (data.action.confirmText) {
+      <p class="small mb-2">{{ data.action.confirmText }}</p>
+    }
+
+    @if (data.items.length) {
+      <ul class="ulb-list list-unstyled small mb-2" aria-label="ULBs to change">
+        @for (item of data.items; track item.ulbId) {
+          <li>
+            <span>{{ item.ulbName }}</span>
+            @if (item.censusCode) {
+              <span class="text-muted"> ({{ item.censusCode }})</span>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="alert alert-info py-2 px-3 small mb-2" role="status">No ULB here can be changed right now.</div>
+    }
+
+    @if (data.excluded.length) {
+      <p class="small fw-semibold mb-1">Left out ({{ data.excluded.length }})</p>
+      <ul class="ulb-list list-unstyled small mb-3" aria-label="ULBs left out">
+        @for (row of data.excluded; track row.ulbId) {
+          <li>
+            <span class="fw-semibold">{{ row.ulbName }}</span>
+            @if (row.censusCode) {
+              <span class="text-muted"> ({{ row.censusCode }})</span>
+            }
+            <span class="text-muted"> - {{ row.reason }}</span>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (formError()) {
+      <div class="alert alert-danger py-2 px-3 small mb-2" role="alert">{{ formError() }}</div>
+    }
+
+    @if (data.items.length) {
+      <label class="form-label small fw-semibold" for="admin-bulk-action-remark">
+        {{ data.action.remark.label }} <span class="text-muted fw-normal">(shown to every ULB)</span>
+      </label>
+      <textarea
+        id="admin-bulk-action-remark"
+        class="form-control"
+        [class.is-invalid]="submitted() && remarkError()"
+        rows="4"
+        [attr.maxlength]="data.action.remark.maxLength"
+        [formControl]="remark"
+      ></textarea>
+      <div class="d-flex justify-content-between">
+        <div class="invalid-feedback d-block">{{ submitted() ? remarkError() : '' }}</div>
+        <small class="text-muted text-nowrap">{{ remarkCount() }} / {{ data.action.remark.maxLength }}</small>
+      </div>
+
+      @if (data.action.requestedBy; as rule) {
+        <label class="form-label small fw-semibold mt-3" for="admin-bulk-action-requested-by">
+          {{ rule.label }} <span class="text-muted fw-normal">(audit log only)</span>
+        </label>
+        <input
+          id="admin-bulk-action-requested-by"
+          type="text"
+          class="form-control"
+          placeholder="Who asked, and how - e.g. State Nodal Officer, by email on 4 Dec"
+          [class.is-invalid]="submitted() && requestedByError()"
+          [attr.maxlength]="rule.maxLength"
+          [formControl]="requestedBy"
+        />
+        @if (submitted() && requestedByError()) {
+          <div class="invalid-feedback d-block">{{ requestedByError() }}</div>
+        }
+      }
+    }
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  @if (result()) {
+    <button matButton="filled" type="button" (click)="close()">Close</button>
+  } @else {
+    <button matButton type="button" [disabled]="isSubmitting()" (click)="close()">Cancel</button>
+    <button matButton="filled" type="button" [disabled]="isSubmitting() || !data.items.length" (click)="submit()">
+      @if (isSubmitting()) {
+        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+      }
+      {{ data.action.label }} ({{ data.items.length }})
+    </button>
+  }
+</mat-dialog-actions>

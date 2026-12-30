@@ -1,0 +1,123 @@
+// Matches the Team & Roles page cards (shared/roles-teams-overview): white card, soft border, teal header.
+:host {
+  display: block;
+}
+
+// Stacked, as in the design: Department details, then PFMS linkage.
+.profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+// The SLS Code is short: keep its field and value at half width on larger screens.
+.sls-block {
+  max-width: 420px;
+}
+
+mat-card.profile-card {
+  position: relative;
+  background: #ffffff !important;
+  border: 1px solid #cfdce3 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 16px rgba(23, 32, 51, 0.05) !important;
+  overflow: hidden;
+
+  // Same thin gradient top bar as the members card.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: linear-gradient(90deg, var(--color-primary, #087b7f), #5fb3b3);
+  }
+}
+
+.profile-card {
+  &__icon {
+    color: var(--color-primary, #087b7f);
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+
+  &__title {
+    font-size: 0.7rem;
+    letter-spacing: 0.09em;
+    color: var(--color-primary, #087b7f);
+  }
+
+  &__lead {
+    color: #5a6b7b;
+  }
+
+  &__hint {
+    color: #6b7a89;
+  }
+}
+
+.edit-btn {
+  border-color: #cfdce3 !important;
+  color: var(--color-primary, #087b7f) !important;
+}
+
+.profile-values {
+  dt {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #6b7a89;
+    margin-bottom: 0.25rem;
+  }
+
+  dd {
+    margin: 0;
+    color: #172033;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  &__address {
+    white-space: pre-line;
+  }
+
+  &__code {
+    display: inline-block;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    letter-spacing: 0.08em;
+    padding: 0.25rem 0.6rem;
+    border-radius: 8px;
+    background: #eef7f7;
+    border: 1px solid #c0dede;
+  }
+}
+
+.sls-field input {
+  letter-spacing: 0.08em;
+}
+
+// Entrance, like the page's other panels; off for users who ask for less motion.
+.reveal {
+  animation: profile-reveal 320ms cubic-bezier(0.4, 0, 0.2, 1) both;
+
+  &--late {
+    animation-delay: 80ms;
+  }
+}
+
+@keyframes profile-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
+}

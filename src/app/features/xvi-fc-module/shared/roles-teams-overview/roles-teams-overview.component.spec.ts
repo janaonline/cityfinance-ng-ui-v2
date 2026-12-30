@@ -29,7 +29,29 @@ describe('RolesTeamsOverviewComponent', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => httpMock?.verify());
+  // The State page's profile cards load their own data (covered in state-team-profile's spec).
+  const profileUrl = `${baseUrl}xvi-fc/state-profile`;
+  afterEach(() => {
+    httpMock?.match(profileUrl);
+    httpMock?.verify();
+  });
+
+  it('shows the Department details / PFMS linkage cards on the State page only', async () => {
+    await setup(STATE_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/state-members`).flush([]);
+    expect(fixture.nativeElement.querySelector('app-state-team-profile')).not.toBeNull();
+    expect(httpMock.match(profileUrl).length).toBe(1);
+  });
+
+  it('does not show the State cards on the MoHUA page', async () => {
+    await setup(MOHUA_ROLES_CONFIG);
+    httpMock.expectOne(`${baseUrl}users/mohua-permission-matrix`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/mohua-members`).flush([]);
+    httpMock.expectOne(`${baseUrl}users/pmu-members`).flush([]);
+    expect(fixture.nativeElement.querySelector('app-state-team-profile')).toBeNull();
+    expect(httpMock.match(profileUrl).length).toBe(0);
+  });
 
   it('should create with the STATE config', async () => {
     await setup(STATE_ROLES_CONFIG);
@@ -46,7 +68,7 @@ describe('RolesTeamsOverviewComponent', () => {
     httpMock.expectOne(`${baseUrl}users/pmu-members`).flush([]);
   });
 
-  it('falls back to each config\'s defaultSubRole when the stored user has none', async () => {
+  it("falls back to each config's defaultSubRole when the stored user has none", async () => {
     await setup(STATE_ROLES_CONFIG);
     httpMock.expectOne(`${baseUrl}users/permission-matrix`).flush([]);
     httpMock.expectOne(`${baseUrl}users/state-members`).flush([]);
@@ -76,12 +98,27 @@ describe('RolesTeamsOverviewComponent', () => {
     await setup(MOHUA_ROLES_CONFIG);
     httpMock.expectOne(`${baseUrl}users/mohua-permission-matrix`).flush([]);
     httpMock.expectOne(`${baseUrl}users/mohua-members`).flush([]);
-    httpMock.expectOne(`${baseUrl}users/pmu-members`).flush([
-      { _id: 'p1', name: 'Pmu One', mobile: '9000000001', designation: '', subRole: 'EDITOR', isActive: true, isXVIFCProfileVerified: true, lastActive: null },
-    ]);
+    httpMock
+      .expectOne(`${baseUrl}users/pmu-members`)
+      .flush([
+        {
+          _id: 'p1',
+          name: 'Pmu One',
+          mobile: '9000000001',
+          designation: '',
+          subRole: 'EDITOR',
+          isActive: true,
+          isXVIFCProfileVerified: true,
+          lastActive: null,
+        },
+      ]);
 
     expect(component.otherTeams()).toEqual([
-      jasmine.objectContaining({ title: 'PMU team', status: 'ready', members: [jasmine.objectContaining({ _id: 'p1' })] }),
+      jasmine.objectContaining({
+        title: 'PMU team',
+        status: 'ready',
+        members: [jasmine.objectContaining({ _id: 'p1' })],
+      }),
     ]);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Pmu One');

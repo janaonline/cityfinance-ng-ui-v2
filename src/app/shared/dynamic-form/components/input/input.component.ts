@@ -91,12 +91,13 @@ export class InputComponent implements OnInit, OnChanges {
   /** Strips non-digit characters live as the user types, for text fields holding numeric
    *  identifiers (e.g. account numbers) rather than a true `number` input. No-ops otherwise. */
   onDigitsOnlyInput(event: Event): void {
-    if (!this.field?.digitsOnly) return;
     const input = event.target as HTMLInputElement;
-    const digitsOnly = input.value.replace(/\D/g, '');
-    if (input.value !== digitsOnly) {
-      input.value = digitsOnly;
-      this.group.controls[this.field.key]?.setValue(digitsOnly);
+    let next = input.value;
+    if (this.field?.digitsOnly) next = next.replace(/\D/g, '');
+    if (this.field?.textTransform === 'upperNoSpaces') next = next.replace(/\s+/g, '').toUpperCase();
+    if (input.value !== next) {
+      input.value = next;
+      this.group.controls[this.field.key]?.setValue(next);
     }
   }
 

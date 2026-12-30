@@ -232,6 +232,10 @@ export interface FieldConfig {
   remoteSearch?: FieldRemoteSearchConfig;
   /** This field's value must equal the named sibling field's value (e.g. confirm-account-number). */
   matchesField?: string;
+  /** Two-column forms (e.g. Bank Account / PFMS): 'start' = left column, 'end' = right column. Unset = full width. */
+  column?: 'start' | 'end';
+  /** Applied live as the user types. 'upperNoSpaces' upper-cases and drops every space (PFMS codes). */
+  textTransform?: 'upperNoSpaces';
   /** Strips non-digit characters live as the user types; pairs with named `validations` entries
    *  (`hasSpaces`/`hasAlphabets`/`hasSpecialChars`/`tooShort`/`tooLong`) for granular messages. */
   digitsOnly?: boolean;

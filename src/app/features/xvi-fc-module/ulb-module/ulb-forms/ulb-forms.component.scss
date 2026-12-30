@@ -294,6 +294,20 @@
   white-space: nowrap;
 }
 
+.returned-state-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #991b1b;
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  white-space: nowrap;
+}
+
 .condition-action-btn {
   background: #15803d !important;
   color: #ffffff !important;

@@ -17,7 +17,8 @@ export interface AdminFormActionDialogData {
   action: AdminFormActionView;
 }
 
-function lengthError(value: string, rule: AdminActionTextRule): string | null {
+/** The remark / requested-by length message for an action's configured rule, or null; shared with the bulk dialog. */
+export function lengthError(value: string, rule: AdminActionTextRule): string | null {
   const length = value.trim().length;
   if (length < rule.minLength) return `${rule.label} needs at least ${rule.minLength} characters.`;
   if (length > rule.maxLength) return `${rule.label} can be at most ${rule.maxLength} characters.`;

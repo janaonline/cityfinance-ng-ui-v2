@@ -108,10 +108,12 @@ export class PmuFormReviewService {
     yearId: string,
     rejectionRemarks: string,
     installment?: 1 | 2,
+    markIneligible = false,
   ): Observable<PmuFormSubmitData> {
     return this.http
       .post<PmuApiResponse<PmuFormSubmitData>>(this.buildUrl(form, stateId, yearId, installment, 'reject'), {
         rejectionRemarks,
+        markIneligible,
       })
       .pipe(map((response) => ensureSuccessfulResponse(response).data as PmuFormSubmitData));
   }

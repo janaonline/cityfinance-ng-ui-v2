@@ -8,6 +8,10 @@ export interface StateConditionData {
   form_status: string;
   form_status_id: number;
   visible: boolean;
+  /** PMU acted on all 5 State forms and this one went back to the State (14/16/6). */
+  returned?: boolean;
+  /** `returned` and PMU ticked "Mark ineligible" (TS-1490). */
+  ineligible?: boolean;
   /** Text answer (SFC, Elected Body). */
   value: string | null;
   /** Whole rupees (FC Unspent, ULB-wise allocation). */
@@ -19,6 +23,14 @@ export interface StateConditionsData {
   electedBody: StateConditionData;
   devolution: StateConditionData;
   fcUnspent: StateConditionData;
+  /** State forms PMU returned with "Mark ineligible" (TS-1490), with PMU's remark; shown to every ULB of the State. */
+  ineligibleForms?: StateIneligibleForm[];
+}
+
+/** One State form PMU marked ineligible. */
+export interface StateIneligibleForm {
+  formName: string;
+  remarks: string | null;
 }
 
 export interface FormStatusData {

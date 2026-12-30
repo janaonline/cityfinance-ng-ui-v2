@@ -1,5 +1,6 @@
-import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal, TemplateRef, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ConfirmDialogData,
@@ -7,6 +8,13 @@ import {
 } from '../../../../shared/components/confirm-dialog/confirm-dialog.component';
 import { REVIEW_REMARKS_MAX_LENGTH } from '../../common/constants/review-remarks.constants';
 import { ConfirmDialogService } from '../../../../shared/components/confirm-dialog/confirm-dialog.service';
+
+/** What the reviewer confirmed in the Return dialog. */
+export interface ReviewRejectEvent {
+  remarks: string;
+  /** TS-1490: PMU ticked "Mark ineligible" - every ULB of the State then sees the remarks on its Conditions page. */
+  markIneligible: boolean;
+}
 
 const DEFAULT_APPROVE_CONFIRM_DIALOG: ConfirmDialogData = {
   title: 'Approve submission?',
@@ -20,7 +28,7 @@ const DEFAULT_APPROVE_CONFIRM_DIALOG: ConfirmDialogData = {
 /**
  * Generic approve/reject action bar for any reviewer role (PMU, MoHUA, ...) reviewing any of the
  * 5 state-level forms. Approve is confirmed via the same `ConfirmDialogService` pattern SFC's own
- * finalSubmit uses; reject's existing inline textarea + "Confirm Reject" button already IS the
+ * finalSubmit uses; Return opens a dialog (remarks + "Mark ineligible") whose "Confirm Return" button IS the
  * confirmation gesture. Neither emits a success/failure toast itself — the parent owns the actual
  * approve/reject HTTP call and shows the real toast once its result is known (a toast fired here,
  * before that result exists, previously claimed success even when the call then failed). This
@@ -29,12 +37,13 @@ const DEFAULT_APPROVE_CONFIRM_DIALOG: ConfirmDialogData = {
 @Component({
   selector: 'app-review-acknowledgment',
   standalone: true,
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatDialogModule],
   templateUrl: './review-acknowledgment.component.html',
   styleUrl: './review-acknowledgment.component.scss',
 })
 export class ReviewAcknowledgmentComponent {
   private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
   /** Must be resolved in this field-initializer injection context — see themedDialogConfig's own doc. */
   private readonly dialogConfig = themedDialogConfig();
@@ -47,12 +56,15 @@ export class ReviewAcknowledgmentComponent {
   readonly approveConfirmDialog = input<ConfirmDialogData>(DEFAULT_APPROVE_CONFIRM_DIALOG);
 
   readonly approveClicked = output<void>();
-  /** Emits the trimmed remarks once the reviewer confirms the inline reject textarea. */
-  readonly rejectConfirmed = output<string>();
+  /** Emits the trimmed remarks (and the "Mark ineligible" choice) once the reviewer confirms the Return dialog. */
+  readonly rejectConfirmed = output<ReviewRejectEvent>();
 
   readonly remarksMaxLength = REVIEW_REMARKS_MAX_LENGTH;
-  readonly showRejectInput = signal(false);
   readonly rejectRemarks = signal('');
+  readonly markIneligible = signal(false);
+
+  private readonly rejectDialogTemplate = viewChild.required<TemplateRef<unknown>>('rejectDialog');
+  private rejectDialogRef: MatDialogRef<unknown> | null = null;
 
   readonly canConfirmReject = computed(() => {
     const len = this.rejectRemarks().trim().length;
@@ -74,13 +86,37 @@ export class ReviewAcknowledgmentComponent {
   }
 
   onRejectStart(): void {
-    if (!this.canReject() || this.busy()) return;
-    this.showRejectInput.set(true);
+    if (!this.canReject() || this.busy() || this.rejectDialogRef) return;
+    this.rejectDialogRef = this.dialog.open(this.rejectDialogTemplate(), {
+      ...this.dialogConfig,
+      width: '560px',
+      maxWidth: '95vw',
+      autoFocus: 'textarea',
+      ariaLabelledBy: 'review-reject-dialog-title',
+      // Closed only by Cancel, Escape while nothing is in flight, or the parent once the return succeeds -
+      // never mid-request, so a failed return keeps the typed remarks.
+      disableClose: true,
+    });
+    this.rejectDialogRef
+      .keydownEvents()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event.key === 'Escape') this.onRejectCancel();
+      });
+    // Cancel, Escape or a successful return all end here; a closed dialog drops what was typed.
+    this.rejectDialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.rejectDialogRef = null;
+        this.rejectRemarks.set('');
+        this.markIneligible.set(false);
+      });
   }
 
   onRejectCancel(): void {
-    this.showRejectInput.set(false);
-    this.rejectRemarks.set('');
+    if (this.busy()) return;
+    this.rejectDialogRef?.close();
   }
 
   onRejectConfirm(): void {
@@ -89,15 +125,18 @@ export class ReviewAcknowledgmentComponent {
     // No optimistic snackbar here — see onApprove()'s own comment; the parent's HTTP result decides
     // the real success/failure toast. Nor do we clear the input here — see resetReject()'s own doc:
     // a failed reject must not lose the reviewer's typed remarks.
-    this.rejectConfirmed.emit(remarks);
+    this.rejectConfirmed.emit({ remarks, markIneligible: this.markIneligible() });
   }
 
-  /** Parent calls this once its reject HTTP call actually succeeds — only then is it safe to close
-   *  the inline textarea and discard the typed remarks. Leaving them intact (and the input open)
-   *  across a failed attempt means the reviewer doesn't have to retype. */
+  /** Parent calls this once its reject HTTP call actually succeeds - only then is it safe to close
+   *  the dialog and discard the typed remarks. Leaving it open across a failed attempt means the
+   *  reviewer doesn't have to retype. */
   resetReject(): void {
-    this.showRejectInput.set(false);
-    this.rejectRemarks.set('');
+    this.rejectDialogRef?.close();
+  }
+
+  onMarkIneligibleChange(event: Event): void {
+    this.markIneligible.set((event.target as HTMLInputElement).checked);
   }
 
   onRemarksInput(event: Event): void {

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -75,6 +75,9 @@ export class AfsFilterComponent implements OnInit {
     documentTypes: [],
     populationCategories: []
   };
+
+  /** Hide the Document Type picker for pages that cover every document type */
+  @Input() hideDocType = false;
 
   // ---------- Outputs (emit applied filters to parent) ----------
   @Output() filtersChanged = new EventEmitter<FilterValues>();

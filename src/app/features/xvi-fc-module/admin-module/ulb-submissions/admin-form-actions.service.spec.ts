@@ -61,4 +61,30 @@ describe('AdminFormActionsService', () => {
 
     expect(result).toEqual({ status: 4, statusLabel: 'Returned' });
   });
+
+  it('previews a State-wide bulk with the action and State as query params', () => {
+    service.bulkPreview(32, 'year-1', 'RETURN_TO_ULB', 'st-1').subscribe();
+
+    const req = http.expectOne((r) => r.url.endsWith('xvi-fc/admin/form-actions/32/year-1/bulk-preview'));
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('action')).toBe('RETURN_TO_ULB');
+    expect(req.request.params.get('stateId')).toBe('st-1');
+    req.flush({ success: true, data: { eligible: [], excluded: [] } });
+  });
+
+  it('posts a bulk action and unwraps its result', () => {
+    let result: unknown;
+    const payload = {
+      action: 'RETURN_TO_ULB' as const,
+      items: [{ ulbId: 'ulb-1', expectedStatus: 8 }],
+      remark: 'Please correct the figures.',
+    };
+    service.performBulk(32, 'year-1', payload).subscribe((value) => (result = value));
+
+    const req = http.expectOne((r) => r.url.endsWith('xvi-fc/admin/form-actions/32/year-1/bulk'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(payload);
+    req.flush({ success: true, data: { batchId: 'b', total: 1, succeeded: 1, failed: 0, results: [] } });
+    expect(result).toEqual({ batchId: 'b', total: 1, succeeded: 1, failed: 0, results: [] });
+  });
 });
