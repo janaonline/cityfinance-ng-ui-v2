@@ -70,7 +70,7 @@ export class AnnouncementsPageComponent implements OnInit {
   private readonly dialogConfig = themedDialogConfig();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Opened once, after the first load. */
+  /** Id from the link; the first load that succeeds opens it. */
   private openOnLoad = inject(ActivatedRoute).snapshot.queryParamMap.get('open');
   private readonly reload$ = new Subject<void>();
 
@@ -81,6 +81,8 @@ export class AnnouncementsPageComponent implements OnInit {
   protected readonly failed = signal(false);
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly withdrawing = signal<string | null>(null);
+  /** The announcement named in the link is not among those the user can see. */
+  protected readonly linkUnavailable = signal(false);
 
   protected readonly statusLabels: Record<AnnouncementStatus, string> = {
     ACTIVE: 'Active',
@@ -120,7 +122,7 @@ export class AnnouncementsPageComponent implements OnInit {
         switchMap(() => {
           this.loading.set(true);
           this.failed.set(false);
-          return this.service.getPage(this.query()).pipe(
+          return this.service.getPage(this.query(), this.openOnLoad).pipe(
             map((page) => page as AnnouncementPage | null),
             catchError(() => of(null)),
           );
@@ -220,6 +222,7 @@ export class AnnouncementsPageComponent implements OnInit {
   }
 
   private load(change: Partial<AnnouncementQuery>): void {
+    this.linkUnavailable.set(false);
     this.query.update((query) => ({ ...query, ...change }));
     this.reload$.next();
   }
@@ -227,7 +230,13 @@ export class AnnouncementsPageComponent implements OnInit {
   private openRequested(page: AnnouncementPage): void {
     const id = this.openOnLoad;
     this.openOnLoad = null;
-    if (!id || !page.items.some((item) => item.id === id)) return;
+    if (!id) return;
+    if (!page.items.some((item) => item.id === id)) {
+      this.linkUnavailable.set(true);
+      return;
+    }
+    // The API answered with the page that holds it, which may not be page 1.
+    this.query.update((query) => ({ ...query, page: page.page }));
     this.expanded.set(new Set([id]));
     setTimeout(() => {
       const button = this.host.nativeElement.querySelector<HTMLElement>(`#ann-row-${id}`);
