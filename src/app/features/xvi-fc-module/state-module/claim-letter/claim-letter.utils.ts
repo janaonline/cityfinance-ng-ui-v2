@@ -194,8 +194,8 @@ const EXEMPTION_BADGES: readonly ClaimLetterExemptionBadge[] = [
   },
   {
     status: 'AUTOMATIC',
-    text: 'Auto Exempted',
-    tooltip: 'Automatically exempt as a new ULB',
+    text: 'Newly Formed ULB',
+    tooltip: 'Exempt as a newly formed ULB',
     cssClass: 'text-bg-info',
   },
 ];

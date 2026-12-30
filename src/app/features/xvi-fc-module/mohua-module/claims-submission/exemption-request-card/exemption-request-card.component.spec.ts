@@ -89,20 +89,20 @@ describe('ExemptionRequestCardComponent', () => {
     expect(cellTexts().slice(3)).toEqual(['Audited Financial Statement', 'Audit due', 'No document attached']);
   });
 
-  it("opens a new ULB's automatic exemption: the reason, the forms and the gazette, view only", () => {
+  it("opens a new ULB's automatic exemption: the date, the forms and the gazette, view only", () => {
     const trigger = createAuto();
-    expect(trigger.getAttribute('aria-label')).toBe('View why Pakyong is automatically exempt');
+    expect(trigger.getAttribute('aria-label')).toBe('View why Pakyong is exempt');
     open(trigger);
 
-    expect(card()!.querySelector('h3')?.textContent?.trim()).toBe('Auto exemption');
+    expect(card()!.querySelector('h3')?.textContent?.trim()).toBe('Newly Formed ULB');
     expect(Array.from(card()!.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual([
-      'Reason',
+      'Constituted on',
       'Exempt from',
       'Gazette no.',
       'Document',
     ]);
     expect(cellTexts()).toEqual([
-      'New ULB, constituted on 13 Dec 2025',
+      '13 Dec 2025',
       'Audited Financial Statements, DUR',
       '462',
       'Gaz. No. 462.pdf (opens in a new tab)',
@@ -114,13 +114,13 @@ describe('ExemptionRequestCardComponent', () => {
   });
 
   it('says what is missing from an automatic exemption, and uses the given text as its trigger', () => {
-    const trigger = createAuto({ constitutedOn: null, gazetteNumber: null, document: null }, 'Auto Exempted');
-    expect(trigger.textContent?.trim()).toBe('Auto Exempted');
-    expect(trigger.getAttribute('aria-label')).toBe('Auto Exempted: view why Pakyong is automatically exempt');
+    const trigger = createAuto({ constitutedOn: null, gazetteNumber: null, document: null }, 'Newly Formed ULB');
+    expect(trigger.textContent?.trim()).toBe('Newly Formed ULB');
+    expect(trigger.getAttribute('aria-label')).toBe('Newly Formed ULB: view why Pakyong is exempt');
     open(trigger);
 
-    const [reason, , gazette, file] = cellTexts();
-    expect([reason, gazette, file]).toEqual(['New ULB', 'Not recorded', 'No document attached']);
+    const [date, , gazette, file] = cellTexts();
+    expect([date, gazette, file]).toEqual(['Not recorded', 'Not recorded', 'No document attached']);
   });
 
   it('keeps keyboard focus inside a card with no document, and closes from its Close button', async () => {

@@ -264,7 +264,7 @@ describe('ClaimUlbTableComponent', () => {
     expect(badges.map((badge) => (badge.nativeElement as HTMLElement).textContent?.trim())).toEqual([
       'Exemption under review',
       'Exemption rejected by MoHUA',
-      'Auto Exempted',
+      'Newly Formed ULB',
     ]);
     ['text-bg-warning', 'text-bg-danger', 'text-bg-info'].forEach((cssClass, i) => {
       const classes = (badges[i].nativeElement as HTMLElement).classList;

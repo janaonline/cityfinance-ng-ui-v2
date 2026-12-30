@@ -85,7 +85,7 @@ const BADGE_LABELS: Record<EligibilityBadge, string> = {
   ELIGIBLE: 'Eligible',
   UNDER_REVIEW: 'Exemption under review',
   EXEMPTED: 'Exempted',
-  AUTO_EXEMPTED: 'Auto Exempted',
+  AUTO_EXEMPTED: 'Newly Formed ULB',
   INELIGIBLE: 'Ineligible',
 };
 const DRAFT_ICON = 'bi-pencil-fill ue-status--draft';
@@ -570,8 +570,8 @@ export class UlbEligibilityComponent implements OnInit {
 
   /**
    * As the State's claim letter shows it: "Exemption under review" while any request is with MoHUA, "Exempted" once
-   * approved. A returned request exempts nothing, so its ULB stays Ineligible. "Auto Exempted" when the ULB relies only
-   * on a new ULB's automatic exemption.
+   * approved. A returned request exempts nothing, so its ULB stays Ineligible. "Newly Formed ULB" when the ULB relies
+   * only on a new ULB's automatic exemption.
    */
   eligibilityBadge(row: UlbEligibilityRow): EligibilityBadge {
     if (!row.eligible) return 'INELIGIBLE';
@@ -581,14 +581,14 @@ export class UlbEligibilityComponent implements OnInit {
   }
 
   /** "Exemption requested", "Exemption approved, returned" (a ULB can have requests for more than one form),
-   *  "Auto exempted", or both: "Exemption requested, auto exempted". */
+   *  "Newly Formed ULB", or both: "Exemption requested; Newly Formed ULB". */
   exemptionText(row: UlbEligibilityRow): string | null {
-    const auto = row.exemptionStatuses.includes(ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS);
     const requests = this.exemptionStatuses
       .filter((s) => s.status !== ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS && row.exemptionStatuses.includes(s.status))
       .map((s) => s.label.toLowerCase());
-    if (!requests.length) return auto ? 'Auto exempted' : null;
-    return `Exemption ${[...requests, ...(auto ? ['auto exempted'] : [])].join(', ')}`;
+    const parts = requests.length ? [`Exemption ${requests.join(', ')}`] : [];
+    if (row.exemptionStatuses.includes(ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS)) parts.push(BADGE_LABELS.AUTO_EXEMPTED);
+    return parts.join('; ') || null;
   }
 
   goToPage(page: number): void {
