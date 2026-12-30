@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import type { JSONContent } from '@tiptap/core';
 import { NEVER, Subject, of, throwError } from 'rxjs';
+import { BackNavigationService } from '../../../shared/back-navigation/back-navigation.service';
 import { ConfirmDialogService } from '../../../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { XviFcDownloadedFile } from '../../../download-file-name.util';
 import { UtilityService } from '../../../../../core/services/utility.service';
@@ -255,6 +256,33 @@ describe('OmLetterComponent (OM editing)', () => {
 
       expect(leave()).toBeFalse();
       expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks once from the Back button: the guard lets that Back through, and asks for any other way out', () => {
+      create('DRAFT');
+      service.saveDocument.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      component.onDocumentChange(doc('typed'));
+      const back = () => {
+        let result: boolean | undefined;
+        component.canGoBack().subscribe((ok) => (result = ok));
+        TestBed.tick();
+        return result;
+      };
+
+      expect(back()).toBeFalse();
+      confirm.and.returnValue(of(true));
+      expect(back()).toBeTrue();
+      expect(confirm).toHaveBeenCalledTimes(2);
+
+      const isGoingBack = spyOnProperty(TestBed.inject(BackNavigationService), 'isGoingBack').and.returnValue(true);
+      expect(leave()).toBeTrue();
+      expect(confirm).toHaveBeenCalledTimes(2);
+
+      // That Back came to nothing: the edit is still unsaved, so the next way out must ask.
+      isGoingBack.and.returnValue(false);
+      confirm.and.returnValue(of(false));
+      expect(leave()).toBeFalse();
+      expect(confirm).toHaveBeenCalledTimes(3);
     });
   });
 

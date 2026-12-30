@@ -15,6 +15,7 @@ import { UtilityService } from '../../../../core/services/utility.service';
 import { IState } from '../../../../core/models/state/state';
 import { FORM_STATUS } from '../../common/constants/form-status.constants';
 import { XvifcModuleService } from '../../xvi-fc-module.service';
+import { rememberPlace } from '../../shared/back-navigation/back-navigation.service';
 import { FormStatusHistoryService } from '../../shared/status-history/form-status-history.service';
 import { StatusSummaryCardsComponent } from '../../shared/status-summary-cards/status-summary-cards.component';
 import {
@@ -57,6 +58,19 @@ const WORKLIST_PAGE_SIZE_OPTIONS = [10, 20, 25];
 const WORKLIST_DEFAULT_PAGE_SIZE = 20;
 const DEFAULT_INSTALLMENT = 1;
 
+interface WorklistFilters {
+  state: string;
+  form: PmuReviewFormId;
+  status: number | null;
+}
+
+interface WorklistPlace {
+  filters: WorklistFilters;
+  page: number;
+  limit: number;
+  sort: Sort;
+}
+
 @Component({
   selector: 'app-review-state-submissions',
   standalone: true,
@@ -95,7 +109,20 @@ export class ReviewStateSubmissionsComponent {
   readonly isPageLoading = signal(true);
   readonly isTableLoading = signal(false);
 
-  private readonly initialFilters = this.resolveInitialFilters();
+  /** The filters, page and sort as the user left them, when they come back. */
+  private readonly place: WorklistPlace | null = rememberPlace<WorklistPlace>('pmu-worklist', {
+    name: () => 'Review State Submissions',
+    save: () => {
+      const { state, form, status } = this.filterForm.getRawValue();
+      return {
+        filters: { state: state ?? '', form, status },
+        page: this.page(),
+        limit: this.limit(),
+        sort: this.sort(),
+      };
+    },
+  });
+  private readonly initialFilters = this.place?.filters ?? this.resolveInitialFilters();
 
   readonly filterForm = this.fb.group({
     state: this.fb.control(this.initialFilters.state),
@@ -137,11 +164,11 @@ export class ReviewStateSubmissionsComponent {
    *  large once installment-scoped forms are counted; see `pmu-worklist.util.ts`'s own doc comment
    *  on the backend). Public: bound directly as `<app-review-worklist>`'s `[rows]`. */
   readonly rows = signal<PmuWorklistRow[]>([]);
-  private readonly page = signal(1);
-  private readonly limit = signal(WORKLIST_DEFAULT_PAGE_SIZE);
+  private readonly page = signal(this.place?.page ?? 1);
+  private readonly limit = signal(this.place?.limit ?? WORKLIST_DEFAULT_PAGE_SIZE);
   private readonly total = signal(0);
   /** Latest-updated states shown first until the user clicks a different column header themselves. */
-  readonly defaultSort: Sort = { active: 'submittedOn', direction: 'desc' };
+  readonly defaultSort: Sort = this.place?.sort ?? { active: 'submittedOn', direction: 'desc' };
   private readonly sort = signal<Sort>(this.defaultSort);
 
   /** Tracks the in-flight worklist request so a filter/sort/page change that arrives before the
@@ -168,13 +195,17 @@ export class ReviewStateSubmissionsComponent {
     // page-size or sort change is handled by its own dedicated handler below (`onWorklistPageChange`/
     // `onWorklistSortChange`), and letting this effect also track them would make it incorrectly
     // reset back to page 1 every time either one changes instead of just Form/State/Status.
+    // The first run is not a change: it loads the page the user left, if they come back.
+    let firstPage = this.page();
     effect(() => {
       this.selectedForm();
       this.selectedStateId();
       this.selectedStatus();
       this.selectedInstallment();
-      this.page.set(1);
-      untracked(() => this.loadWorklist(1, this.limit(), this.sort()));
+      const page = firstPage;
+      firstPage = 1;
+      this.page.set(page);
+      untracked(() => this.loadWorklist(page, this.limit(), this.sort()));
     });
   }
 
@@ -351,12 +382,12 @@ export class ReviewStateSubmissionsComponent {
     this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
-  /** Restores the filter the user had set before drilling into a Review — the breadcrumb's "Review
-   *  State Submissions" link carries these back as query params (set in `onReview` above), so
+  /** Restores the filter the user had set before drilling into a Review when `place` is gone (the review page
+   *  was refreshed) — its Back link carries these as query params (set in `onReview` above), so
    *  returning from a review doesn't reset the list to its defaults (mirrors
    *  ulb-submissions.component.ts's own `resolveInitialFormId()`). No default Form Status — a fresh
    *  visit shows every status until the user explicitly narrows it. */
-  private resolveInitialFilters(): { state: string; form: PmuReviewFormId; status: number | null } {
+  private resolveInitialFilters(): WorklistFilters {
     const params = this.route.snapshot.queryParamMap;
     const form = params.get('form');
     const statusParam = params.get('status');

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -11,7 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { saveAs } from 'file-saver';
 import {
   EMPTY,
@@ -36,6 +37,9 @@ import {
   formatRupeesInCrore,
 } from '../claims-submission/claims-submission.models';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
+import { UlbEligibilityComponent } from '../claims-submission/ulb-eligibility/ulb-eligibility.component';
+import { BackButtonComponent } from '../../shared/back-navigation/back-button.component';
+import { rememberPlace } from '../../shared/back-navigation/back-navigation.service';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { formatCrore, StateStatus } from '../overview/overview.models';
 import { MohuaPageLoaderComponent } from '../page-loader/page-loader.component';
@@ -60,6 +64,8 @@ const ULB_COLUMNS = [
   'dur',
 ];
 const SEARCH_DEBOUNCE_MS = 300;
+/** Query param holding the ULB section's view; only `progress` is written, the default needs none. */
+const ULB_VIEW_PARAM = 'ulbView';
 const LOAD_ERROR = 'Could not load this state. Please try again.';
 const ULBS_ERROR = 'Could not load the ULBs. Please try again.';
 const EXPORT_ERROR = 'Could not download the ULB-wise progress. Please try again.';
@@ -102,12 +108,21 @@ const ULB_FORM_ICON: Record<string, string> = {
   DUR: 'bi-file-earmark-bar-graph',
 };
 
+interface UlbProgressPlace {
+  search: string;
+  page: number;
+  sortActive: UlbSortField;
+  sortDirection: 'asc' | 'desc';
+}
+
 @Component({
   selector: 'app-mohua-state-detail',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackButtonComponent,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
@@ -120,12 +135,14 @@ const ULB_FORM_ICON: Record<string, string> = {
     RouterLink,
     RevealDirective,
     CountUpDirective,
+    UlbEligibilityComponent,
   ],
   templateUrl: './state-detail.component.html',
   styleUrl: './state-detail.component.scss',
 })
 export class StateDetailComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly service = inject(MohuaStateDetailService);
   private readonly ulbsService = inject(MohuaStateUlbsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -243,6 +260,17 @@ export class StateDetailComponent {
     }));
   });
 
+  // ── ULB section: Claim Eligibility (MoHUA and PMU, the default) or ULB-wise Progress ─────────────────────────────
+  /** DoE has no claims pages, so it gets ULB-wise Progress only, with no toggle. `?ulbView=progress` (set by the
+   *  toggle) reopens Progress, so Back from a ULB lands where the user left. */
+  readonly ulbView = signal<'eligibility' | 'progress'>(
+    !this.canOpenClaims || this.route.snapshot.queryParamMap.get(ULB_VIEW_PARAM) === 'progress'
+      ? 'progress'
+      : 'eligibility',
+  );
+  /** ULB-wise Progress loads the first time it is shown, not on arrival, since Claim Eligibility is the default. */
+  private ulbsRequested = false;
+
   // ── ULB-wise progress (server-side search, sort and pages) ───────────────────
   readonly ulbs = signal<StateUlbRow[]>([]);
   readonly ulbTotal = signal(0);
@@ -250,10 +278,20 @@ export class StateDetailComponent {
   readonly ulbsError = signal<string | null>(null);
   readonly exporting = signal(false);
 
-  readonly searchTerm = signal('');
-  readonly page = signal(1);
-  readonly sortActive = signal<UlbSortField>('ulbName');
-  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+  /** ULB-wise Progress as the user left it, when they come back. */
+  private readonly place: UlbProgressPlace | null = rememberPlace<UlbProgressPlace>('state-detail', {
+    name: () => this.stateName(),
+    save: () => ({
+      search: this.searchTerm(),
+      page: this.page(),
+      sortActive: this.sortActive(),
+      sortDirection: this.sortDirection(),
+    }),
+  });
+  readonly searchTerm = signal(this.place?.search ?? '');
+  readonly page = signal(this.place?.page ?? 1);
+  readonly sortActive = signal<UlbSortField>(this.place?.sortActive ?? 'ulbName');
+  readonly sortDirection = signal<'asc' | 'desc'>(this.place?.sortDirection ?? 'asc');
 
   readonly pageSize = PAGE_SIZE;
   readonly ulbColumns = ULB_COLUMNS;
@@ -317,6 +355,25 @@ export class StateDetailComponent {
       });
 
     this.load();
+    this.loadUlbsOnShow();
+  }
+
+  /** The toggle. The view goes in the URL, replacing the entry, so Back returns to it. */
+  selectUlbView(view: 'eligibility' | 'progress'): void {
+    this.ulbView.set(view);
+    this.loadUlbsOnShow();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [ULB_VIEW_PARAM]: view === 'progress' ? view : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** ULB-wise Progress loads its first page the first time it shows. */
+  private loadUlbsOnShow(): void {
+    if (this.ulbView() !== 'progress' || this.ulbsRequested) return;
+    this.ulbsRequested = true;
     this.loadUlbs();
   }
 

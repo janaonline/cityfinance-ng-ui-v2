@@ -101,8 +101,7 @@
               @for (badge of vm.exemptionBadges; track badge.status) {
                 <span
                   class="badge rounded px-1 small me-1"
-                  [class.text-bg-info]="badge.status === 'UNDER_REVIEW'"
-                  [class.text-bg-danger]="badge.status === 'REJECTED'"
+                  [class]="badge.cssClass"
                   [matTooltip]="badge.tooltip"
                   matTooltipPosition="above"
                   tabindex="0"

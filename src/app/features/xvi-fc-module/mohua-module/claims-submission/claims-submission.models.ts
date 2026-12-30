@@ -184,6 +184,8 @@ export interface ClaimLetterUlbRow {
   soDecision: ClaimLetterSoDecision | null;
   /** The ULB's own discretionary exemptions the letter relied on; when any, the ULB is returned only through them. */
   exemptions: ClaimLetterUlbExemption[];
+  /** The forms the letter took as automatically exempt, and why. Missing from an API without it. */
+  autoExemption?: AutoExemptionDetails | null;
 }
 
 export interface ClaimLetterUlbExemption {
@@ -191,6 +193,27 @@ export interface ClaimLetterUlbExemption {
   exemptionId: string;
   /** Live: 5 under MoHUA review, 7 approved, 6 rejected. */
   status: number;
+  /** What the State filed, as it stood when the letter was submitted. Missing from an API without it. */
+  request?: ExemptionRequestDetails | null;
+}
+
+/** A State's request to exempt a ULB from a form. */
+export interface ExemptionRequestDetails {
+  ground: string;
+  details: string;
+  /** `url` is signed and lasts the session. */
+  document: { name: string; url: string } | null;
+}
+
+/** Why a new ULB is automatically exempt, as Portal Admin approved it. */
+export interface AutoExemptionDetails {
+  /** ISO date; null when not recorded, like the gazette number. */
+  constitutedOn: string | null;
+  gazetteNumber: string | null;
+  /** Names of the exempted forms. */
+  forms: string[];
+  /** The gazette notification. `url` is signed and lasts the session. */
+  document: { name: string; url: string } | null;
 }
 
 export interface ClaimLetterSoDecision {
@@ -246,6 +269,11 @@ export function claimStatusLabel(status: number, label: string): string {
   return label;
 }
 
+/** A State's claim letters page, as "Back to ..." names it. */
+export function claimLettersPageName(stateName: string | undefined): string {
+  return stateName ? `${stateName} Claim Letters` : 'Claim Letters';
+}
+
 /** Badge colour for a claim letter's status: returned red, approved (5 or 7) green, otherwise amber (under review). */
 export function claimStatusBadgeClass(status: number): string {
   if (CLAIM_LETTER_APPROVED_STATUSES.includes(status) || status === CLAIM_LETTER_VERIFIED_STATUS)
@@ -260,15 +288,18 @@ export function formatReceivedOn(iso: string | null): string {
 
 // ─── ULB Eligibility page (see the API's MohuaUlbEligibility) ────────────────
 
-/** The toggle's buckets; a ULB with any exemption request is under EXEMPTION only, so they add up to the total. */
+/** The toggle's buckets; a ULB with any exemption (requested or automatic) is under EXEMPTION only, so they add up to the total. */
 export type UlbEligibilityFilter = 'ELIGIBLE' | 'EXEMPTION' | 'INELIGIBLE';
 export const ULB_ELIGIBILITY_FILTERS: readonly UlbEligibilityFilter[] = ['ELIGIBLE', 'EXEMPTION', 'INELIGIBLE'];
 
-/** Exemption request statuses, for the Exemption status filter. */
+/** A new ULB's automatic exemption, which needs no request. */
+export const ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS = 12;
+/** For the Exemption status filter: the request statuses, then automatic. */
 export const ULB_ELIGIBILITY_EXEMPTION_STATUSES: readonly { status: number; label: string }[] = [
   { status: 5, label: 'Requested' },
   { status: 7, label: 'Approved' },
   { status: 6, label: 'Returned' },
+  { status: ULB_ELIGIBILITY_AUTO_EXEMPT_STATUS, label: 'Newly Formed ULB' },
 ];
 
 /** The failed-condition key for a ULB with no devolution allocation. */
@@ -316,8 +347,13 @@ export interface UlbEligibilityRow {
   amounts?: (number | null)[];
   eligible: boolean;
   failedConditions: string[];
-  /** Its exemption requests' statuses (5 requested, 6 returned, 7 approved). */
+  /** Its exemption statuses (5 requested, 6 returned, 7 approved, 12 automatic). */
   exemptionStatuses: number[];
+  /** One per column: the State's request the cell's text opens, else null. Missing from an API without it. */
+  requests?: (ExemptionRequestDetails | null)[];
+  /** One per column: true where the cell's text opens `autoExemption`. Both missing from an API without them. */
+  autoExemptCells?: boolean[];
+  autoExemption?: AutoExemptionDetails | null;
   batch: UlbEligibilityBatch | null;
 }
 
@@ -330,7 +366,12 @@ export interface UlbEligibility {
   stateGate: { passed: boolean; failedConditions: { label: string; statusLabel: string }[] };
   noneStarted: boolean;
   columns: UlbEligibilityColumn[];
+  /** Every condition's label, for the Eligibility badge's "Not met" tooltip. */
   conditions: { key: string; label: string }[];
+  /** The column filters' choices: each text / yes-no column's cell texts among the rows passing every other filter. */
+  columnOptions: { key: string; values: { value: string; count: number }[] }[];
+  /** The Batch filter's choices, among the rows passing every other filter. */
+  batchOptions: { batches: { batchNumber: number; count: number }[]; notInLetter: number };
   /** State-wide, before filters. */
   counts: {
     total: number;
@@ -339,7 +380,7 @@ export interface UlbEligibility {
     ineligible: number;
     /** The toggle's split, adding up to `total`. */
     buckets: { eligible: number; exemption: number; ineligible: number };
-    /** ULBs per exemption request status; a ULB with two statuses counts in each. */
+    /** ULBs per exemption status; a ULB with two statuses counts in each. */
     exemptionStatuses: { status: number; count: number }[];
     inLetter: number;
     notInLetter: number;
@@ -354,13 +395,23 @@ export interface UlbEligibility {
   pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 
+/** Columns the table sorts by (the API's `sortBy`). */
+export const ULB_ELIGIBILITY_SORT_FIELDS = ['name', 'code', 'batch', 'tied', 'untied'] as const;
+export type UlbEligibilitySortField = (typeof ULB_ELIGIBILITY_SORT_FIELDS)[number];
+
 export interface UlbEligibilityQuery {
-  search?: string;
+  /** The ULB column: name contains. */
+  name?: string;
+  /** The Code column: the shown code (census, else SB) contains. */
+  code?: string;
   eligibility?: UlbEligibilityFilter;
   exemptionStatus?: number;
   batch?: string;
   letterStatus?: number;
-  condition?: string;
+  /** Condition column filters, each `KEY:value` (sent as a repeated param). */
+  cell?: string[];
+  sortBy?: UlbEligibilitySortField;
+  sortOrder?: 'asc' | 'desc';
   page?: number;
   limit?: number;
   refresh?: boolean;

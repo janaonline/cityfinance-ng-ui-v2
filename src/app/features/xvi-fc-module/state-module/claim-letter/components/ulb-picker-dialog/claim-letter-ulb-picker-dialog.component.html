@@ -89,7 +89,20 @@
               [attr.aria-selected]="isSelected(option.ulbId)"
               data-cy="claim-letter-ulb-picker-row"
             >
-              <td class="ps-3 small">{{ option.ulbName }}</td>
+              <td class="ps-3 small">
+                <span class="d-block">{{ option.ulbName }}</span>
+                @for (badge of exemptionBadges(option.exemptionNotes); track badge.status) {
+                  <span
+                    class="badge rounded px-1 small me-1"
+                    [class]="badge.cssClass"
+                    [matTooltip]="badge.tooltip"
+                    matTooltipPosition="above"
+                    tabindex="0"
+                    data-cy="claim-letter-ulb-picker-exemption-badge"
+                    >{{ badge.text }}</span
+                  >
+                }
+              </td>
               <td class="small">{{ option.censusCode ?? option.sbCode ?? '—' }}</td>
               <td class="small text-end" [title]="formatAmountExact(option.allocationAmount)">
                 {{ formatAmount(option.allocationAmount) }}
