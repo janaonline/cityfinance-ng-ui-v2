@@ -46,11 +46,6 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   }
 }
 
-// Material only pads a mat-icon prefix; this one is a Bootstrap icon.
-.ue-search .bi {
-  padding: 0 8px 0 12px;
-}
-
 // Compact outlined pill that opens a filter menu; solid teal once a filter is applied.
 .ue-pill {
   --mat-button-outlined-container-height: 32px;
@@ -95,6 +90,11 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   justify-content: space-between;
   gap: 10px 16px;
   margin-bottom: 10px;
+
+  // The host gives the heading; only Open full page is left, on the right.
+  &--bare {
+    justify-content: flex-end;
+  }
 }
 
 .ue-embed-title {
@@ -129,14 +129,6 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   font-size: 0.75rem;
   color: #5b7083;
   text-align: center;
-}
-
-// The Back button looks like the shared Back link.
-.ue-back {
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
 }
 
 // On the selected (solid teal) option the teal count would vanish, so it turns white.
@@ -241,6 +233,9 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   }
 
   .ue-cell--failed {
+    // For a link in the cell (a returned exemption request).
+    --t: var(--cl-red);
+
     color: var(--cl-red);
     font-weight: 600;
   }
@@ -278,8 +273,65 @@ $head-bg: color-mix(in srgb, var(--t) 5%, #fff);
   }
 }
 
-.ue-table > thead > tr > th.ue-sticky {
+.ue-table > thead > tr > th.ue-sticky,
+.ue-table > thead > tr > td.ue-sticky {
   z-index: 2;
+}
+
+// A sortable header: the whole label is the button, with an arrow that shows the order (faint while unsorted).
+.ue-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--t);
+  }
+
+  .bi {
+    font-size: 0.65rem;
+  }
+
+  &__idle {
+    opacity: 0.35;
+  }
+}
+
+// The filter row under the headers: one compact control per column, tinted once it filters.
+.ue-filter-row > td {
+  padding: 4px 6px;
+  background: $head-bg;
+  vertical-align: middle;
+}
+
+.ue-filter {
+  min-width: 90px;
+  font-size: 0.72rem;
+  border-color: color-mix(in srgb, var(--t) 25%, transparent);
+
+  &:focus {
+    border-color: var(--t);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--t) 18%, transparent);
+  }
+
+  &--on {
+    border-color: var(--t);
+    background-color: color-mix(in srgb, var(--t) 8%, #fff);
+    font-weight: 600;
+  }
+}
+
+select.ue-filter {
+  max-width: 160px;
 }
 
 // Underlined so it reads as a link, not just teal text.

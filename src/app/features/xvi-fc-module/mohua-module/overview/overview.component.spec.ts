@@ -4,12 +4,14 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
+import { fakePlaces } from '../../shared/back-navigation/back-navigation.testing';
 import { ClaimLettersStates } from '../claims-submission/claims-submission.models';
 import { UlbEligibilityComponent } from '../claims-submission/ulb-eligibility/ulb-eligibility.component';
 import { XVIFC_LS_KEYS } from '../../shared/years-selection/years-selection.component';
 import { MohuaOverviewService } from './mohua-overview.service';
 import { OverviewData } from './overview.models';
 import { MohuaOverviewComponent } from './overview.component';
+import { OverviewStatesGlanceComponent } from './states-glance/overview-states-glance.component';
 import { ClaimsSubmissionService } from '../claims-submission/claims-submission.service';
 import { AuthPermissionService } from '../../../../core/auth/auth-permission.service';
 
@@ -89,6 +91,41 @@ describe('MohuaOverviewComponent', () => {
     expect(fixture.componentInstance.rows().length).toBe(1);
     expect(fixture.nativeElement.querySelector('.ov-message')).toBeNull();
     expect(fixture.nativeElement.querySelector('app-ov-briefing')).not.toBeNull();
+  });
+
+  it('comes back with the State, stage filter, view and search as they were left', () => {
+    const fixture = create({ yearId: 'year-1' });
+    const places = fakePlaces();
+    const again = () => {
+      const next = TestBed.createComponent(MohuaOverviewComponent);
+      next.detectChanges();
+      return next;
+    };
+    const glanceOf = (from: typeof fixture) =>
+      from.debugElement.query(By.directive(OverviewStatesGlanceComponent))
+        .componentInstance as OverviewStatesGlanceComponent;
+    fixture.destroy();
+
+    const left = again();
+    left.componentInstance.stateFilter.set('review');
+    left.componentInstance.pickState('state-1');
+    left.detectChanges();
+    glanceOf(left).view.set('list');
+    glanceOf(left).search.set('and');
+    left.detectChanges();
+    expect(places.leave()).toBe('Overview');
+    left.destroy();
+
+    const back = again();
+    expect(back.componentInstance.stateFilter()).toBe('review');
+    expect(back.componentInstance.selectedCode()).toBe('AP');
+    // The stage filter brings the track view up only when it is picked, not when it is restored.
+    expect(glanceOf(back).view()).toBe('list');
+    expect(glanceOf(back).search()).toBe('and');
+
+    back.componentInstance.stateFilter.set('progress');
+    back.detectChanges();
+    expect(glanceOf(back).view()).toBe('track');
   });
 
   it('falls back to the year stored by the year picker when the route has none', () => {

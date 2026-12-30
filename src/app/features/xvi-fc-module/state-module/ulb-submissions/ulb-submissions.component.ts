@@ -201,7 +201,7 @@ export class UlbSubmissionsComponent {
   });
 
   /** NOT_STARTED/IN_PROGRESS ULBs, and the Exemption Status bucket (Pending/Approved/Rejected/
-   *  Auto-Exempted/Exempted alike), have nothing for the state to review yet — no pending duration,
+   *  Newly Formed ULB/Exempted alike), have nothing for the state to review yet — no pending duration,
    *  no action, no bulk approve. */
   readonly hasNothingToReviewYet = computed(() =>
     ['NOT_STARTED', 'IN_PROGRESS', 'EXEMPTED'].includes(this.selectedBucketKey()),

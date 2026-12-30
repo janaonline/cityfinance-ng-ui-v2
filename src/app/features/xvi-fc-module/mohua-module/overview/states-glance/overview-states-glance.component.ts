@@ -24,6 +24,7 @@ import {
   formatOrdinal,
   formatRupeesInCrore,
 } from '../../claims-submission/claims-submission.models';
+import { rememberPlace } from '../../../shared/back-navigation/back-navigation.service';
 import { RevealDirective } from '../../state-detail/state-detail.directives';
 import { StateRow, StateStatus, formatCrore } from '../overview.models';
 
@@ -102,6 +103,11 @@ function packCircles(
   return new Map(placed.map((p) => [p.code, { x: p.x, y: p.y, r: p.r }]));
 }
 
+interface GlancePlace {
+  view: View;
+  search: string;
+}
+
 /** "States at a glance": stage lanes with bubbles sized by allocation, a stage-grouped list, and a report card. */
 @Component({
   selector: 'app-ov-states-glance',
@@ -131,10 +137,14 @@ export class OverviewStatesGlanceComponent {
   /** Stage filter, shared with the briefing band's status buttons. */
   readonly filter = model<StateFilter | null>(null);
 
-  readonly view = signal<View>('track');
+  /** The view and search as the user left them, when they come back. */
+  private readonly place: GlancePlace | null = rememberPlace<GlancePlace>('states-glance', {
+    save: () => ({ view: this.view(), search: this.search() }),
+  });
+  readonly view = signal<View>(this.place?.view ?? 'track');
   /** The State picked; two-way, so the Overview's Claim eligibility section can pick one too. */
   readonly selectedCode = model<string | null>(null);
-  readonly search = signal('');
+  readonly search = signal(this.place?.search ?? '');
   readonly trackWidth = signal(0);
 
   private readonly viewBox = viewChild<ElementRef<HTMLElement>>('viewBox');
@@ -150,9 +160,12 @@ export class OverviewStatesGlanceComponent {
   private layoutCache = new Map<string, Map<string, Placed>>();
 
   constructor() {
-    // A stage picked from the briefing band is a track-view filter, so bring that view up.
+    // A stage picked from the briefing band is a track-view filter, so bring that view up. On coming back, the filter
+    // was picked earlier: the view stays as it was left.
+    let picked = !this.place;
     effect(() => {
-      if (this.filter()) this.view.set('track');
+      if (this.filter() && picked) this.view.set('track');
+      picked = true;
     });
 
     // Track the width of the view area; bubble positions are packed against it.

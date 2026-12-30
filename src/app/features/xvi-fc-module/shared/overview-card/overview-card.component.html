@@ -59,6 +59,9 @@
         <app-amount-display-toggle />
       </div>
 
+      <!-- Optional content from the page, shown right under the name (State overview: MoHUA advisory). -->
+      <ng-content select="[overviewAfterName]" />
+
       <section class="ap-overview__hero mb-4">
         <span class="hero-deco hero-deco--1" aria-hidden="true"></span>
         <span class="hero-deco hero-deco--2" aria-hidden="true"></span>

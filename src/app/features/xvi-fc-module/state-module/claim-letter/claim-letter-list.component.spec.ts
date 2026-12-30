@@ -99,7 +99,7 @@ describe('ClaimLetterListComponent', () => {
 
     spyOn(claimLetterService, 'getEligibilitySummary').and.returnValue(of(buildEligibility()));
     spyOn(claimLetterService, 'listHistory').and.returnValue(
-      of({ claims: [sampleClaim], page: 1, limit: 10, total: 1 }),
+      of({ claims: [sampleClaim], page: 1, limit: 10, total: 1, batchNumbers: [1, 2] }),
     );
 
     fixture = TestBed.createComponent(ClaimLetterListComponent);
@@ -493,7 +493,7 @@ describe('ClaimLetterListComponent', () => {
     (claimLetterService.listHistory as jasmine.Spy).calls.reset();
     (claimLetterService.getEligibilitySummary as jasmine.Spy).calls.reset();
     (claimLetterService.listHistory as jasmine.Spy).and.returnValue(
-      of({ claims: [sampleClaim], page: 2, limit: 10, total: 15 }),
+      of({ claims: [sampleClaim], page: 2, limit: 10, total: 15, batchNumbers: [1, 2] }),
     );
     component.total.set(15);
 
@@ -576,8 +576,10 @@ describe('ClaimLetterListComponent', () => {
       expect(component.hasActiveFilters()).toBeFalse();
     });
 
-    it('offers Batch 1 to the cap', () => {
-      expect(component.batchOptions()).toEqual([1, 2, 3]);
+    it('offers only the batches the State has used, never one per place (the cap is not shown)', () => {
+      // The summary still carries the cap (3); the filter must not reveal it.
+      expect(component.eligibility()?.batchSlotsMax).toBe(3);
+      expect(component.batchOptions()).toEqual([1, 2]);
     });
 
     it('sends a header sort, and Last activity, newest first, sends none (the default)', () => {
@@ -620,8 +622,8 @@ describe('ClaimLetterListComponent', () => {
 
       component.filterForm.controls.status.setValue('RETURNED');
       component.filterForm.controls.status.setValue('DISCARDED');
-      newer.next({ claims: [discarded], page: 1, limit: 10, total: 1 });
-      older.next({ claims: [returned], page: 1, limit: 10, total: 1 });
+      newer.next({ claims: [discarded], page: 1, limit: 10, total: 1, batchNumbers: [1] });
+      older.next({ claims: [returned], page: 1, limit: 10, total: 1, batchNumbers: [1] });
 
       expect(component.claims()).toEqual([discarded]);
     });
@@ -641,7 +643,7 @@ describe('ClaimLetterListComponent', () => {
       // Putting the filter back sent nothing.
       expect(history()).toHaveBeenCalledTimes(1);
 
-      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0 }));
+      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0, batchNumbers: [] }));
       component.filterForm.controls.status.setValue('RETURNED');
 
       expect(history()).toHaveBeenCalledTimes(2);
@@ -660,7 +662,7 @@ describe('ClaimLetterListComponent', () => {
     });
 
     it('says no letter matches when a filter leaves none, and keeps the filter panel', () => {
-      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0 }));
+      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0, batchNumbers: [] }));
 
       component.filterForm.controls.status.setValue('DISCARDED');
       fixture.detectChanges();
@@ -670,7 +672,7 @@ describe('ClaimLetterListComponent', () => {
     });
 
     it('hides the filter panel for a State with no letters', () => {
-      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0 }));
+      history().and.returnValue(of({ claims: [], page: 1, limit: 10, total: 0, batchNumbers: [] }));
 
       component.loadAll();
       fixture.detectChanges();

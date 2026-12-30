@@ -125,10 +125,9 @@ export class ClaimLetterListComponent implements OnInit {
     const { status, batchNumber } = this.filterValue();
     return status != null || batchNumber != null;
   });
-  /** Batch 1 to the cap; "Batch 2" also lists 2-R1, 2-R2. */
-  readonly batchOptions = computed(() =>
-    Array.from({ length: this.eligibility()?.batchSlotsMax ?? 0 }, (_, index) => index + 1),
-  );
+  /** The batches the State has used, from the history API, not one per place: the cap isn't shown to the State
+   *  (TS-1540). "Batch 2" also lists 2-R1, 2-R2. */
+  readonly batchOptions = signal<readonly number[]>([]);
 
   readonly sortActive = signal<ClaimLetterHistorySortField>(DEFAULT_HISTORY_SORT.active);
   readonly sortDirection = signal<SortDirection>(DEFAULT_HISTORY_SORT.direction);
@@ -280,6 +279,7 @@ export class ClaimLetterListComponent implements OnInit {
         this.claims.set(history.claims);
         this.total.set(history.total);
         this.page.set(history.page);
+        this.batchOptions.set(history.batchNumbers);
         this.appliedView = view;
         this.isHistoryLoading.set(false);
       });
@@ -324,6 +324,7 @@ export class ClaimLetterListComponent implements OnInit {
           this.claims.set(history.claims);
           this.total.set(history.total);
           this.page.set(history.page);
+          this.batchOptions.set(history.batchNumbers);
           this.appliedView = view;
           this.isLoading.set(false);
         },

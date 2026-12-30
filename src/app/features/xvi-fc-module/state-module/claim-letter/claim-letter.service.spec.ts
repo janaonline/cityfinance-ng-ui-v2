@@ -350,9 +350,29 @@ describe('ClaimLetterService', () => {
 
       httpMock
         .expectOne((r) => r.url === url)
-        .flush({ success: true, message: 'OK', data: [sampleSummary], meta: { page: 1, limit: 20, total: 1 } });
+        .flush({
+          success: true,
+          message: 'OK',
+          data: [sampleSummary],
+          meta: { page: 1, limit: 20, total: 1, batchNumbers: [1, 2] },
+        });
 
-      expect(result).toEqual({ claims: [sampleSummary], page: 1, limit: 20, total: 1 });
+      expect(result).toEqual({ claims: [sampleSummary], page: 1, limit: 20, total: 1, batchNumbers: [1, 2] });
+    });
+
+    it('keeps only the numbers in batchNumbers, and gives [] when it is missing or not a list (an older API)', () => {
+      const batchNumbersFor = (meta: Record<string, unknown>) => {
+        let result: { batchNumbers: number[] } | undefined;
+        service.listHistory(stateId, yearId, {}).subscribe((r) => (result = r));
+        httpMock
+          .expectOne((r) => r.url === url)
+          .flush({ success: true, message: 'OK', data: [], meta: { page: 1, limit: 20, total: 0, ...meta } });
+        return result?.batchNumbers;
+      };
+
+      expect(batchNumbersFor({})).toEqual([]);
+      expect(batchNumbersFor({ batchNumbers: '1,2' })).toEqual([]);
+      expect(batchNumbersFor({ batchNumbers: [1, '2', null, 3] })).toEqual([1, 3]);
     });
   });
 

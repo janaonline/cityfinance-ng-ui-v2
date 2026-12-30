@@ -172,6 +172,9 @@ export class ClaimLetterService {
             page: typeof meta['page'] === 'number' ? meta['page'] : (query.page ?? 1),
             limit: typeof meta['limit'] === 'number' ? meta['limit'] : (query.limit ?? claims.length),
             total: typeof meta['total'] === 'number' ? meta['total'] : claims.length,
+            batchNumbers: Array.isArray(meta['batchNumbers'])
+              ? meta['batchNumbers'].filter((n): n is number => typeof n === 'number')
+              : [],
           };
         }),
       );
