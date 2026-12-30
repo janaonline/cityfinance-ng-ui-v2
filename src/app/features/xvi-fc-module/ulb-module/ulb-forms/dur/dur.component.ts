@@ -555,18 +555,11 @@ export class DurComponent implements OnInit, OnDestroy {
     const docId = this.pendingDocId;
     this.pendingDocId = null;
     const existingDoc = this.documents().find((d) => d.id === docId);
-    if (existingDoc && this.isAwaitingManualReview(existingDoc)) return;
-    if (existingDoc && this.isUploadBlocked(existingDoc)) return;
+    if (!existingDoc || this.isAwaitingManualReview(existingDoc) || this.isUploadBlocked(existingDoc)) return;
     // The server keeps a passed file until the new one is saved, so a failed attempt must not hide it.
-    const passedDoc = existingDoc?.status === 'passed' ? existingDoc : null;
+    const passedDoc = existingDoc.status === 'passed' ? existingDoc : null;
 
-    const validationMsg = await this.checkFileValidity(file, docId);
-    if (validationMsg) {
-      if (passedDoc) this.utilityService.triggerSnackbar(validationMsg, 'snackbar-danger', { persistent: true });
-      else this.setDocError(docId, validationMsg);
-      return;
-    }
-
+    // Before the file check: an uploading card has no buttons, so a second file can't be picked meanwhile.
     this.documents.update((docs) =>
       docs.map((d) =>
         d.id === docId
@@ -574,6 +567,7 @@ export class DurComponent implements OnInit, OnDestroy {
               ...emptyDoc(docId),
               status: 'uploading',
               fileName: file.name,
+              localPreviewUrl: d.localPreviewUrl,
               manualReviewDecision: d.manualReviewDecision,
               postRejectionAttemptsUsed: d.postRejectionAttemptsUsed,
               failedUploadsInARow: d.failedUploadsInARow,
@@ -586,6 +580,14 @@ export class DurComponent implements OnInit, OnDestroy {
     );
 
     try {
+      const validationMsg = await this.checkFileValidity(file, docId);
+      if (validationMsg) {
+        this.documents.update((docs) => docs.map((d) => (d.id === docId ? existingDoc : d)));
+        if (passedDoc) this.utilityService.triggerSnackbar(validationMsg, 'snackbar-danger', { persistent: true });
+        else this.setDocError(docId, validationMsg);
+        return;
+      }
+
       const ulbId = this.resolveUlbId();
       const stateId = this.resolveStateId();
       const designYearId = this.resolveDesignYearId();
@@ -884,13 +886,15 @@ export class DurComponent implements OnInit, OnDestroy {
           const saved = status.documents.find((d) => d.docId === doc.id);
           if (!saved?.currentUpload) return doc;
           const cu = saved.currentUpload;
+          const sameUpload = cu.uploadId === doc.uploadId;
+          if (!sameUpload && doc.localPreviewUrl) URL.revokeObjectURL(doc.localPreviewUrl);
           return {
             ...doc,
             status: this.backendStatusToLocal(saved.processingStatus),
             fileName: cu.file.originalName,
             sizeKb: cu.file.sizeKb,
             fileUrl: cu.file.fileUrl ?? null,
-            localPreviewUrl: cu.uploadId === doc.uploadId ? doc.localPreviewUrl : null,
+            localPreviewUrl: sameUpload ? doc.localPreviewUrl : null,
             versionLabel: cu.versionLabel,
             version: cu.version,
             uploadId: cu.uploadId,
