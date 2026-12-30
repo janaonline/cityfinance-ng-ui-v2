@@ -208,7 +208,7 @@ export const STATUS_LABELS: Readonly<Record<ReviewStatus, string>> = {
   EXEMPTION_PENDING: 'Exemption Pending',
   EXEMPTION_REJECTED: 'Exemption Rejected',
   EXEMPTION_APPROVED: 'Exemption Approved',
-  AUTO_EXEMPTED: 'Auto-Exempted',
+  AUTO_EXEMPTED: 'Newly Formed ULB',
 };
 
 export interface UlbSubmissionRow {

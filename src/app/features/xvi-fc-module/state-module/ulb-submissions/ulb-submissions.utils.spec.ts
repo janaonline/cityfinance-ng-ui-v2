@@ -1,5 +1,11 @@
 import { UlbSubmissionRow } from './ulb-submissions.models';
-import { daysPending, getRowActionLabel, getStatusBadgeClass, isRowReviewable } from './ulb-submissions.utils';
+import {
+  daysPending,
+  getRowActionLabel,
+  getStatusBadgeClass,
+  getStatusLabel,
+  isRowReviewable,
+} from './ulb-submissions.utils';
 
 function makeRow(overrides: Partial<UlbSubmissionRow>): UlbSubmissionRow {
   return {
@@ -22,6 +28,11 @@ describe('ulb-submissions.utils', () => {
     expect(getStatusBadgeClass('RETURNED_BY_STATE')).toBe('text-bg-danger');
     expect(getStatusBadgeClass('NOT_STARTED')).toBe('text-bg-light text-dark border');
     expect(getStatusBadgeClass('EXEMPTED')).toBe('text-bg-primary');
+  });
+
+  it("getStatusLabel names a new ULB's automatic exemption as the claim letter does", () => {
+    expect(getStatusLabel('AUTO_EXEMPTED')).toBe('Newly Formed ULB');
+    expect(getStatusLabel('EXEMPTED')).toBe('Exempted');
   });
 
   it('isRowReviewable is true only for UNDER_REVIEW_BY_STATE rows', () => {

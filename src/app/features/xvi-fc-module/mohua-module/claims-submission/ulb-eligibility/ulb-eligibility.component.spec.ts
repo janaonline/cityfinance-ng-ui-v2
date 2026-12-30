@@ -320,7 +320,7 @@ describe('UlbEligibilityComponent', () => {
               slNo: 3,
               ulbId: 'u3',
               name: 'Hapur',
-              cells: ['Auto Exempted', ''],
+              cells: ['Newly Formed ULB', ''],
               amounts: [null, 0],
               requests: [null, null],
             }),
@@ -341,7 +341,7 @@ describe('UlbEligibilityComponent', () => {
       '₹ 5 Lakh (Exempted)',
       'Not Started (exemption returned)',
       'Nil',
-      'Auto Exempted',
+      'Newly Formed ULB',
       'Nil',
       'Exemption requested',
       'Nil',
@@ -355,7 +355,7 @@ describe('UlbEligibilityComponent', () => {
     expect(card.textContent).toContain('spent');
   });
 
-  it('opens why a ULB is automatically exempt from its "Auto Exempted" cells only', () => {
+  it('opens why a ULB is automatically exempt from its "Newly Formed ULB" cells only', () => {
     const autoExemption = { constitutedOn: null, gazetteNumber: '462', forms: ['Audited', 'DUR'], document: null };
     const columns = ['Audited', 'Elected body', 'DUR'].map((header) => ({
       key: header,
@@ -363,7 +363,7 @@ describe('UlbEligibilityComponent', () => {
       header,
       kind: 'yesNo' as const,
     }));
-    const cells = ['Auto Exempted', 'Exemption requested', 'Auto Exempted'];
+    const cells = ['Newly Formed ULB', 'Exemption requested', 'Newly Formed ULB'];
     const request = { ground: 'g', details: 'd', document: null };
     service.getUlbEligibility.and.returnValue(
       of(
@@ -399,9 +399,9 @@ describe('UlbEligibilityComponent', () => {
       return title;
     };
     expect(triggers.slice(0, 3).map((t) => titleFrom(t!))).toEqual([
-      'Auto exemption',
+      'Newly Formed ULB',
       'Exemption request from the State',
-      'Auto exemption',
+      'Newly Formed ULB',
     ]);
   });
 
@@ -624,7 +624,7 @@ describe('UlbEligibilityComponent', () => {
       expect(text(create().querySelector('tbody tr'))).toContain('Exemption approved, returned');
     });
 
-    it('offers Auto last in the Exemption status filter and asks the API for 12', () => {
+    it('offers "Newly Formed ULB" last in the Exemption status filter and asks the API for 12', () => {
       const host = create();
       query$.next(convertToParamMap({ eligibility: 'EXEMPTION', exemptionStatus: '12' }));
       fixture.detectChanges();
@@ -632,17 +632,17 @@ describe('UlbEligibilityComponent', () => {
         'Requested',
         'Approved',
         'Returned',
-        'Auto',
+        'Newly Formed ULB',
       ]);
-      expect(text(pill(host))).toBe('Exemption status: Auto');
+      expect(text(pill(host))).toBe('Exemption status: Newly Formed ULB');
       expect(lastQuery()).toEqual(jasmine.objectContaining({ eligibility: 'EXEMPTION', exemptionStatus: 12 }));
     });
 
-    it('shows "Auto Exempted" when a ULB relies only on an automatic exemption; a request takes the pill', () => {
+    it('shows "Newly Formed ULB" when a ULB relies only on an automatic exemption; a request takes the pill', () => {
       const component = create() && fixture.componentInstance;
       const badge = (eligible: boolean, exemptionStatuses: number[]) =>
         component.badgeLabels[component.eligibilityBadge(row({ eligible, exemptionStatuses }))];
-      expect(badge(true, [12])).toBe('Auto Exempted');
+      expect(badge(true, [12])).toBe('Newly Formed ULB');
       expect(badge(true, [5, 12])).toBe('Exemption under review');
       expect(badge(true, [7, 12])).toBe('Exempted');
       expect(badge(false, [12])).toBe('Ineligible');
@@ -652,8 +652,8 @@ describe('UlbEligibilityComponent', () => {
       const component = create() && fixture.componentInstance;
       const note = (exemptionStatuses: number[]) =>
         component.exemptionText(row({ eligible: false, exemptionStatuses }));
-      expect(note([12])).toBe('Auto exempted');
-      expect(note([6, 12])).toBe('Exemption returned, auto exempted');
+      expect(note([12])).toBe('Newly Formed ULB');
+      expect(note([6, 12])).toBe('Exemption returned; Newly Formed ULB');
       expect(note([])).toBeNull();
     });
 
