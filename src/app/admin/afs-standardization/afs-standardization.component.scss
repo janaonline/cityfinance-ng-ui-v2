@@ -209,6 +209,22 @@ mat-card {
   }
 }
 
+/* Legend above the table: a small swatch per chip colour */
+.chip-legend {
+  font-size: 0.8rem;
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: default;
+  }
+
+  .badge {
+    min-width: 1.5rem;
+  }
+}
+
 /* Per-statement chips */
 .doc-chip {
   min-width: 2.75rem;
@@ -216,6 +232,24 @@ mat-card {
 
 .status-digitized {
   background-color: #198754;
+}
+
+/* Digitized, graded by the digitization result */
+.status-legacy {
+  background-color: #0aa2c0;
+}
+
+.status-partial-warning {
+  background-color: #ffc107;
+  color: #212529;
+}
+
+.status-partial {
+  background-color: #fd7e14;
+}
+
+.status-unverified {
+  background-color: #7a8691;
 }
 
 .status-queued,

@@ -43,6 +43,12 @@ export interface StandardizationApiDocument {
   afsExcelUrl: string | null;
   /** Digitization job of this statement; null until it is digitized */
   jobId: string | null;
+  /** Digitized by the old flow (backfilled job id); its result is not graded */
+  isLegacy: boolean;
+  /** PASS / PARTIAL / FAIL / UNVERIFIED of the digitization; null when not recorded */
+  overallAssessment: string | null;
+  /** PASS / FAIL / NOT_APPLICABLE / SKIPPED; null when not recorded */
+  arithmeticAssessment: string | null;
 }
 
 /** One ULB for the chosen year and audit type, as the API returns it */
@@ -71,6 +77,9 @@ export interface StandardizationDoc {
   files: Record<StandardizationFileKind, boolean>;
   /** Digitization job id of the statement, null until it is digitized */
   jobId: string | null;
+  isLegacy: boolean;
+  overallAssessment: string | null;
+  arithmeticAssessment: string | null;
   /** Bucket key of each file, null when absent (to open one, use `fileUrl`) */
   paths: Record<StandardizationFileKind, string | null>;
 }
@@ -231,6 +240,9 @@ export class AfsStandardizationService {
           status,
           error: doc.error,
           jobId: doc.jobId,
+          isLegacy: doc.isLegacy,
+          overallAssessment: doc.overallAssessment,
+          arithmeticAssessment: doc.arithmeticAssessment,
           files: { pdf: doc.hasPdf, excel: doc.hasExcel, afsPdf: doc.hasAfsPdf, afsExcel: doc.hasAfsExcel },
           paths: { pdf: doc.pdfUrl, excel: doc.excelUrl, afsPdf: doc.afsPdfUrl, afsExcel: doc.afsExcelUrl },
         };
