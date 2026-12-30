@@ -35,6 +35,18 @@
       </div>
 
       <mat-card class="shadow">
+        <!-- What each statement chip colour means; the classes are the ones docStatusClass gives the chips -->
+        <div class="chip-legend d-flex flex-wrap align-items-center gap-3 px-2 pt-2">
+          <strong class="small">Statements:</strong>
+          <span class="legend-item" matTooltip="Digitization passed"><span class="badge status-digitized">&nbsp;</span> Pass</span>
+          <span class="legend-item" matTooltip="Partial result, arithmetic check passed"><span class="badge status-partial-warning">&nbsp;</span> Partial, arithmetic pass</span>
+          <span class="legend-item" matTooltip="Partial result, arithmetic check not passed"><span class="badge status-partial">&nbsp;</span> Partial</span>
+          <span class="legend-item" matTooltip="Digitization failed the checks"><span class="badge status-failed">&nbsp;</span> Fail</span>
+          <span class="legend-item" matTooltip="Digitized by the old flow, result not graded"><span class="badge status-legacy">&nbsp;</span> Legacy</span>
+          <span class="legend-item" matTooltip="Digitized, but no result recorded"><span class="badge status-unverified">&nbsp;</span> Unverified</span>
+          <span class="legend-item" matTooltip="Waiting or running"><span class="badge status-queued">&nbsp;</span> In queue</span>
+          <span class="legend-item" matTooltip="Not digitized yet"><span class="badge status-not-digitized">&nbsp;</span> Not digitized</span>
+        </div>
         <div class="table-container mt-2">
           @if (loading()) {
           <div class="table-loader-overlay"><mat-spinner diameter="40"></mat-spinner></div>
