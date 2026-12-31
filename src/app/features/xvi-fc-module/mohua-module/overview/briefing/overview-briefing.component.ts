@@ -39,7 +39,9 @@ export class OverviewBriefingComponent {
       label,
       icon,
       value: stage ? `${stage.claims} ${stage.claims === 1 ? 'claim' : 'claims'}` : null,
-      sub: stage ? `${formatRupeesInCrore(stage.amount)} · ${stage.states} ${stage.states === 1 ? 'state' : 'states'}` : '',
+      sub: stage
+        ? `${formatRupeesInCrore(stage.amount)} · ${stage.states} ${stage.states === 1 ? 'state' : 'states'}`
+        : '',
     });
     return [
       tile('Under review by MoHUA', 'bi-hourglass-split', c?.underReview),
@@ -48,8 +50,18 @@ export class OverviewBriefingComponent {
     ];
   });
 
-  /** Later stages of a state's journey that have no data yet — shown as "Coming soon" cards beside the status counts. */
-  readonly upcomingStages = ['Recommended to DoE', 'Released by DoE'];
+  /** Signed OMs nationally; "--" while the claim figures load or if they fail, never "Coming soon". */
+  readonly recommended = computed(() => {
+    const r = this.claims()?.recommendedToDoe;
+    if (!r) return { value: formatCrore(null), sub: '' };
+    return {
+      value: formatRupeesInCrore(r.amount),
+      sub: r.oms ? `${r.states} ${r.states === 1 ? 'state' : 'states'}` : 'No signed OM yet',
+    };
+  });
+
+  /** Later stages with no data yet, shown as "Coming soon" cards beside the status counts. */
+  readonly upcomingStages = ['Released by DoE'];
 
   private readonly counts = computed(() => {
     const counts: Record<StateStatus, number> = { review: 0, progress: 0, notStarted: 0 };

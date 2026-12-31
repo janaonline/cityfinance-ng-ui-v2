@@ -29,6 +29,14 @@ export interface ClaimStage {
   amount: number;
 }
 
+/** "Recommended to DoE": OMs whose signed copy MoHUA uploaded (a generated one doesn't count). Amount in whole Rupees. */
+export interface RecommendedToDoe {
+  oms: number;
+  states: number;
+  ulbs: number;
+  amount: number;
+}
+
 /** The national figures above the States table (see the API's MohuaClaimLettersOverview). Released isn't tracked yet. */
 export interface ClaimLettersOverview {
   totalAllocation: number;
@@ -40,6 +48,8 @@ export interface ClaimLettersOverview {
   /** Verified by the SO or acknowledged by MoHUA. */
   approved: ClaimStage;
   returned: ClaimStage;
+  /** Optional so a UI released before the API shows "--" instead of failing. */
+  recommendedToDoe?: RecommendedToDoe;
 }
 
 export interface ClaimLettersStates {
@@ -103,6 +113,8 @@ export interface StateClaimLetters {
   state: { id: string; name: string };
   installment: number;
   summary: StateClaimLettersSummary;
+  /** The State's signed OMs; optional for the same reason as on the overview. */
+  recommendedToDoe?: RecommendedToDoe;
   claimLetters: ClaimLetterListItem[];
 }
 
