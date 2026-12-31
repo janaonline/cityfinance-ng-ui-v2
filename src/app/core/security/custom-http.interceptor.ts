@@ -22,6 +22,12 @@ const retryHeader = 'x-auth-retry';
  */
 export const SUPPRESS_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
+/**
+ * Set on a request's HttpContext to stay signed in when it is answered with 403 — for a screen that shows the refusal
+ * itself, so the user does not lose what they typed. A failed token refresh is its own request and still logs out.
+ */
+export const KEEP_SESSION_ON_FORBIDDEN = new HttpContextToken<boolean>(() => false);
+
 export const customHttpInterceptor: HttpInterceptorFn = (
   req: HttpRequest<unknown>,
   next: HttpHandlerFn,
@@ -136,7 +142,7 @@ function handleError(
       }
       break;
     case 403: // Forbidden can occur when refresh token is invalid/expired or user doesn't have access to a resource. In both cases, we should logout the user to be safe.
-      logoutRedirection(authService, router, false);
+      if (!req.context.get(KEEP_SESSION_ON_FORBIDDEN)) logoutRedirection(authService, router, false);
       break;
     case 503: // Service Unavailable can occur when backend is down or undergoing maintenance. Redirecting to a dedicated maintenance page.
       clearLocalStorage(authService);

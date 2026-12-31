@@ -91,6 +91,27 @@ describe('AnnouncementFormDialogComponent', () => {
     expect(errors()).toEqual([]);
   });
 
+  it('says what is wrong in a field that is left empty, before any Publish click', () => {
+    const leave = (selector: string) => {
+      $(selector).dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    };
+    expect(errors()).toEqual([]);
+    leave('#ann-title');
+    expect(errors()).toEqual(['Enter a title of at least 8 characters.']);
+    type('#ann-title', 'Submit the claim letter');
+    fixture.detectChanges();
+    expect(errors()).toEqual([]);
+    leave('#ann-message');
+    expect(errors()).toEqual(['Enter the message.']);
+
+    set({ audience: 'STATES' });
+    expect(errors()).toEqual(['Enter the message.']);
+    fixture.componentInstance['form'].controls.states.markAsTouched();
+    fixture.detectChanges();
+    expect(errors()).toEqual(['Enter the message.', 'Select at least one State.']);
+  });
+
   it('counts words as they are typed', () => {
     type('#ann-message', 'one two three');
     fixture.detectChanges();
@@ -137,6 +158,30 @@ describe('AnnouncementFormDialogComponent', () => {
     expect($('.ann-file').textContent).toContain('note.pdf');
   });
 
+  it('does not publish while a refused file is unresolved', () => {
+    service.publish.and.returnValue(of({ id: 'a1' }));
+    fill();
+    choose('guidelines.docx');
+    publish();
+    expect(service.publish).not.toHaveBeenCalled();
+    expect($('#ann-file-error').textContent).toContain('not a PDF');
+
+    $('.ann-no-file').click();
+    fixture.detectChanges();
+    expect($('.ann-no-file')).toBeNull();
+    publish();
+    expect(service.publish).toHaveBeenCalledOnceWith(jasmine.anything(), null);
+  });
+
+  it('keeps the form open with its text when the account may no longer publish', () => {
+    service.publish.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    fill();
+    publish();
+    expect($('.alert-danger').textContent).toContain('cannot publish');
+    expect($<HTMLInputElement>('#ann-title').value).toBe('Submit the claim letter');
+    expect(ref.close).not.toHaveBeenCalled();
+  });
+
   it('keeps a server error on the file until the file changes', () => {
     const refuse = (status: number, errors?: object) =>
       service.publish.and.returnValue(
@@ -165,11 +210,11 @@ describe('AnnouncementFormDialogComponent', () => {
     fill();
     service.publish.and.returnValue(
       throwError(
-        () => new HttpErrorResponse({ status: 400, error: { data: { errors: { file: 'Attach a PDF file.' } } } }),
+        () => new HttpErrorResponse({ status: 400, error: { data: { errors: { title: 'Change the title.' } } } }),
       ),
     );
     publish();
-    expect($('#ann-file-error').textContent).toBe('Attach a PDF file.');
+    expect(errors()).toEqual(['Change the title.']);
 
     service.publish.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     publish();

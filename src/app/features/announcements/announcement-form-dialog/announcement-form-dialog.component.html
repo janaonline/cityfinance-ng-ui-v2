@@ -94,7 +94,7 @@
     <div>
       <p class="fw-semibold small mb-1">Attachment (optional)</p>
       @if (file(); as pdf) {
-        <div class="ann-file d-flex align-items-center gap-2 p-2">
+        <div class="ann-file d-flex align-items-center gap-2 p-2" [class.ann-file--invalid]="attachmentError()">
           <app-file-icon [fileName]="pdf.name" />
           <span class="flex-grow-1 fw-semibold text-break">{{ pdf.name }}</span>
           <button
@@ -133,6 +133,11 @@
         </div>
       }
       <div class="text-danger small mt-1" id="ann-file-error" role="alert">{{ attachmentError() }}</div>
+      @if (attachmentError() && !file()) {
+        <button type="button" class="ann-no-file btn btn-link btn-sm p-0" (click)="removeFile()">
+          Continue without a file
+        </button>
+      }
     </div>
   </form>
 
