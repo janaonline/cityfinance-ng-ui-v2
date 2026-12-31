@@ -93,6 +93,8 @@ const stateClaims: StateClaimLetters = {
     amountClaimed: 0,
     balance: 0,
   },
+  // Letter 1 (verified) has its signed OM uploaded.
+  recommendedToDoe: { oms: 1, states: 1, ulbs: 2, amount: 62_000_000 },
   claimLetters: [letter('3', 15, 93_000_000, 3), letter('2', 16, 62_000_000, 2), letter('1', 5, 62_000_000, 2)],
 };
 
@@ -333,7 +335,7 @@ describe('StateDetailComponent', () => {
     expect(cells).toContain('₹3.4 cr'); // unspent balance
   });
 
-  it('adds up the claim letters by stage; Recommended to DoE stays "Coming soon"', () => {
+  it("adds up the claim letters by stage, and Recommended to DoE from the State's signed OMs", () => {
     const fixture = create();
     const stats = fixture.componentInstance.stats();
 
@@ -343,9 +345,40 @@ describe('StateDetailComponent', () => {
       ['Eligible Amount', '--', ''],
       ['Under Review by MoHUA', '₹9.3 cr', '1 letter · 3 ULBs'],
       ['Returned by MoHUA', '₹6.2 cr', '1 letter · 2 ULBs'],
+      // The letter stays Approved after its signed OM is uploaded.
       ['Approved by MoHUA', '₹6.2 cr', '1 letter · 2 ULBs'],
-      ['Recommended to DoE', 'Coming soon', ''],
+      ['Recommended to DoE', '₹6.2 cr', '1 OM · 2 ULBs'],
     ]);
+  });
+
+  it('shows Recommended to DoE as ₹1,005.6 cr with its OMs and ULBs, and ₹0 cr before any signed OM', () => {
+    claimsService.getStateClaimLetters.and.returnValue(
+      of({ ...stateClaims, recommendedToDoe: { oms: 1, states: 1, ulbs: 34, amount: 10_056_000_000 } }),
+    );
+    let recommended = create()
+      .componentInstance.stats()
+      .find((stat) => stat.label === 'Recommended to DoE');
+    expect([recommended?.value, recommended?.note]).toEqual(['₹1,005.6 cr', '1 OM · 34 ULBs']);
+
+    TestBed.resetTestingModule();
+    claimsService.getStateClaimLetters.and.returnValue(
+      of({ ...stateClaims, recommendedToDoe: { oms: 0, states: 0, ulbs: 0, amount: 0 } }),
+    );
+    recommended = create()
+      .componentInstance.stats()
+      .find((stat) => stat.label === 'Recommended to DoE');
+    expect([recommended?.value, recommended?.note]).toEqual(['₹0 cr', 'No signed OM yet']);
+  });
+
+  it('shows "--", not "Coming soon", for Recommended to DoE when the API has no figure yet', () => {
+    // An API released before TS-1623 sends no figure.
+    claimsService.getStateClaimLetters.and.returnValue(of({ ...stateClaims, recommendedToDoe: undefined }));
+
+    const recommended = create()
+      .componentInstance.stats()
+      .find((stat) => stat.label === 'Recommended to DoE');
+
+    expect([recommended?.value, recommended?.note]).toEqual(['--', '']);
   });
 
   it('lists the claim letters with View links for MoHUA and PMU (PMU read-only), and without them for DoE', () => {
@@ -388,7 +421,7 @@ describe('StateDetailComponent', () => {
     expect(host.querySelector('[data-cy="state-detail-eligibility-link"]')).toBeNull();
   });
 
-  it('shows the real allocation, "--" for eligible, and "Coming soon" for every claim figure when claims fail to load', () => {
+  it('shows the real allocation, "--" for eligible and Recommended to DoE, and "Coming soon" for the letter figures when claims fail to load', () => {
     claimsService.getStateClaimLetters.and.returnValue(throwError(() => new Error('boom')));
     const stats = create().componentInstance.stats();
 
@@ -398,7 +431,7 @@ describe('StateDetailComponent', () => {
       ['Under Review by MoHUA', 'Coming soon'],
       ['Returned by MoHUA', 'Coming soon'],
       ['Approved by MoHUA', 'Coming soon'],
-      ['Recommended to DoE', 'Coming soon'],
+      ['Recommended to DoE', '--'],
     ]);
   });
 

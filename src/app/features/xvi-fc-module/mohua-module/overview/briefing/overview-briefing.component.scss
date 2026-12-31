@@ -205,17 +205,31 @@
     color: #cfe3e5;
   }
 
-  // Not a filter: a stage with no data yet, so it is not interactive.
+  // Not a filter, so not interactive: a figure (Recommended to DoE) or a stage with no data yet.
+  &--static,
   &--soon {
     cursor: default;
 
     &:hover {
       background: rgba(255, 255, 255, 0.08);
     }
+  }
 
-    b {
-      font-size: 0.8rem;
-    }
+  &--soon b {
+    font-size: 0.8rem;
+  }
+
+  // State count on the value line keeps this card two lines like the rest; wraps only on a narrow card.
+  &--static b {
+    flex-wrap: wrap;
+    gap: 0 5px;
+    align-items: baseline;
+  }
+
+  .ob-stat__sub {
+    font-size: 0.625rem;
+    font-weight: 400;
+    color: var(--ob-muted);
   }
 }
 

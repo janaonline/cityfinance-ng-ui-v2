@@ -53,6 +53,15 @@
           <span>{{ b.label }}</span>
         </button>
       }
+      <div class="ob-stat ob-stat--static" data-cy="overview-recommended-to-doe">
+        <b>
+          {{ recommended().value }}
+          @if (recommended().sub) {
+            <small class="ob-stat__sub">· {{ recommended().sub }}</small>
+          }
+        </b>
+        <span>Recommended to DoE</span>
+      </div>
       @for (label of upcomingStages; track label) {
         <div class="ob-stat ob-stat--soon">
           <b>Coming soon</b>
