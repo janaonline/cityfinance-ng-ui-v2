@@ -156,7 +156,7 @@ export class StateDetailComponent {
   readonly stageLabel = computed(() => STAGE_LABEL[this.data()?.state.status ?? 'notStarted']);
   readonly stageTone = computed(() => STAGE_TONE[this.data()?.state.status ?? 'notStarted']);
 
-  /** Claim cards add up the State's claim letters by stage; Recommended to DoE has no data yet, so it says so. */
+  /** Claim cards add up the State's claim letters by stage; Recommended to DoE is the State's signed OMs. */
   readonly stats = computed<StatItem[]>(() => {
     const data = this.data();
     if (!data) return [];
@@ -216,9 +216,26 @@ export class StateDetailComponent {
         'good',
         'pop',
       ),
-      soon('Recommended to DoE', 'bi-send', 'good', 'fly'),
+      this.recommendedStat(),
     ];
   });
+
+  /** The State's signed OMs; a generated OM doesn't count. Never "Coming soon": "--" (as Eligible Amount) until loaded. */
+  private recommendedStat(): StatItem {
+    const r = this.claims()?.recommendedToDoe;
+    return {
+      value: r ? formatRupeesInCrore(r.amount) : formatCrore(null),
+      label: 'Recommended to DoE',
+      note: !r
+        ? ''
+        : r.oms
+          ? `${r.oms} ${r.oms === 1 ? 'OM' : 'OMs'} · ${r.ulbs} ${r.ulbs === 1 ? 'ULB' : 'ULBs'}`
+          : 'No signed OM yet',
+      icon: 'bi-send',
+      tone: 'good',
+      motion: 'fly',
+    };
+  }
 
   /** Each condition form with its icon and, when MoHUA may open it, the link to its read-only screen. */
   readonly conditions = computed(() => {
@@ -372,8 +389,9 @@ export class StateDetailComponent {
 
     this.loading.set(true);
     this.error.set(null);
-    // A retry cancels the earlier claims request, so a late answer can never overwrite the newer one.
+    // A retry cancels the earlier claims request and clears its figures, so neither shows while the new one loads.
     this.claimsRequest?.unsubscribe();
+    this.claims.set(null);
     this.claimsRequest = this.claimsService
       .getStateClaimLetters(ids.stateId, ids.yearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
