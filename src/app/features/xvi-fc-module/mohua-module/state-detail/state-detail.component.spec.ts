@@ -431,6 +431,21 @@ describe('StateDetailComponent', () => {
     ]);
   });
 
+  it('clears the earlier claim figures on Try again, so Recommended to DoE shows "--" until the new ones load', () => {
+    detailService.getDetail.and.returnValue(throwError(() => new Error('network')));
+    const fixture = create();
+    expect(fixture.componentInstance.claims()).toBe(stateClaims);
+
+    detailService.getDetail.and.returnValue(of(detail));
+    claimsService.getStateClaimLetters.and.returnValue(NEVER);
+    fixture.componentInstance.load();
+    fixture.detectChanges();
+
+    const recommended = fixture.componentInstance.stats().find((stat) => stat.label === 'Recommended to DoE');
+    expect(fixture.componentInstance.claims()).toBeNull();
+    expect([recommended?.value, recommended?.note]).toEqual(['--', '']);
+  });
+
   it('links a state form to its read-only screen only when the API says MoHUA can open it', () => {
     const fixture = create();
     const conditions = fixture.componentInstance.conditions();

@@ -102,8 +102,9 @@ export class MohuaOverviewComponent {
 
     this.loading.set(true);
     this.error.set(null);
-    // A retry cancels the earlier claims request, so a late answer can never overwrite the newer one.
+    // A retry cancels the earlier claims request and clears its figures, so neither shows while the new one loads.
     this.claimsRequest?.unsubscribe();
+    this.claims.set(null);
     this.claimsRequest = this.claimsService
       .getStates(yearId)
       .pipe(takeUntilDestroyed(this.destroyRef))
