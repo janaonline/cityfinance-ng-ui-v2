@@ -1,0 +1,154 @@
+// The home page's own look and colours (src/styles/_cf-theme.scss, once that file is on main), not the XVI-FC theme.
+$navy: #075296;
+$ink: #0f1b2d;
+$muted: #5b6b7f;
+$orange: #e57d16;
+
+@mixin focus-ring {
+  outline: 2px solid $orange;
+  outline-offset: 2px;
+}
+
+.ann-card {
+  padding: 22px 26px;
+  border: 1px solid #f3d6b8;
+  border-radius: 14px;
+  background: #fff6ec;
+
+  @media (max-width: 600px) {
+    padding: 16px;
+  }
+}
+
+.ann-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+
+  h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: $ink;
+  }
+}
+
+.ann-card__new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: $navy;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+
+  &:hover {
+    background: #053e72;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.ann-card__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid #f1ddc6;
+  }
+}
+
+.ann-card__row {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .ann-card__title {
+    color: $navy;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.ann-card__date {
+  flex-shrink: 0;
+  width: 92px;
+  font-size: 13px;
+  line-height: 22px;
+  color: #7a5634;
+}
+
+.ann-card__title {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: $ink;
+  overflow-wrap: anywhere;
+}
+
+.ann-card__tag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #a04e05;
+}
+
+.ann-card__note {
+  margin: 0;
+  padding: 8px 0;
+  font-size: 14px;
+  color: $muted;
+}
+
+.ann-card__retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $navy;
+  font-weight: 600;
+  text-decoration: underline;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.ann-card__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: $navy;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

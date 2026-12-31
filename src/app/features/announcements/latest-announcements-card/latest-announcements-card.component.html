@@ -1,0 +1,41 @@
+<section class="ann-card" aria-labelledby="ann-card-title">
+  <div class="ann-card__head">
+    <h2 id="ann-card-title">MoHUA Announcements</h2>
+    @if (latest()?.canWrite) {
+      <button type="button" class="ann-card__new" (click)="openForm()">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> New announcement
+      </button>
+    }
+  </div>
+
+  @if (latest(); as data) {
+    <ul class="ann-card__list">
+      @for (item of data.items; track item.id) {
+        <li>
+          <a class="ann-card__row" [routerLink]="['/announcements']" [queryParams]="{ open: item.id }">
+            <span class="ann-card__date">{{ item.publishedAt | date: 'd MMM y' : ist }}</span>
+            <span class="ann-card__title">
+              {{ item.title }}
+              @if (item.isNew) {
+                <span class="ann-card__tag">New</span>
+              }
+            </span>
+          </a>
+        </li>
+      } @empty {
+        <li class="ann-card__note">No announcements for you right now.</li>
+      }
+    </ul>
+  } @else if (failed()) {
+    <p class="ann-card__note" role="alert">
+      Announcements could not be loaded.
+      <button type="button" class="ann-card__retry" (click)="load()">Retry</button>
+    </p>
+  } @else {
+    <p class="ann-card__note" role="status">Loading announcements…</p>
+  }
+
+  <a class="ann-card__all" routerLink="/announcements">
+    View all announcements <i class="bi bi-arrow-right" aria-hidden="true"></i>
+  </a>
+</section>
