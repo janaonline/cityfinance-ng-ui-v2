@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -170,6 +171,17 @@ describe('AnnouncementsPageComponent', () => {
     button.click();
     expect(service.withdraw).toHaveBeenCalledOnceWith('a1');
     expect(service.getPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when the account may no longer withdraw', () => {
+    service.getPage.and.returnValue(of(page([row()], { canWrite: true })));
+    service.withdraw.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    confirm.confirm.and.returnValue(of(true));
+    render({ role: 'MoHUA' });
+    const open = spyOn(TestBed.inject(MatSnackBar), 'open');
+    click('.ann-withdraw');
+    expect(open.calls.mostRecent().args[0]).toBe('Your account cannot withdraw announcements.');
+    expect(el().querySelector<HTMLButtonElement>('.ann-withdraw')!.disabled).toBeFalse();
   });
 
   it('tags ended announcements and offers no Withdraw on them', () => {

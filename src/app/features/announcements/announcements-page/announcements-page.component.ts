@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -210,12 +211,13 @@ export class AnnouncementsPageComponent implements OnInit {
             this.snackBar.open('Announcement withdrawn.', '', { duration: 6000 });
             this.reload$.next();
           },
-          error: () => {
+          error: (err: HttpErrorResponse) => {
             this.withdrawing.set(null);
-            this.snackBar.open('The announcement was not withdrawn. Please try again.', '', {
-              duration: 8000,
-              panelClass: ['snack-error'],
-            });
+            const message =
+              err.status === 403
+                ? 'Your account cannot withdraw announcements.'
+                : 'The announcement was not withdrawn. Please try again.';
+            this.snackBar.open(message, '', { duration: 8000, panelClass: ['snack-error'] });
           },
         });
       });

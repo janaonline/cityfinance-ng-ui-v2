@@ -27,4 +27,8 @@
 
 .ann-file {
   border: 1px dotted var(--bs-secondary);
+
+  &--invalid {
+    border-color: var(--bs-danger);
+  }
 }

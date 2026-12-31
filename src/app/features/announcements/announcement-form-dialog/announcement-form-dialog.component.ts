@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, TouchedChangeEvent } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -20,7 +20,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Observable, map } from 'rxjs';
+import { Observable, filter, map, merge } from 'rxjs';
 
 import { IState } from '../../../core/models/state/state';
 import { StateService } from '../../../core/services/state/state.service';
@@ -46,6 +46,8 @@ import {
   istDay,
 } from '../announcements.models';
 import { AnnouncementsService } from '../announcements.service';
+
+const CHECKED_FIELDS = ['title', 'message', 'roles', 'states', 'expiryDate'] as const;
 
 /** "New announcement" form. Closes with `true` once published. */
 @Component({
@@ -130,7 +132,12 @@ export class AnnouncementFormDialogComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadStates();
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.recheck());
+    const left = Object.values(this.form.controls).map((control) =>
+      control.events.pipe(filter((event) => event instanceof TouchedChangeEvent)),
+    );
+    merge(this.form.valueChanges, ...left)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.recheck());
   }
 
   protected loadStates(): void {
@@ -159,6 +166,7 @@ export class AnnouncementFormDialogComponent implements OnInit {
     if (!error) this.file.set(file);
   }
 
+  /** Also clears a refused file, so the announcement can go out without one. */
   protected removeFile(): void {
     this.file.set(null);
     this.attachmentError.set('');
@@ -177,7 +185,8 @@ export class AnnouncementFormDialogComponent implements OnInit {
     const errors = checkAnnouncement(payload);
     this.form.markAllAsTouched();
     this.showErrors(errors);
-    if (Object.keys(errors).length) {
+    // A refused file must not be dropped silently: a published announcement cannot be edited.
+    if (Object.keys(errors).length || this.attachmentError()) {
       this.focusFirstError();
       return;
     }
@@ -215,15 +224,19 @@ export class AnnouncementFormDialogComponent implements OnInit {
       : `${payload.states.length} States`;
   }
 
-  /** After the first Publish click, errors follow what is typed. */
+  /** Errors follow what is typed: in the fields the user has left, and in all of them after the first Publish click. */
   private recheck(): void {
-    if (this.submitted) this.showErrors(checkAnnouncement(this.payload()));
+    const errors = checkAnnouncement(this.payload());
+    if (!this.submitted) {
+      for (const field of CHECKED_FIELDS) if (!this.form.controls[field].touched) delete errors[field];
+    }
+    this.showErrors(errors);
   }
 
   /** Marks the fields too, so Material shows them in red with the message below. */
   private showErrors(errors: AnnouncementErrors): void {
     this.errors.set(errors);
-    for (const field of ['title', 'message', 'roles', 'states', 'expiryDate'] as const) {
+    for (const field of CHECKED_FIELDS) {
       this.form.controls[field].setErrors(errors[field] ? { announcement: true } : null);
     }
   }
@@ -246,7 +259,11 @@ export class AnnouncementFormDialogComponent implements OnInit {
   }
 
   private focusFirstError(): void {
-    setTimeout(() => this.focus('.mat-form-field-invalid :is(input, textarea, mat-select), .ann-drop--invalid'));
+    setTimeout(() =>
+      this.focus(
+        '.mat-form-field-invalid :is(input, textarea, mat-select), .ann-drop--invalid, .ann-file--invalid button',
+      ),
+    );
   }
 
   private focus(selector: string): void {

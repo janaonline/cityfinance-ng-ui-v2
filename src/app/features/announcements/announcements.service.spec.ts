@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { environment } from '../../../environments/environment';
-import { SUPPRESS_ERROR_TOAST } from '../../core/security/custom-http.interceptor';
+import { KEEP_SESSION_ON_FORBIDDEN, SUPPRESS_ERROR_TOAST } from '../../core/security/custom-http.interceptor';
 import { AnnouncementPayload } from './announcements.models';
 import { AnnouncementsService } from './announcements.service';
 
@@ -59,6 +59,7 @@ describe('AnnouncementsService', () => {
 
     service.publish(payload, null).subscribe();
     const second = http.expectOne(BASE);
+    expect(second.request.context.get(KEEP_SESSION_ON_FORBIDDEN)).toBeTrue();
     expect((second.request.body as FormData).has('file')).toBeFalse();
     second.flush({ success: true, data: { id: 'a2' } });
   });
@@ -67,6 +68,7 @@ describe('AnnouncementsService', () => {
     service.withdraw('a1').subscribe();
     const req = http.expectOne(`${BASE}/a1/withdraw`);
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(KEEP_SESSION_ON_FORBIDDEN)).toBeTrue();
     req.flush({ success: true, data: { id: 'a1' } });
   });
 });

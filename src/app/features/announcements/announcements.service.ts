@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { SUPPRESS_ERROR_TOAST } from '../../core/security/custom-http.interceptor';
+import { KEEP_SESSION_ON_FORBIDDEN, SUPPRESS_ERROR_TOAST } from '../../core/security/custom-http.interceptor';
 import { AnnouncementPage, AnnouncementPayload, AnnouncementQuery, LatestAnnouncements } from './announcements.models';
 
 interface ApiEnvelope<T> {
@@ -11,7 +11,7 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
-/** MoHUA Announcements API. Both reads count as a view. Errors are shown on the page, not as a snackbar. */
+/** MoHUA Announcements API. Both reads count as a view. Errors, a refusal (403) included, are shown on the page. */
 @Injectable({ providedIn: 'root' })
 export class AnnouncementsService {
   private readonly http = inject(HttpClient);
@@ -50,6 +50,6 @@ export class AnnouncementsService {
   }
 
   private quiet(): HttpContext {
-    return new HttpContext().set(SUPPRESS_ERROR_TOAST, true);
+    return new HttpContext().set(SUPPRESS_ERROR_TOAST, true).set(KEEP_SESSION_ON_FORBIDDEN, true);
   }
 }
