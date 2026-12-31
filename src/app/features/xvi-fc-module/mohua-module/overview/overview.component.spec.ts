@@ -163,6 +163,23 @@ describe('MohuaOverviewComponent', () => {
     expect(fixture.componentInstance.rows().length).toBe(1);
   });
 
+  it('clears the earlier claim figures on Try again, so Recommended to DoE shows "--" until the new ones load', () => {
+    const recommendedToDoe = { oms: 1, states: 1, ulbs: 34, amount: 10_056_000_000 };
+    claimsService.getStates.and.returnValue(of({ states: [], overview: { recommendedToDoe } }));
+    service.getOverview.and.returnValue(throwError(() => new Error('network')));
+    const fixture = create({ yearId: 'year-1' });
+    expect(fixture.componentInstance.claims()?.overview.recommendedToDoe).toEqual(recommendedToDoe);
+
+    service.getOverview.and.returnValue(of(data));
+    claimsService.getStates.and.returnValue(NEVER);
+    fixture.componentInstance.load();
+    fixture.detectChanges();
+
+    const card = fixture.nativeElement.querySelector('[data-cy="overview-recommended-to-doe"] b') as HTMLElement;
+    expect(fixture.componentInstance.claims()).toBeNull();
+    expect(card.textContent?.trim()).toBe('--');
+  });
+
   it('uses a generic message for a failure that is not an HTTP error', () => {
     service.getOverview.and.returnValue(throwError(() => new Error('network')));
 
