@@ -5,6 +5,8 @@ export type DigitizationOcrEngine = 'textract' | 'sarvam' | 'gemini' | 'legacy';
 
 export interface DigitizationRedigitizeOptions {
   ocr_engine: DigitizationOcrEngine;
+  /** Gemini model for OCR; only sent with the gemini engine */
+  ocr_model?: string;
   enable_validation: boolean;
   enable_arithmetic_validation: boolean;
   enable_document_classification: boolean;

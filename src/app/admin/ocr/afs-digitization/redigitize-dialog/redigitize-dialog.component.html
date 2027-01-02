@@ -14,6 +14,17 @@
     </mat-select>
   </mat-form-field>
 
+  @if (form.controls.ocr_engine.value === 'gemini') {
+    <mat-form-field appearance="outline" class="w-100">
+      <mat-label>Gemini OCR model</mat-label>
+      <mat-select formControlName="ocr_model">
+        @for (m of geminiModels; track m.value) {
+          <mat-option [value]="m.value">{{ m.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+
   <div class="d-flex flex-column">
     <mat-checkbox formControlName="enable_validation">Re-validation (Gemini cross-check against the PDF)</mat-checkbox>
     <mat-checkbox formControlName="enable_arithmetic_validation">Arithmetic validation</mat-checkbox>

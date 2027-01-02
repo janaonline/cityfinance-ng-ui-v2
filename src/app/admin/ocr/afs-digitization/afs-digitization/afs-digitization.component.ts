@@ -81,6 +81,7 @@ export class AfsDigitizationComponent implements OnInit {
 
   readonly form = this.fb.group({
     ocrEngine: this.fb.nonNullable.control<DigitizationOcrEngine>('gemini', Validators.required),
+    ocrModel: this.fb.nonNullable.control('gemini-3-flash-preview', Validators.required),
     geminiModel: this.fb.nonNullable.control('gemini-3-flash-preview', Validators.required),
     arithmeticModel: this.fb.nonNullable.control('gemini-3-flash-preview', Validators.required),
     ulbName: this.fb.control<IUlbSummary | string | null>(null),
@@ -233,6 +234,7 @@ export class AfsDigitizationComponent implements OnInit {
 
     const {
       ocrEngine,
+      ocrModel,
       geminiModel,
       arithmeticModel,
       ulbName,
@@ -262,6 +264,7 @@ export class AfsDigitizationComponent implements OnInit {
         enableDocumentClassification,
         notesValue,
         arithmeticModel,
+        ocrModel,
       )
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
