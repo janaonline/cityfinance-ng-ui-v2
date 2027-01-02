@@ -270,6 +270,7 @@ export class AfsDigitizationComponent implements OnInit {
             jobId: response.job_id,
             filename,
             input: {
+              source: 'ocr',
               ocrEngine,
               geminiModel,
               expected:
@@ -387,7 +388,18 @@ export class AfsDigitizationComponent implements OnInit {
     return this.arithmeticRuleLabels[rule] ?? rule;
   }
 
+  sourceLabel(source: string | null): string {
+    const labels: Record<string, string> = {
+      '15thfc': '15th FC',
+      '16thfc': '16th FC',
+      ocr: 'OCR tool',
+      backfill: 'Backfill',
+    };
+    return source ? (labels[source] ?? source) : '—';
+  }
+
   ocrEngineLabel(engine: DigitizationOcrEngine | null | undefined): string {
+    if (engine === 'legacy') return 'Legacy';
     return engine === 'sarvam' ? 'Sarvam' : engine === 'gemini' ? 'Gemini' : 'Textract';
   }
 
@@ -809,6 +821,7 @@ export class AfsDigitizationComponent implements OnInit {
           batchId: status.batch_id ?? null,
           filename: status.filename,
           input: {
+            source: status.source ?? null,
             ocrEngine: status.ocr_engine ?? null,
             geminiModel: status.gemini_model ?? null,
             expected: status.expected,

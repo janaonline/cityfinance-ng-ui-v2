@@ -90,7 +90,9 @@ export class AfsDigitizationListComponent implements OnInit {
   readonly sourceOptions = [
     { value: '', label: 'All' },
     { value: '15thfc', label: '15th FC' },
+    { value: '16thfc', label: '16th FC' },
     { value: 'ocr', label: 'OCR tool' },
+    { value: 'backfill', label: 'Backfill' },
   ];
 
   readonly ocrEngineOptions = [
