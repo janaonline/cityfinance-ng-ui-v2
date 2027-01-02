@@ -8,6 +8,15 @@ export type XvifcOverallResult = 'PASS' | 'PARTIAL' | 'FAIL' | 'UNVERIFIED';
 export type XvifcSectionType = 'audited' | 'unaudited';
 export type XvifcOcrEngine = 'textract' | 'sarvam' | 'gemini';
 
+/** Scores of a digitized file; each is absent when that step did not run */
+export interface XvifcDigitizationScores {
+  /** 0-100 Gemini cross-check */
+  accuracyScore?: number;
+  /** PASS / FAIL / NOT_APPLICABLE */
+  arithmeticAssessment?: string;
+  overallAssessment?: string;
+}
+
 export interface XvifcDigitizationInfo {
   status: XvifcDigitizationStatus;
   result?: XvifcOverallResult;
@@ -16,6 +25,8 @@ export interface XvifcDigitizationInfo {
   noOfPages?: number;
   jobId?: string;
   error?: string;
+  /** Sent for digitized files only */
+  scores?: XvifcDigitizationScores;
 }
 
 export interface XvifcDigitizationRow {

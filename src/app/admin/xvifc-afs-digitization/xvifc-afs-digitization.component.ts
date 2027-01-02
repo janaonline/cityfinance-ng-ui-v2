@@ -120,7 +120,7 @@ export class XvifcAfsDigitizationComponent implements OnInit {
     'ulb',
     'year',
     'status',
-    'result',
+    'scores',
     'digitizedAt',
     'actions',
   ];
@@ -629,6 +629,20 @@ export class XvifcAfsDigitizationComponent implements OnInit {
       default:
         return 'assess-na';
     }
+  }
+
+  formatScore(score: number | null | undefined): string {
+    return score == null ? '–' : `${Number(score.toFixed(1))}%`;
+  }
+
+  /** Red below 75, amber below 95, green from 95 (same bands as FAIL / PARTIAL / PASS) */
+  scoreClass(score: number | null | undefined): string {
+    if (score == null) return 'text-muted';
+    return score >= 95 ? 'score-good' : score >= 75 ? 'score-mid' : 'score-bad';
+  }
+
+  assessLabel(value: string): string {
+    return value === 'NOT_APPLICABLE' ? 'N/A' : value;
   }
 
   /** 850 -> "850 ms", 12_300 -> "12.3 s", 125_000 -> "2m 5s", 3_900_000 -> "1h 5m" */

@@ -27,6 +27,17 @@
               </mat-select>
             </mat-form-field>
 
+            @if (form.controls.ocrEngine.value === 'gemini') {
+              <mat-form-field appearance="outline">
+                <mat-label>Gemini OCR model</mat-label>
+                <mat-select formControlName="ocrModel">
+                  @for (m of geminiModels; track m.value) {
+                    <mat-option [value]="m.value">{{ m.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+
             <mat-form-field appearance="outline">
               <mat-label>Gemini cross-check model</mat-label>
               <mat-select formControlName="geminiModel">
@@ -321,6 +332,10 @@
                 <div class="usage-section job-input">
                   <h5>Input</h5>
                   <div class="summary-grid">
+                    <div class="summary-item">
+                      <span class="summary-item__label">Source</span>
+                      <span class="summary-item__value">{{ sourceLabel(input.source) }}</span>
+                    </div>
                     <div class="summary-item">
                       <span class="summary-item__label">ULB</span>
                       <span class="summary-item__value">{{ input.expected?.ulb_name || '—' }}</span>

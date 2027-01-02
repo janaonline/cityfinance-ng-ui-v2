@@ -262,14 +262,36 @@
               </td>
             </ng-container>
 
-            <ng-container matColumnDef="result">
-              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Overall result</th>
+            <ng-container matColumnDef="scores">
+              <th class="fw-bold text-center" mat-header-cell *matHeaderCellDef>Scores</th>
               <td mat-cell *matCellDef="let row" class="text-center nowrap-cell">
-                @if (row.digitization.result) {
-                <span class="badge assess" [ngClass]="assessClass(row.digitization.result)">{{
-                  row.digitization.result }}</span>
+                @if (row.digitization.scores; as s) {
+                <div class="score-list">
+                  <div matTooltip="Share of extracted values that match the source PDF (Gemini check)">
+                    <span class="score-label">Confidence</span>
+                    <span class="badge" [ngClass]="scoreClass(s.accuracyScore)">{{ formatScore(s.accuracyScore) }}</span>
+                  </div>
+                  <div matTooltip="Whether the totals and sums in the statement add up">
+                    <span class="score-label">Accuracy</span>
+                    @if (s.arithmeticAssessment) {
+                    <span class="badge assess" [ngClass]="assessClass(s.arithmeticAssessment)">{{
+                      assessLabel(s.arithmeticAssessment) }}</span>
+                    } @else {
+                    <span class="text-muted">–</span>
+                    }
+                  </div>
+                  <div class="score-overall" matTooltip="Overall result from the confidence and accuracy checks">
+                    <span class="score-label">Overall</span>
+                    @if (s.overallAssessment) {
+                    <span class="badge assess" [ngClass]="assessClass(s.overallAssessment)">{{
+                      assessLabel(s.overallAssessment) }}</span>
+                    } @else {
+                    <span class="text-muted">–</span>
+                    }
+                  </div>
+                </div>
                 } @else {
-                <span class="text-muted">-</span>
+                <span class="text-muted">–</span>
                 }
               </td>
             </ng-container>
