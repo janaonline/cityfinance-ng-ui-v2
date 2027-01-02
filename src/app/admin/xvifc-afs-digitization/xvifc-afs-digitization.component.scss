@@ -660,20 +660,23 @@ mat-card,
   letter-spacing: 0.01em;
 
   &.status-digitized,
-  &.assess-pass {
+  &.assess-pass,
+  &.score-good {
     background-color: #dfffea;
     color: #17c653;
   }
 
   &.status-queued,
   &.status-processing,
-  &.assess-partial {
+  &.assess-partial,
+  &.score-mid {
     background-color: #fff8dd;
     color: #c99a00;
   }
 
   &.status-failed,
-  &.assess-fail {
+  &.assess-fail,
+  &.score-bad {
     background-color: #ffeef3;
     color: #f8285a;
   }
