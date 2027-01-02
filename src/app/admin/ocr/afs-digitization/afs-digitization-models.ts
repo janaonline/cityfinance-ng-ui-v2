@@ -1,9 +1,12 @@
 export type DigitizationStatus = 'queued' | 'processing' | 'completed' | 'failed';
 
-export type DigitizationOcrEngine = 'textract' | 'sarvam' | 'gemini';
+/** 'legacy' only appears on jobs backfilled from the old flow; it cannot be chosen for a run */
+export type DigitizationOcrEngine = 'textract' | 'sarvam' | 'gemini' | 'legacy';
 
 export interface DigitizationRedigitizeOptions {
   ocr_engine: DigitizationOcrEngine;
+  /** Gemini model for OCR; only sent with the gemini engine */
+  ocr_model?: string;
   enable_validation: boolean;
   enable_arithmetic_validation: boolean;
   enable_document_classification: boolean;
@@ -43,6 +46,8 @@ export interface DigitizationBulkArithmeticResponse {
 
 export interface DigitizationJobStatusResponse {
   job_id: string;
+  /** Who submitted the job: '15thfc', '16thfc', 'ocr' or 'backfill' (old-flow jobs) */
+  source: string;
   status: DigitizationStatus;
   filename: string;
   file_size_bytes: number | null;
@@ -314,6 +319,7 @@ export interface DigitizationJobsListResponse {
 
 /** What a job was submitted with, shown in the job card's "Input" section. */
 export interface DigitizationJobInput {
+  source: string | null;
   ocrEngine: DigitizationOcrEngine | null;
   geminiModel: string | null;
   expected: DigitizationExpectedFields | null;

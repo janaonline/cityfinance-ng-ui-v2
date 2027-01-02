@@ -32,10 +32,13 @@ export class RedigitizeDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly dialogRef = inject<MatDialogRef<RedigitizeDialogComponent, DigitizationRedigitizeOptions>>(MatDialogRef);
   readonly data = inject<RedigitizeDialogData>(MAT_DIALOG_DATA);
-  readonly ocrEngines = inject(AfsDigitizationService).ocrEngines;
+  private readonly digitizationService = inject(AfsDigitizationService);
+  readonly ocrEngines = this.digitizationService.ocrEngines;
+  readonly geminiModels = this.digitizationService.geminiModels;
 
   readonly form = this.fb.nonNullable.group({
     ocr_engine: this.fb.nonNullable.control<DigitizationOcrEngine>(this.data.defaults?.ocr_engine ?? 'textract'),
+    ocr_model: this.fb.nonNullable.control(this.data.defaults?.ocr_model ?? 'gemini-3-flash-preview'),
     enable_validation: this.fb.nonNullable.control(this.data.defaults?.enable_validation ?? true),
     enable_arithmetic_validation: this.fb.nonNullable.control(this.data.defaults?.enable_arithmetic_validation ?? true),
     enable_document_classification: this.fb.nonNullable.control(
@@ -44,6 +47,7 @@ export class RedigitizeDialogComponent {
   });
 
   submit(): void {
-    this.dialogRef.close(this.form.getRawValue());
+    const { ocr_model, ...options } = this.form.getRawValue();
+    this.dialogRef.close(options.ocr_engine === 'gemini' ? { ...options, ocr_model } : options);
   }
 }

@@ -127,6 +127,7 @@ export class AfsDigitizationService {
     enableDocumentClassification = true,
     notes?: string | null,
     arithmeticModel?: string | null,
+    ocrModel?: string | null,
   ) {
     const formData = new FormData();
     // A string is an S3 path to a PDF already in the CityFinance bucket.
@@ -136,6 +137,7 @@ export class AfsDigitizationService {
       formData.append('file', source);
     }
     formData.append('ocr_engine', ocrEngine);
+    if (ocrEngine === 'gemini' && ocrModel) formData.append('ocr_model', ocrModel);
     formData.append('gemini_model', geminiModel);
     if (arithmeticModel) formData.append('arithmetic_model', arithmeticModel);
     if (ulbName) formData.append('ulb_name', ulbName);
